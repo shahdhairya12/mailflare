@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
@@ -75,7 +76,18 @@ export function MailboxAutoReplyForm() {
   }
 
   if (isLoading)
-    return <p className="text-sm text-neutral-500">{t("settings.signature.loadingInbox")}</p>;
+    return (
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-xl bg-neutral-50 p-4">
+          <span className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-56" />
+            <span className="block text-sm text-neutral-500">{t("settings.autoReply.limit")}</span>
+          </span>
+          <Skeleton className="h-6 w-11 rounded-full" />
+        </div>
+        <Button type="button" disabled>{t("settings.autoReply.save")}</Button>
+      </div>
+    );
   if (!selectedMailbox)
     return (
       <p className="text-sm text-neutral-500">
@@ -132,19 +144,20 @@ export function MailboxAutoReplyForm() {
               disabled={!canManage || saving}
             />
           </div>
-          <div className="flex items-center gap-3">
-            <Button type="submit" disabled={!canManage || saving || !changed}>
-              {saving ? t("common.saving") : t("settings.autoReply.save")}
-            </Button>
-            {!canManage && (
-              <p className="text-sm text-neutral-500">
-                {t("settings.autoReply.needFullAccess")}
-              </p>
-            )}
-            {status && <p role="status" className="text-sm text-neutral-500">{status}</p>}
-          </div>
         </>
       )}
+      {/* Outside the block above, so switching auto-reply off can be saved too. */}
+      <div className="flex items-center gap-3">
+        <Button type="submit" disabled={!canManage || saving || !changed}>
+          {saving ? t("common.saving") : t("settings.autoReply.save")}
+        </Button>
+        {!canManage && (
+          <p className="text-sm text-neutral-500">
+            {t("settings.autoReply.needFullAccess")}
+          </p>
+        )}
+        {status && <p role="status" className="text-sm text-neutral-500">{status}</p>}
+      </div>
     </form>
   );
 }
