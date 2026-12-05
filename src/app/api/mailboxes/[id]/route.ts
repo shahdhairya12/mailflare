@@ -50,7 +50,10 @@ export async function PATCH(request: Request, { params }: MailboxRouteParams) {
 	const env = getEnv();
 	const user = await requireUser(env, request);
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
-	const parsed = updateMailboxSchema.safeParse(await request.json());
+	let body: unknown;
+	try { body = await request.json(); }
+	catch { return NextResponse.json({ error: "Invalid JSON request" }, { status: 400 }); }
+	const parsed = updateMailboxSchema.safeParse(body);
 
 	if (!parsed.success) {
 		return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
