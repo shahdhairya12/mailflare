@@ -5,6 +5,8 @@ on:
     branches: [main]
   push:
     branches:
+      - main
+      - "fix/**"
       - upgrade/ui-security-phase-1
   workflow_dispatch:
 
@@ -29,11 +31,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+        id: install
       - run: npm run db:bundle
+        id: bundle
       - run: npm run lint
       - run: npx tsc --noEmit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.bundle.outcome == 'success' }}
       - run: node --test tests/*.test.mjs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.bundle.outcome == 'success' }}
       - run: npm run build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.bundle.outcome == 'success' }}
   dependency-audit:
     if: github.repository == 'shahdhairya12/mailflare'
     runs-on: ubuntu-latest
@@ -45,4 +52,25 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: npm audit --audit-level=high
+      - name: Audit committed dependency lock
+        run: npm audit --audit-level=high
+      - name: Generate compatible dependency repair candidate
+        if: ${{ failure() }}
+        run: |
+          status=0
+          npm audit fix --package-lock-only --ignore-scripts --audit-level=high || status=$?
+          echo "Repair candidate audit exit code: $status"
+          git diff --stat -- package.json package-lock.json
+          git diff -- package.json package-lock.json
+          npm audit --json > audit-after.json || true
+      - name: Save candidate lock and remaining audit
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-repair-candidate
+          path: |
+            package.json
+            package-lock.json
+            audit-after.json
+          if-no-files-found: error
+          retention-days: 7

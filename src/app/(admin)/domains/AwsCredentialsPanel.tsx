@@ -9,7 +9,7 @@ import { ApiError, requestJson } from "./api";
 import CredentialRow from "./CredentialRow";
 import { StatusRow } from "./status-row";
 import { awsSeed } from "./setup-seed-utils";
-import { useRememberSetup, useSetupSnapshot } from "./setup-snapshot-context";
+import { useRememberAws, useRememberSetup, useSetupSnapshot } from "./setup-snapshot-context";
 
 type Props = {
 	/** Where the permission report is saved. */
@@ -56,9 +56,7 @@ export default function AwsCredentialsPanel({ domainId, need, onChanged, onLoade
 	const [rejected, setRejected] = useState<AwsCapabilityReport | null>(null);
 
 	useRememberSetup("aws-report", report);
-	useEffect(() => {
-		if (saved && status) saved.aws = { status, policy };
-	}, [saved, status, policy]);
+	useRememberAws(status ? { status, policy } : null);
 
 	useEffect(() => {
 		let active = true;
