@@ -24,8 +24,6 @@ export function getSecurityHeaders(uploadSources: string[] = []) {
 		{ key: "Content-Security-Policy", value: policy(uploadSources) },
 		{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
 		{ key: "X-Content-Type-Options", value: "nosniff" },
-		// Avoid speculative DNS lookups for links in private mail.
-		{ key: "X-DNS-Prefetch-Control", value: "off" },
 		{ key: "X-Frame-Options", value: "SAMEORIGIN" },
 		// No window the app opens or that opens the app keeps a reference to it.
 		{ key: "Cross-Origin-Opener-Policy", value: "same-origin" },
