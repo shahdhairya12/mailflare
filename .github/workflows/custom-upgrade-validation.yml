@@ -1,0 +1,48 @@
+name: Custom upgrade validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - upgrade/ui-security-phase-1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custom-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    if: github.repository == 'shahdhairya12/mailflare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:bundle
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: node --test tests/*.test.mjs
+      - run: npm run build
+  dependency-audit:
+    if: github.repository == 'shahdhairya12/mailflare'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm audit --audit-level=high
