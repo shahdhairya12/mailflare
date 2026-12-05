@@ -153,7 +153,7 @@ export default function DomainDnsDetails({
 						</p>
 					)}
 					{manualRecords.length > 0 && (
-						<DnsRecordTable className="mt-2" rowClassName="bg-neutral-50" hostname={domain.hostname} records={manualRecords.map(toDnsTableRecord)} />
+						<DnsRecordTable className="mt-2" rowClassName="bg-neutral-50" hostname={domain.hostname} records={manualRecords.flatMap(record => record.type && record.name ? [toDnsTableRecord({ ...record, type: record.type, name: record.name })] : [])} />
 					)}
 					{setupMessage && <p role="alert" className="text-xs text-red-600">{setupMessage}</p>}
 				</section>
