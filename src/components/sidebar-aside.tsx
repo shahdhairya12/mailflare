@@ -2,7 +2,6 @@
 
 import clsx from "clsx";
 import { Menu } from "@/components/icons";
-import { Button } from "@/design-system";
 import Link from "next/link";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
@@ -36,7 +35,7 @@ export function SidebarAside({ children, className }: { children: ReactNode; cla
 				aria-hidden={hidden}
 				inert={hidden}
 				className={clsx(
-					"fixed inset-y-0 left-0 z-[110] w-[min(85vw,300px)] pb-[env(safe-area-inset-bottom)] md:pb-0 min-h-0 min-w-0 bg-canvas transition-transform duration-200 ease-out motion-reduce:transition-none",
+					"fixed inset-y-0 left-0 z-[110] w-[min(85vw,300px)] pb-[env(safe-area-inset-bottom)] md:pb-0 min-h-0 min-w-0 bg-[#f6f8fc] transition-transform duration-200 ease-out motion-reduce:transition-none",
 					"md:relative md:z-30 md:w-[var(--sidebar-width)] md:translate-x-0 md:shadow-none",
 					mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
 					className,
@@ -55,10 +54,10 @@ export function MobileMenuButton({ className }: { className?: string }) {
 	if (!mobile) return null;
 	return (
 		<>
-			<Button type="button" variant="ghost" size="icon" data-mobile-menu onClick={toggle} aria-label={t("navigation.openMenu")} aria-expanded={mobileOpen} className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-strong focus-visible:ring-focus md:hidden", className)}>
+			<button type="button" data-mobile-menu onClick={toggle} aria-label={t("navigation.openMenu")} aria-expanded={mobileOpen} className={clsx("flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200 md:hidden", className)}>
 				<Menu size={20} />
-			</Button>
-			<Link href="/inbox" aria-label={t("navigation.inbox")} className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus md:hidden">
+			</button>
+			<Link href="/inbox" aria-label={t("navigation.inbox")} className="-ml-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-neutral-200 md:hidden">
 				<img src={branding.iconUrl} height={28} width={28} alt="" />
 			</Link>
 		</>
@@ -70,7 +69,7 @@ export function MobileTopBar({ title }: { title?: string }) {
 	return (
 		<div className="flex h-16 shrink-0 items-center gap-2 pl-2 md:hidden">
 			<MobileMenuButton />
-			{title && <p aria-hidden="true" className="min-w-0 max-w-[40vw] truncate text-base font-medium text-fg">{title}</p>}
+			{title && <p aria-hidden="true" className="min-w-0 max-w-[40vw] truncate text-base font-medium text-neutral-900">{title}</p>}
 		</div>
 	);
 }
