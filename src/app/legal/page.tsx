@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
+import { PublicHeader } from "@/components/public-header";
+import { FileText, ShieldCheck, ArrowRight } from "@/components/icons";
 import { Button } from "@/design-system";
 
 export const metadata: Metadata = { title: "Legal | Mail" };
@@ -17,13 +19,21 @@ const sections = [
 export default function LegalPage() {
   return (
     <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
-      <header className="border-b border-line bg-surface"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-8"><Link href="/" className="flex items-center gap-3"><img src="/mail-brand-icon.webp" width={40} height={40} alt="" className="rounded-xl" /><span><span className="block font-semibold">Mail</span><span className="block text-xs text-fg-muted">By Shah Dhairya</span></span></Link><Button variant="outline" asChild><Link href="/">Back to Mail</Link></Button></div></header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-8">
-        <div className="mb-8"><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Transparency &amp; information</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Legal center</h1><p className="mt-3 text-sm leading-6 text-fg-secondary">Service information, privacy notes, acceptable use and open-source licensing.</p></div>
-        <div className="grid gap-6 lg:grid-cols-4">
-          <nav aria-label="Legal sections" className="self-start rounded-2xl border border-line bg-surface p-4 lg:sticky lg:top-6"><p className="mb-3 text-sm font-semibold">On this page</p><div className="flex flex-col gap-3">{sections.map(section=><a key={section.id} href={"#"+section.id} className="text-sm text-fg-secondary hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-focus">{section.title}</a>)}</div></nav>
-          <article className="min-w-0 space-y-6 rounded-3xl border border-line bg-surface p-5 sm:p-8 lg:col-span-3">
-            {sections.map(section=><section key={section.id} id={section.id} className="scroll-mt-6 border-b border-line pb-5 last:border-b-0 last:pb-0"><h2 className="text-lg font-semibold">{section.title}</h2><p className="mt-2 text-sm leading-7 text-fg-secondary">{section.body}</p>{section.id==="license"&&<Link href="/about" className="mt-3 inline-block text-sm font-medium text-accent-strong underline">About, source and license notices</Link>}{section.id==="contact"&&<a href="https://shahdhairyah.in" target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm font-medium text-accent-strong underline">Developer website</a>}</section>)}
+      <PublicHeader appName="Mail" iconUrl="/mail-brand-icon.webp" current="legal" actions={<Button asChild className="rounded-xl"><Link href="/login">Sign in<ArrowRight className="h-4 w-4" /></Link></Button>} />
+      <main className="flex-1">
+        <section className="border-b border-line bg-accent-surface">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-12 sm:px-8">
+            <div className="max-w-2xl"><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Trust &amp; transparency</p><h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Legal Center</h1><p className="mt-4 text-sm leading-7 text-fg-secondary sm:text-base">Understand how this Mail deployment operates, the responsibilities of its users, and the open-source terms that apply.</p></div>
+            <span aria-hidden="true" className="flex h-24 w-24 items-center justify-center rounded-3xl border border-line bg-surface text-accent shadow-sm"><ShieldCheck className="h-12 w-12" /></span>
+          </div>
+        </section>
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:px-8 lg:grid-cols-4">
+          <aside className="self-start space-y-4 lg:sticky lg:top-6">
+            <nav aria-label="Legal sections" className="rounded-2xl border border-line bg-surface p-4"><p className="mb-3 flex items-center gap-2 text-sm font-semibold"><FileText className="h-4 w-4 text-accent" />Contents</p><div className="flex flex-col gap-1">{sections.map((section,index)=><a key={section.id} href={"#"+section.id} className="flex items-start gap-2 rounded-lg px-3 py-2 text-sm text-fg-secondary hover:bg-accent-tint hover:text-accent-strong focus-visible:outline-2 focus-visible:outline-focus"><span className="text-xs text-fg-muted">0{index+1}</span>{section.title}</a>)}</div></nav>
+            <div className="rounded-2xl border border-line bg-surface-subtle p-4"><p className="text-sm font-semibold">Questions about access?</p><p className="mt-2 text-xs leading-5 text-fg-secondary">Contact your workspace administrator for deployment-specific information.</p></div>
+          </aside>
+          <article className="min-w-0 space-y-4 lg:col-span-3">
+            {sections.map((section,index)=><section key={section.id} id={section.id} className="scroll-mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-8"><p className="text-xs font-semibold text-accent-strong">SECTION 0{index+1}</p><h2 className="mt-2 text-xl font-semibold tracking-tight">{section.title}</h2><p className="mt-3 text-sm leading-7 text-fg-secondary">{section.body}</p>{section.id==="license"&&<Button asChild variant="outline" className="mt-4"><Link href="/about">About, source and license notices<ArrowRight className="h-4 w-4" /></Link></Button>}{section.id==="contact"&&<Button asChild variant="outline" className="mt-4"><a href="https://shahdhairyah.in" target="_blank" rel="noopener noreferrer">Developer website<ArrowRight className="h-4 w-4" /></a></Button>}</section>)}
           </article>
         </div>
       </main>

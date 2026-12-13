@@ -1,59 +1,42 @@
 import Link from "next/link";
-import { CheckCircle2, ShieldCheck, Users, Palette, Mail, KeyRound } from "@/components/icons";
-import { Badge, Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/design-system";
+import { CheckCircle2, Users, Palette, Mail, KeyRound, ArrowRight, FileText } from "@/components/icons";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/design-system";
 import { LicenseActivation } from "./license-activation";
 import { getSelfHostedEntitlements } from "@/lib/licenses/local-edition";
 
 export default function LicensesPage() {
   const features = getSelfHostedEntitlements();
   const items = [
-    { icon: Users, title: "Unlimited accounts", description: "No application seat cap. Administrators still manage account creation.", enabled: features.canManageAccounts && features.accountSeatLimit === null },
-    { icon: Mail, title: "Shared mailboxes", description: "Share inboxes and assign mailbox permissions to authorized users.", enabled: features.canShareMailboxes },
-    { icon: Palette, title: "Custom branding", description: "Set the workspace name and logo in Branding.", enabled: features.canCustomizeBranding },
+    { icon: Users, title: "Unlimited accounts", description: "No local application seat cap. Administrators manage account creation.", enabled: features.canManageAccounts && features.accountSeatLimit === null, href: "/accounts", action: "Manage accounts" },
+    { icon: Mail, title: "Shared mailboxes", description: "Assign mailbox access to authorized teammates.", enabled: features.canShareMailboxes },
+    { icon: Palette, title: "Custom branding", description: "Personalize the workspace name and logo.", enabled: features.canCustomizeBranding, href: "/branding", action: "Customize branding" },
     { icon: Mail, title: "Email forwarding", description: "Configure forwarding for supported accounts.", enabled: features.canForwardEmail },
   ];
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <p className="text-sm font-semibold text-accent-strong">Mail / By Shah Dhairya</p>
-        <h1 className="text-3xl font-semibold tracking-tight text-fg">License / Upgrade</h1>
-        <p className="text-sm leading-6 text-fg-secondary">Manage the capabilities of this independently maintained self-hosted workspace.</p>
-      </header>
-      <Card className="border-line bg-accent-surface">
-        <CardHeader className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-on-fill"><ShieldCheck className="h-6 w-6" /></span>
-            <Badge className="bg-success-tint text-success">Included locally</Badge>
-          </div>
-          <CardTitle className="text-2xl">Self-Hosted Enterprise Edition</CardTitle>
-          <CardDescription>No activation key or subscription is required for the local features listed below. This is not an official Mailflare Pro or Team license.</CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-line bg-surface p-4"><p className="text-xs text-fg-muted">Account seats</p><p className="mt-2 text-xl font-semibold text-fg">{features.accountSeatLimit === null ? "Unlimited" : features.accountSeatLimit}</p></div>
-          <div className="rounded-xl border border-line bg-surface p-4"><p className="text-xs text-fg-muted">Access duration</p><p className="mt-2 text-xl font-semibold text-fg">Self-hosted</p></div>
-          <p className="text-xs leading-5 text-fg-muted sm:col-span-2">Your installed fork remains available under its AGPL license. Hosting, provider quotas, storage, external APIs and future maintenance are separate.</p>
-        </CardContent>
-      </Card>
-      <section aria-label="Local features" className="grid gap-3 sm:grid-cols-2">
-        {items.map(({ icon: Icon, title, description, enabled }) => (
-          <Card key={title} className="border-line bg-surface">
-            <CardContent className="space-y-3 p-5">
-              <div className="flex items-center justify-between gap-2"><Icon className="h-5 w-5 text-accent" />{enabled && <span className="inline-flex items-center gap-1 text-xs font-semibold text-success"><CheckCircle2 className="h-4 w-4" />Available</span>}</div>
-              <h2 className="font-semibold text-fg">{title}</h2><p className="text-sm leading-6 text-fg-secondary">{description}</p>
-            </CardContent>
-          </Card>
-        ))}
+      <header><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Workspace administration</p><h1 className="mt-2 text-3xl font-semibold tracking-tight text-fg">License / Upgrade</h1><p className="mt-2 text-sm leading-6 text-fg-secondary">Your edition, capabilities and optional upstream license.</p></header>
+      <section className="relative isolate overflow-hidden rounded-3xl border border-line bg-accent-surface p-6 sm:p-8">
+        <div aria-hidden="true" className="pointer-events-none absolute -end-24 -top-24 -z-10 h-80 w-80 rounded-full border border-line-strong bg-accent-tint opacity-50" />
+        <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><img src="/mail-brand-icon.webp" width={44} height={44} alt="" className="rounded-xl" /><div><p className="font-semibold">Mail</p><p className="text-xs text-fg-muted">By Shah Dhairya</p></div></div><Badge className="border border-success-line bg-success-tint text-success"><CheckCircle2 className="h-4 w-4" />Local edition</Badge></div>
+        <div className="mt-6"><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Your current edition</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">Self-Hosted Enterprise</h2><p className="mt-3 max-w-lg text-sm leading-6 text-fg-secondary">Included local features require no activation key. This is an independent edition, not an official Mailflare Pro or Team license.</p></div>
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-line bg-surface p-4"><p className="text-xs text-fg-muted">Account seats</p><p className="mt-2 text-xl font-semibold">{features.accountSeatLimit === null ? "Unlimited" : features.accountSeatLimit}</p></div>
+          <div className="rounded-xl border border-line bg-surface p-4"><p className="text-xs text-fg-muted">Activation key</p><p className="mt-2 text-xl font-semibold">Not required</p></div>
+          <div className="rounded-xl border border-line bg-surface p-4"><p className="text-xs text-fg-muted">Installed edition</p><p className="mt-2 text-xl font-semibold">Self-hosted</p></div>
+        </div>
       </section>
-      <div className="flex flex-wrap gap-3">
-        <Button asChild><Link href="/accounts">Manage accounts</Link></Button>
-        <Button variant="outline" asChild><Link href="/branding">Customize branding</Link></Button>
-      </div>
+      <section aria-label="Local features" className="space-y-3">
+        <div><h2 className="text-xl font-semibold">Included capabilities</h2><p className="mt-1 text-sm text-fg-muted">Based on the current local feature policy.</p></div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {items.map(({icon:Icon,title,description,enabled,href,action})=><Card key={title} className="border-line bg-surface"><CardContent className="space-y-3 p-5"><div className="flex items-center justify-between gap-2"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-tint text-accent"><Icon className="h-5 w-5" /></span><span className={enabled ? "flex items-center gap-1 text-xs font-semibold text-success" : "text-xs text-fg-muted"}>{enabled && <CheckCircle2 className="h-4 w-4" />}{enabled ? "Included" : "Unavailable"}</span></div><h3 className="font-semibold">{title}</h3><p className="text-sm leading-6 text-fg-secondary">{description}</p>{href&&action&&<Button size="sm" variant="outline" asChild><Link href={href}>{action}<ArrowRight className="h-4 w-4" /></Link></Button>}</CardContent></Card>)}
+        </div>
+      </section>
       <details className="rounded-2xl border border-line bg-surface p-5">
-        <summary className="flex cursor-pointer items-center gap-2 font-semibold text-fg"><KeyRound className="h-4 w-4" />Official upstream license (optional)</summary>
-        <p className="my-4 text-sm leading-6 text-fg-secondary">Manage a genuinely purchased upstream license separately. Local features do not depend on activation. The original license API and validation are unchanged.</p>
+        <summary className="flex cursor-pointer items-center gap-3 font-semibold focus-visible:outline-2 focus-visible:outline-focus"><KeyRound className="h-5 w-5 text-accent" />Official upstream license (optional)</summary>
+        <p className="my-4 text-sm leading-6 text-fg-secondary">Manage a genuinely purchased upstream license separately. The local edition does not depend on activation; the original validation service remains unchanged.</p>
         <LicenseActivation />
       </details>
-      <p className="text-xs text-fg-muted"><a className="underline" href="https://github.com/shahdhairya12/mailflare">Source code</a> · <a className="underline" href="https://github.com/shahdhairya12/mailflare/blob/main/LICENSE">AGPL-3.0</a></p>
+      <Card className="border-line bg-surface-subtle"><CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileText className="h-5 w-5 text-accent" />License &amp; infrastructure notes</CardTitle></CardHeader><CardContent className="space-y-3 text-sm leading-6 text-fg-secondary"><p>Your installed fork remains available under its AGPL license. Hosting, provider quotas, storage, external services and maintenance are separate.</p><p>Local capabilities do not grant additional user or mailbox permissions. Existing administrator and access controls still apply.</p><Button variant="outline" asChild><Link href="/legal#license">Read legal information<ArrowRight className="h-4 w-4" /></Link></Button></CardContent></Card>
     </div>
   );
 }

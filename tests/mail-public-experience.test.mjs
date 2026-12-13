@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 
-test("create account routes preserve guarded first-run setup", () => {
-  assert.match(read("src/app/utils.ts"), /href: "\/register", labelKey: "home.createAccount"/);
-  assert.match(read("src/app/home-hero-actions.tsx"), /hasUser \? "\/inbox" : "\/register"/);
+test("public homepage has sign-in only and guarded first-run setup remains available", () => {
+  for (const path of ["src/app/page.tsx", "src/app/utils.ts", "src/app/home-hero-actions.tsx", "src/components/public-header.tsx", "src/components/site-footer.tsx"]) {
+    assert.doesNotMatch(read(path), /href[=:]\s*["']\/register["']|home\.createAccount|Create [Aa]ccount/);
+  }
+  assert.match(read("src/app/home-hero-actions.tsx"), /hasUser \? "\/inbox" : "\/login"/);
   const register = read("src/app/(auth)/register/page.tsx");
   assert.match(register, /hasAdminAccount\(getEnv\(\)\)\.catch\(\(\) => null\)/);
   assert.match(register, /if \(configured === false\) redirect\("\/setup"\)/);

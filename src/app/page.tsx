@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { HomeMailOrbit } from "./home-mail-orbit";
-import { Inbox, Mail, ShieldCheck, KeyRound, Globe2, Users, ArrowRight } from "@/components/icons";
+import { Inbox, Mail, ShieldCheck, KeyRound, Globe2, Users, ArrowRight, CalendarDays, Folder } from "@/components/icons";
 import { getServerTranslator } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/auth/cookies";
 import { getEnv } from "@/lib/cloudflare";
 import { LanguageSelector } from "@/components/language-selector";
 import { SiteFooter } from "@/components/site-footer";
+import { PublicHeader } from "@/components/public-header";
 import { Button } from "@/design-system";
 import { getHomeBranding } from "./home-server-utils";
 import { HomeAuthProvider } from "./home-auth";
@@ -38,81 +39,60 @@ export default async function HomePage() {
   } : null;
   const iconUrl = branding.hasCustomIcon ? "/api/branding/icon" : "/mail-brand-icon.webp";
   const features = [
-    { icon: Inbox, title: "Email, organized.", body: "Keep messages and folders together in a dedicated mail workspace." },
-    { icon: Globe2, title: "Own your identity.", body: "Use your own domain and configure inbound and outbound delivery." },
-    { icon: Users, title: "Work together.", body: "Give authorized teammates access to shared mailboxes." },
-    { icon: KeyRound, title: "Sign in your way.", body: "Use a password or enrolled passkey, with additional verification when configured." },
+    { icon: Inbox, title: "Email without the clutter", body: "Organize conversations, folders and accounts in one focused workspace." },
+    { icon: Globe2, title: "Make your domain yours", body: "Connect your own domain and configure incoming and outgoing email." },
+    { icon: Users, title: "Better together", body: "Share mailboxes with authorized teammates and manage access." },
+    { icon: KeyRound, title: "Flexible authentication", body: "Sign in with your password or enrolled passkey, with additional verification when configured." },
+    { icon: CalendarDays, title: "Plan your day", body: "Manage your calendar when the workspace administrator enables access." },
+    { icon: Folder, title: "Keep files close", body: "Access the integrated Drive workspace when enabled for your account." },
+  ];
+  const questions = [
+    ["How do I access my mailbox?", "Use the credentials issued by your workspace administrator, or an enrolled passkey."],
+    ["Can I use my own domain?", "Yes. Administrators can connect supported domains and configure mail delivery."],
+    ["What if I forget my password?", "Use password recovery on the sign-in page, or contact your administrator if recovery is unavailable."],
+    ["Where is my legal information?", "The Legal Center explains the service, privacy notices, acceptable use and open-source licensing."],
   ];
   return (
     <HomeAuthProvider initialUser={initialUser}>
       <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
-        <header className="border-b border-line bg-surface">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-8">
-            <Link href="/" aria-label={t("home.homeLabel", { app: branding.appName })} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-focus">
-              <img src={iconUrl} width={44} height={44} alt="" className="shrink-0 rounded-xl object-contain" />
-              <span className="min-w-0"><span className="block truncate text-xl font-semibold tracking-tight">{branding.appName}</span><span className="block text-xs text-fg-muted">By Shah Dhairya</span></span>
-            </Link>
-            <nav aria-label="Main navigation" className="hidden items-center gap-6 text-sm font-medium text-fg-secondary lg:flex">
-              <a href="#features" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">Features</a>
-              <a href="#how-it-works" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">How it works</a>
-              <a href="#faq" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">FAQ</a>
-              <Link href="/legal" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">Legal</Link>
-            </nav>
-            <div className="flex flex-wrap items-center gap-2"><LanguageSelector variant="text" /><HomeHeaderActions /></div>
-          </div>
-        </header>
+        <PublicHeader appName={branding.appName} iconUrl={iconUrl} homeLabel={t("home.homeLabel", { app: branding.appName })} actions={<><LanguageSelector variant="text" /><HomeHeaderActions /></>} />
         <main className="flex-1">
-          <section className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-10 sm:px-8 lg:grid-cols-2 lg:gap-12 lg:py-12">
-            <div className="min-w-0">
-              <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-xs font-medium text-accent-strong"><ShieldCheck className="h-4 w-4 shrink-0" />Independent self-hosted email</p>
-              <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">A better way to <span className="text-accent-strong">stay connected.</span></h1>
-              <p className="mt-5 max-w-xl text-base leading-7 text-fg-secondary sm:text-lg">Your email, your domain, your workspace. Bring your conversations and team communication together with Mail by Shah Dhairya.</p>
-              <HomeHeroActions />
-              <p className="mt-4 text-xs leading-5 text-fg-muted">Accounts are provisioned by your workspace administrator. First-time installation setup is available when needed.</p>
-              <div className="mt-6 flex flex-wrap gap-x-4 gap-y-2 border-t border-line pt-5 text-xs font-medium text-fg-secondary">
-                <span className="inline-flex items-center gap-2"><Globe2 className="h-4 w-4 text-accent" />Custom domains</span>
-                <span className="inline-flex items-center gap-2"><Users className="h-4 w-4 text-accent" />Shared access</span>
-                <span className="inline-flex items-center gap-2"><KeyRound className="h-4 w-4 text-accent" />Passkeys</span>
+          <section className="relative isolate overflow-hidden border-b border-line bg-surface">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"><div className="absolute -end-24 -top-24 h-96 w-96 rounded-full border border-line bg-accent-tint opacity-60" /><div className="absolute -bottom-40 -start-24 h-96 w-96 rounded-full border border-line-strong opacity-40" /></div>
+            <div className="mx-auto max-w-7xl px-4 py-12 sm:px-8">
+              <div className="mx-auto max-w-3xl text-center">
+                <p className="inline-flex items-center gap-2 rounded-full border border-line bg-accent-tint px-3 py-2 text-xs font-semibold text-accent-strong"><ShieldCheck className="h-4 w-4" />Independent by design</p>
+                <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">Your world.<br /><span className="text-accent-strong">Beautifully connected.</span></h1>
+                <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-fg-secondary sm:text-lg">Mail brings your conversations, custom domains and team communication into one personal, self-hosted workspace.</p>
+                <HomeHeroActions />
+                <p className="mt-4 text-xs text-fg-muted">Access is managed by your workspace administrator.</p>
               </div>
-            </div>
-            <div id="workspace" className="min-w-0 scroll-mt-6">
-              <HomeMailOrbit appName={branding.appName} artworkUrl={branding.hasCustomIcon ? iconUrl : "/mail-brand-artwork.webp"} />
-            </div>
-          </section>
-          <section id="features" className="border-y border-line bg-surface">
-            <div className="mx-auto max-w-7xl scroll-mt-6 px-4 py-10 sm:px-8 lg:py-12">
-              <p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Built for everyday communication</p>
-              <h2 className="mt-2 text-3xl font-semibold tracking-tight">Everything you need to make email yours.</h2>
-              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {features.map(({ icon: Icon, title, body }) => (
-                  <article key={title} className="rounded-2xl border border-line bg-canvas p-5">
-                    <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent-tint text-accent"><Icon className="h-6 w-6" /></span>
-                    <h3 className="font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-fg-secondary">{body}</p>
-                  </article>
-                ))}
+              <div id="workspace" className="mx-auto mt-10 max-w-5xl scroll-mt-6">
+                <HomeMailOrbit appName={branding.appName} artworkUrl={branding.hasCustomIcon ? iconUrl : "/mail-brand-artwork.webp"} />
               </div>
             </div>
           </section>
-          <section id="how-it-works" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-10 sm:px-8 lg:py-12">
-            <div className="grid gap-6 lg:grid-cols-2 lg:items-center">
-              <div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Getting started</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">From your first account to your next conversation.</h2><p className="mt-3 max-w-lg text-sm leading-6 text-fg-secondary">Whether your organization already uses Mail or you are configuring a new installation, follow the appropriate account setup path.</p><Button asChild className="mt-5 rounded-xl"><Link href="/register">{t("home.createAccount")}<ArrowRight className="h-4 w-4" /></Link></Button></div>
-              <ol className="space-y-3">
-                {[["Get an account","Your administrator provisions a mailbox, or you complete the first-run setup on a new installation."],["Sign in","Use your issued credentials or an enrolled passkey."],["Make it your workspace","Organize mail and use the features your administrator has enabled."]].map(([title,body],index)=><li key={title} className="flex items-start gap-4 rounded-2xl border border-line bg-surface p-4"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-tint font-semibold text-accent-strong">{index+1}</span><div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-fg-secondary">{body}</p></div></li>)}
+          <section id="features" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-12 sm:px-8">
+            <div className="mb-8 max-w-2xl"><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">The essentials, elevated</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">More than just an email address.</h2><p className="mt-3 text-sm leading-6 text-fg-secondary">Tools for individuals and teams, with the flexibility of your own infrastructure.</p></div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {features.map(({ icon: Icon, title, body }, index) => <article key={title} className={`rounded-2xl border border-line p-6 ${index === 0 || index === 4 ? "bg-accent-surface" : "bg-surface"}`}><div className="mb-5 flex items-center justify-between"><span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-accent"><Icon className="h-6 w-6" /></span><span className="text-xs font-medium text-fg-muted">0{index + 1}</span></div><h3 className="text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-fg-secondary">{body}</p></article>)}
+            </div>
+          </section>
+          <section id="how-it-works" className="border-y border-line bg-surface">
+            <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-12 sm:px-8 lg:grid-cols-2">
+              <div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">A simpler experience</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">From sign-in to staying in touch.</h2><p className="mt-4 max-w-md text-sm leading-6 text-fg-secondary">Your administrator takes care of provisioning. You can focus on the conversations that matter.</p><Button asChild className="mt-6 rounded-xl"><Link href="/login">{t("home.logIn")}<ArrowRight className="h-4 w-4" /></Link></Button></div>
+              <ol className="divide-y divide-line rounded-3xl border border-line bg-canvas px-5">
+                {[["Get your credentials","Your administrator provisions your account and provides sign-in details."],["Access your workspace","Use your password or enrolled passkey."],["Make it yours","Organize mail and use the tools enabled for your account."]].map(([title,body],index)=><li key={title} className="flex items-start gap-4 py-5"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-tint font-semibold text-accent-strong">{index+1}</span><div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm leading-6 text-fg-secondary">{body}</p></div></li>)}
               </ol>
             </div>
           </section>
-          <section id="faq" className="mx-auto max-w-7xl scroll-mt-6 px-4 pb-10 sm:px-8">
-            <div className="rounded-3xl border border-line bg-surface p-6 sm:p-8">
-              <h2 className="text-2xl font-semibold tracking-tight">Frequently asked questions</h2>
-              <div className="mt-4 divide-y divide-line">
-                {[["Can I create an account?","For an existing installation, a workspace administrator must create your account. The Create Account page explains the available options."],["Can I use a custom domain?","Yes, a workspace administrator can configure supported domains and email delivery providers."],["What if I forget my password?","Use the password recovery option on the sign-in page. If recovery is unavailable, contact your administrator."],["Where can I find legal information?","See the dedicated Legal page for service information, privacy notes and open-source licensing."]].map(([q,a])=><details key={q} className="py-4"><summary className="cursor-pointer font-medium text-fg focus-visible:outline-2 focus-visible:outline-focus">{q}</summary><p className="mt-2 text-sm leading-6 text-fg-secondary">{a}</p></details>)}
-              </div>
-            </div>
+          <section id="faq" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-12 sm:px-8">
+            <div className="grid gap-6 lg:grid-cols-3"><div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Help &amp; information</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">Good to know.</h2><p className="mt-3 text-sm leading-6 text-fg-secondary">Find answers to common questions before signing in.</p></div><div className="divide-y divide-line rounded-2xl border border-line bg-surface px-5 lg:col-span-2">{questions.map(([q,a])=><details key={q} className="py-5"><summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-focus">{q}</summary><p className="mt-3 text-sm leading-6 text-fg-secondary">{a}</p></details>)}</div></div>
           </section>
-          <section className="mx-auto max-w-7xl px-4 pb-10 sm:px-8">
-            <div className="flex flex-col justify-between gap-6 rounded-3xl border border-line bg-accent-surface p-6 sm:flex-row sm:items-center sm:p-8">
-              <div className="flex min-w-0 items-center gap-4"><span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface text-accent"><Mail className="h-6 w-6" /></span><div><h2 className="text-xl font-semibold tracking-tight">Your next conversation starts here.</h2><p className="mt-1 text-sm leading-6 text-fg-secondary">Open your Mail workspace.</p></div></div>
-              <div className="flex flex-wrap gap-3"><Button variant="outline" asChild><Link href="/register">{t("home.createAccount")}</Link></Button><Button asChild><Link href="/login">{t("home.logIn")}<ArrowRight className="h-4 w-4" /></Link></Button></div>
+          <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-8">
+            <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-primary p-6 text-on-fill sm:flex-row sm:items-center sm:p-10">
+              <div className="flex min-w-0 items-center gap-4"><Mail className="h-10 w-10 shrink-0" /><div><h2 className="text-2xl font-semibold tracking-tight">Your next conversation starts here.</h2><p className="mt-2 text-sm">Open your Mail workspace.</p></div></div>
+              <Button asChild variant="outline" className="shrink-0 rounded-xl bg-surface text-fg hover:bg-surface-muted"><Link href="/login">{t("home.logIn")}<ArrowRight className="h-4 w-4" /></Link></Button>
             </div>
           </section>
         </main>
