@@ -106,7 +106,7 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 						{shares.map((share) => (
 							<li key={share.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-neutral-50">
 								<span className="min-w-0 flex-1"><span className="block truncate text-neutral-900">{share.name}</span><span className="block truncate text-xs text-neutral-500">{share.email}</span></span>
-								<span className="shrink-0 text-xs text-neutral-500">{share.role === "edit" ? t("drive.canEdit") : t("drive.canView")}{!share.userId && <span className="block">Guest · {share.expiresAt && new Date(share.expiresAt).getTime() <= Date.now() ? "Expired" : "30-day link"}</span>}</span>
+								<span className="shrink-0 text-xs text-neutral-500">{share.role === "edit" ? t("drive.canEdit") : t("drive.canView")}{!share.userId && <span className="block">Guest · {share.expiresAt ? "Expires " + new Date(share.expiresAt).toLocaleDateString() : "30-day link"}</span>}</span>
 								<Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setEmail(share.email); setRole(share.role); }}>Change / resend</Button>
 								<button type="button" onClick={() => void removePerson(share.id)} disabled={!ready || busy} aria-label={t("drive.remove")} className="rounded-full p-1 text-neutral-500 hover:bg-neutral-200"><X size={14} /></button>
 							</li>

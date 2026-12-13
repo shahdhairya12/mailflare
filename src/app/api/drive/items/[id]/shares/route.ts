@@ -47,17 +47,19 @@ export async function POST(request: Request, { params }: DriveItemParams) {
 	if (!target && !mailbox) return NextResponse.json({ error: "Configure a sending mailbox before inviting external recipients" }, { status: 409 });
 	const origin = expectedRequestOrigin(request);
 	let url = origin + "/drive?view=shared";
-	let guestId: string | undefined;
+	let guestHash: string | undefined;
+	let previousGuest: typeof driveGuestShares.$inferSelect | undefined;
 	if (target) {
 		await db.insert(driveShares).values({ id: newId("dshr"), itemId: item.id, userId: target.id, role }).onConflictDoUpdate({ target: [driveShares.itemId, driveShares.userId], set: { role } });
 		await db.delete(driveGuestShares).where(and(eq(driveGuestShares.itemId, item.id), eq(driveGuestShares.email, email)));
 	} else {
+		[previousGuest] = await db.select().from(driveGuestShares).where(and(eq(driveGuestShares.itemId, item.id), eq(driveGuestShares.email, email))).limit(1);
 		const token = newGuestToken();
 		const tokenHash = await hashSessionToken(token);
 		const expiresAt = new Date(Date.now() + GUEST_SHARE_DAYS * 86_400_000);
 		const id = newId("dgst");
 		await db.insert(driveGuestShares).values({ id, itemId: item.id, email, role, tokenHash, expiresAt }).onConflictDoUpdate({ target: [driveGuestShares.itemId, driveGuestShares.email], set: { role, tokenHash, expiresAt } });
-		guestId = tokenHash;
+		guestHash = tokenHash;
 		url = origin + "/d/" + token;
 	}
 	try {
@@ -66,8 +68,12 @@ export async function POST(request: Request, { params }: DriveItemParams) {
 		const notice = target ? "Sign in to Mailflare to access this item." : "This private invitation link expires in 30 days. Anyone you forward it to can use it; keep it private.";
 		await sendEmail(env, { userId: user.id, mailboxId: mailbox.id, from: mailbox.localPart + "@" + mailbox.hostname, to: email, subject: "Mail Drive sharing invitation", text: user.name + " shared " + item.name + " with " + permission + " access.\n\n" + url + "\n\n" + notice, html: "<p>" + escapeHtml(user.name) + " shared <strong>" + escapeHtml(item.name) + "</strong> with " + permission + " access.</p><p><a href=\"" + escapeHtml(url) + "\">Open shared item</a></p><p>" + escapeHtml(notice) + "</p>", automatic: true });
 	} catch {
-		// A failed email must not leave a valid new external credential that the owner cannot retrieve.
-		if (guestId) await db.delete(driveGuestShares).where(and(eq(driveGuestShares.itemId, item.id), eq(driveGuestShares.tokenHash, guestId)));
+		// Preserve an existing invitation if a resend failed. The token guard avoids undoing a concurrent change or revocation.
+		if (guestHash) {
+			const guard = and(eq(driveGuestShares.itemId, item.id), eq(driveGuestShares.tokenHash, guestHash));
+			if (previousGuest) await db.update(driveGuestShares).set({ role: previousGuest.role, tokenHash: previousGuest.tokenHash, expiresAt: previousGuest.expiresAt }).where(guard);
+			else await db.delete(driveGuestShares).where(guard);
+		}
 		return NextResponse.json({ shares: await listShares(db, item.id), notification: "failed", error: target ? "Access saved, but the notification could not be sent. Retry to notify." : "Invitation could not be sent. Check your outgoing email settings and try again." });
 	}
 	return NextResponse.json({ shares: await listShares(db, item.id), notification: "sent" });

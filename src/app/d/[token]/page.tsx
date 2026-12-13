@@ -41,14 +41,14 @@ export default function PublicDrivePage({ params }: { params: Promise<{ token: s
   const current = state?.key === key ? state : null;
   const listing = current?.listing;
   const navigate = (id: string | null) => { setQuery(""); setEditName(""); setEditError(""); setItemId(id); };
-  async function mutate(method: "PATCH" | "POST" | "PUT", file?: File) {
+  async function mutate(method: "PATCH" | "POST" | "PUT", file?: globalThis.File) {
     if (!listing || listing.role !== "edit" || editBusy) return;
     if (method !== "PUT" && !editName.trim()) return;
     if (method === "PUT" && (!file || file.size > 10 * 1024 * 1024)) { setEditError("Choose a file up to 10 MB."); return; }
     setEditBusy(true); setEditError("");
     try {
       const params = new URLSearchParams({ item: listing.item.id });
-      if (file) params.set("name", file.name);
+      if (file) { params.set("name", file.name); params.set("size", String(file.size)); }
       const response = await fetch("/api/drive/public/" + encodeURIComponent(token) + "?" + params, { method, credentials: "omit", referrerPolicy: "no-referrer", headers: { "Content-Type": file?.type || (file ? "application/octet-stream" : "application/json") }, body: file ?? JSON.stringify({ name: editName }) });
       if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Update failed"); }
       setEditName(""); setAttempt(n => n + 1);

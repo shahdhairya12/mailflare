@@ -64,7 +64,9 @@ async function guestMutation(request: Request, params: DriveTokenParams["params"
 		const id = newId("drv"), now = new Date();
 		const row = { id, ownerId: root.ownerId, parentId: item.id, kind: "folder" as "folder" | "file", name, r2Key: null as string | null, size: 0, contentType: "application/x-directory", createdAt: now, updatedAt: now };
 		if (action === "upload") {
-			const length = Number(request.headers.get("Content-Length") ?? "-1");
+			const length = Number(url.searchParams.get("size") ?? request.headers.get("Content-Length") ?? "-1");
+			const contentLength = request.headers.get("Content-Length");
+			if (contentLength !== null && Number(contentLength) !== length) return json({ error: "Upload size mismatch" }, 400);
 			if (!Number.isSafeInteger(length) || length < 0 || length > GUEST_UPLOAD_MAX_BYTES) return json({ error: "Guest uploads are limited to 10 MB" }, 413);
 			const limit = await getDriveStorageLimit(env);
 			if (limit !== null && await getDriveStorageUsed(db, root.ownerId) + length > limit) return json({ error: "Not enough Drive storage" }, 413);
@@ -81,6 +83,9 @@ async function guestMutation(request: Request, params: DriveTokenParams["params"
 				}
 			}
 			if (count !== length) return json({ error: "Upload size mismatch" }, 400);
+			// Re-check authorization and quota after reading the body, before persisting bytes.
+			if ((await resolveGuestShare(db, token, item.id))?.role !== "edit") return json({ error: "Invitation no longer allows editing" }, 403);
+			if (limit !== null && await getDriveStorageUsed(db, root.ownerId) + count > limit) return json({ error: "Not enough Drive storage" }, 413);
 			const bytes = new Uint8Array(count);
 			let offset = 0;
 			for (const part of parts) { bytes.set(part, offset); offset += part.byteLength; }

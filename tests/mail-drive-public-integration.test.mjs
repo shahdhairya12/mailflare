@@ -13,7 +13,7 @@ await build({
     export { SqliteDatabase } from "./server/runtime/sqlite-database.ts";
     export { applyMigrations } from "./server/runtime/migrate.ts";
     export { createSession, hashSessionToken } from "./src/lib/auth/session.ts";
-    export { GET as publicGet, PATCH as guestRename, POST as guestFolder } from "./src/app/api/drive/public/[token]/route.ts";
+    export { GET as publicGet, PATCH as guestRename, POST as guestFolder, PUT as guestUpload } from "./src/app/api/drive/public/[token]/route.ts";
     export { POST as sharePost, DELETE as shareDelete } from "./src/app/api/drive/items/[id]/shares/route.ts";
     export { POST as setLink } from "./src/app/api/drive/items/[id]/link/route.ts";
     export { exportVisibleContacts, sortContacts } from "./src/components/contacts/contacts-view-utils.ts";
@@ -23,7 +23,7 @@ await build({
   alias: { "next/headers": "next/headers.js", "next/server": "next/server.js", "cloudflare:workers": "./server/runtime/cloudflare-workers.ts" },
   logLevel: "silent",
 });
-const { SqliteDatabase, applyMigrations, createSession, hashSessionToken, publicGet, guestRename, guestFolder, sharePost, shareDelete, setLink, exportVisibleContacts, sortContacts } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
+const { SqliteDatabase, applyMigrations, createSession, hashSessionToken, publicGet, guestRename, guestFolder, guestUpload, sharePost, shareDelete, setLink, exportVisibleContacts, sortContacts } = await import(pathToFileURL(join(directory, "entry.mjs")).href);
 
 async function fixture(t) {
   const database = new SqliteDatabase(":memory:");
@@ -51,7 +51,7 @@ async function fixture(t) {
   const otherSession = await createSession(env,"other");
   const get = (token, query="", headers={}) => publicGet(new Request("https://mail.test/api/drive/public/"+token+query,{headers}),{params:Promise.resolve({token})});
   const toggle = (session, enabled) => setLink(new Request("https://mail.test/api/drive/items/root/link",{method:"POST",headers:{Authorization:"Bearer "+session,"Content-Type":"application/json",Origin:"https://mail.test"},body:JSON.stringify({enabled})}),{params:Promise.resolve({id:"root"})});
-  return { sql, get, toggle, ownerSession, otherSession };
+  return { sql, get, toggle, ownerSession, otherSession, env };
 }
 
 test("anonymous link opens, lists only allowed children, and streams downloads and byte ranges", async t => {
@@ -129,4 +129,59 @@ test("external address is accepted but no invitation is granted without outbound
   assert.equal((await share("guest@gmail.com","owner")).status,400);
   assert.equal((await share("guest@gmail.com","edit")).status,409);
   assert.equal(f.sql.prepare("SELECT count(*) AS n FROM drive_guest_shares").get().n,0);
+});
+
+test("invitation uses the actual outbound pipeline, rotates on role change and restores on failed resend", async t => {
+  const f = await fixture(t);
+  f.sql.exec("INSERT INTO domains (id,user_id,hostname,zone_id,status,sending_provider,created_at) VALUES ('dom','owner','test.example','zone','active','cloudflare',1); INSERT INTO mailboxes (id,user_id,domain_id,local_part,created_at) VALUES ('box','owner','dom','owner',1)");
+  const sent = [];
+  let fail = false;
+  f.env.EMAIL = { async send(message) { if (fail) throw new Error("provider failed"); sent.push(message); return { messageId: "<invitation"+sent.length+"@test.example>" }; } };
+  const share = async (email,role) => {
+    const res = await sharePost(new Request("https://mail.test/api/drive/items/root/shares",{method:"POST",headers:{Authorization:"Bearer "+f.ownerSession,Origin:"https://mail.test","Content-Type":"application/json"},body:JSON.stringify({email,role})}),{params:Promise.resolve({id:"root"})});
+    assert.equal(res.status,200);
+    return res.json();
+  };
+  const recipient = "guest@gmail.com";
+  const first = await share(recipient,"view");
+  assert.equal(first.notification,"sent",JSON.stringify(first));
+  assert.equal(first.shares[0].email,recipient);
+  assert.equal(first.shares[0].userId,null);
+  assert.ok(sent[0].to.includes(recipient));
+  const oldToken = sent[0].text.match(/\/d\/(g_[\w-]+)/)[1];
+  assert.equal((await (await f.get(oldToken)).json()).role,"view");
+  assert.notEqual(f.sql.prepare("SELECT token_hash FROM drive_guest_shares").get().token_hash,oldToken);
+  const second = await share(recipient,"edit");
+  assert.equal(second.notification,"sent",JSON.stringify(second));
+  assert.equal(second.shares.length,1);
+  const newToken = sent[1].text.match(/\/d\/(g_[\w-]+)/)[1];
+  assert.notEqual(oldToken,newToken);
+  assert.equal((await f.get(oldToken)).status,404);
+  assert.equal((await (await f.get(newToken)).json()).role,"edit");
+  fail = true;
+  const failed = await share(recipient,"view");
+  assert.equal(failed.notification,"failed");
+  assert.equal((await (await f.get(newToken)).json()).role,"edit");
+  const other = await share("other@test.example","view");
+  assert.equal(other.shares.find(x=>x.email==="other@test.example").userId,"other");
+});
+test("guest uploads are scoped to editor folders, bounded and persisted", async t => {
+  const f = await fixture(t);
+  const token = "g_" + "B".repeat(42);
+  const now = Math.floor(Date.now()/1000);
+  f.sql.prepare("INSERT INTO drive_guest_shares (id,item_id,email,role,token_hash,expires_at,created_at) VALUES (?,?,?,?,?,?,?)").run("guest","root","guest@outlook.com","edit",await hashSessionToken(token),now+3600,now);
+  const objects = new Map();
+  f.env.BUCKET.put = async (key, bytes) => objects.set(key, bytes);
+  const upload = (item,size,body) => guestUpload(new Request("https://mail.test/api/drive/public/"+token+"?item="+item+"&name=test.txt&size="+size,{method:"PUT",headers:{Origin:"https://mail.test","Content-Type":"text/plain"},body}),{params:Promise.resolve({token})});
+  assert.equal((await upload("outside",5,"hello")).status,404);
+  assert.equal((await upload("root",10485761,"hello")).status,413);
+  assert.equal((await upload("root",6,"hello")).status,400);
+  const result = await upload("root",5,"hello");
+  assert.equal(result.status,201);
+  const {id} = await result.json();
+  assert.equal(new TextDecoder().decode(objects.get("drive/owner/"+id)),"hello");
+  const listing = await (await f.get(token)).json();
+  assert.ok(listing.items.some(x=>x.id===id && x.name==="test.txt" && x.size===5));
+  f.sql.exec("UPDATE drive_guest_shares SET role='view'");
+  assert.equal((await upload("root",5,"hello")).status,403);
 });

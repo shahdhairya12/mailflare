@@ -1896,6 +1896,7 @@ export const schema = {
 	driveItems,
 	driveUploadParts,
 	driveShares,
+	driveGuestShares,
 	auditLogs,
 	backupSettings,
 	backups,
