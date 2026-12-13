@@ -11,7 +11,7 @@ import { useSelectedMailbox } from "./mailbox-provider";
 import { useSidebar } from "./sidebar-state";
 import { Edit02 } from "./icons";
 import { useCompose } from "./compose/compose-context";
-import { Tooltip } from "./ui/tooltip";
+import { Button, Tooltip } from "@/design-system";
 import { FULL_ROUTE_PREFETCH } from "@/lib/navigation/prefetch";
 import { preloadMailboxPage } from "./components-nav-utils";
 import type { NavLink } from "./components-nav-types";
@@ -45,16 +45,16 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
   if (!Icon) return null;
   const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
   const classes = cn(
-    "flex h-9 items-center gap-3 rounded-r-full text-sm text-neutral-700 transition-colors max-md:min-h-11 max-md:text-base",
+    "flex h-9 items-center gap-3 rounded-e-xl text-sm text-fg-body transition-colors max-md:min-h-11 max-md:text-base",
     minimal && "relative mx-auto w-10 justify-center rounded-full px-0",
-    active ? cn("bg-blue-100 text-blue-900", boldActive && "font-semibold") : "hover:bg-neutral-200/60",
-    onEdit && "group-hover/nav:bg-neutral-200/60",
-    onEdit && active && "group-hover/nav:bg-blue-100",
-    dragOver && "bg-blue-50 text-blue-900 ring-1 ring-blue-200",
+    active ? cn("bg-accent-selected text-accent-strong", boldActive && "font-semibold") : "hover:bg-surface-muted",
+    onEdit && "group-hover/nav:bg-surface-muted",
+    onEdit && active && "group-hover/nav:bg-accent-selected",
+    dragOver && "bg-accent-tint text-accent-strong ring-1 ring-focus",
     link.primary &&
-    "mb-3 h-12 w-fit rounded-2xl bg-blue-100 px-5 text-blue-950 shadow-sm hover:bg-blue-200",
+    "mb-3 h-12 w-fit rounded-xl bg-primary px-5 font-semibold text-on-fill shadow-sm hover:bg-primary-hover",
     link.count && "font-semibold",
-    link.primary && minimal && "h-11 w-11 rounded-2xl px-0",
+    link.primary && minimal && "h-11 w-11 rounded-xl px-0",
     wrap && !minimal && "h-auto min-h-9 items-start py-2",
   );
   const dropProps = link.onMessageDrop
@@ -77,8 +77,10 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
 
   if (link.href === "/compose") {
     const composeButton = (
-      <button
+      <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={() => openComposer()}
         className={cn(!minimal && "ml-3", classes)}
         aria-label={minimal ? link.label : undefined}
@@ -92,16 +94,16 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
         />
         {!minimal && <span className={cn("flex-1", typeof link.count === "number" && link.count > 0 && "font-semibold")}>{link.label}</span>}
         {!minimal && typeof link.count === "number" && link.count > 0 && (
-          <span className="ml-auto mr-3 rounded-full px-2 py-0.5 text-sm font-semibold text-neutral-700">
+          <span className="ml-auto mr-3 rounded-full px-2 py-0.5 text-sm font-semibold text-fg-body">
             {link.count > 99 ? "99+" : link.count}
           </span>
         )}
         {minimal && typeof link.count === "number" && link.count > 0 && (
-          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-blue-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+          <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-xs font-semibold leading-4 text-on-fill">
             {link.count > 99 ? "99+" : link.count}
           </span>
         )}
-      </button>
+      </Button>
     );
     return minimal && link.label ? <Tooltip label={link.label} placement="right" className="mx-auto">{composeButton}</Tooltip> : composeButton;
   }
@@ -152,15 +154,17 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
     return (
       <div className="group/nav relative">
         {navLink}
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={onEdit}
           aria-label={editLabel}
           title={editLabel}
-          className="pointer-events-none absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-neutral-600 opacity-0 hover:bg-white hover:text-neutral-900 focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/nav:pointer-events-auto group-hover/nav:opacity-100 [@media(hover:none)]:hidden"
+          className="pointer-events-none absolute right-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-fg-secondary opacity-0 hover:bg-surface hover:text-fg focus-visible:pointer-events-auto focus-visible:opacity-100 group-hover/nav:pointer-events-auto group-hover/nav:opacity-100 [@media(hover:none)]:hidden"
         >
           <Edit02 size={14} aria-hidden="true" />
-        </button>
+        </Button>
       </div>
     );
   }

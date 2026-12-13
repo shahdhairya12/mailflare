@@ -48,15 +48,15 @@ export default async function HomePage() {
 
   return (
     <HomeAuthProvider initialUser={initialUser}>
-    <div className="safe-area min-h-dvh bg-[#f6f8fc] text-neutral-900">
-      <header className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="safe-area min-h-dvh bg-canvas text-fg">
+      <header className="mx-auto flex h-20 w-full max-w-7xl items-center justify-between gap-3 border-b border-line px-4 sm:px-6 lg:px-8">
         <Link
           href="/"
           className="flex items-center gap-3"
           aria-label={t("home.homeLabel", { app: branding.appName })}
         >
           <img src={branding.hasCustomIcon ? "/api/branding/icon" : "/icon-96.png"} height={32} width={32} alt="" />
-          <span className="hidden text-base font-semibold tracking-tight sm:inline">
+          <span className="hidden text-lg font-semibold tracking-tight sm:inline">
             {branding.appName}
           </span>
         </Link>
@@ -78,29 +78,29 @@ export default async function HomePage() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 pb-12 pt-8 sm:px-6 md:pt-16 lg:grid-cols-[0.86fr_1.14fr] lg:px-8">
+        <section className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-10 px-4 py-12 sm:px-6 md:py-16 lg:grid-cols-2 lg:gap-12 lg:px-8">
           <div className="flex max-w-2xl flex-col justify-center">
-            <div className="mb-6 flex w-fit items-center gap-2 text-sm font-medium text-blue-800">
+            <div className="mb-6 flex w-fit items-center gap-2 rounded-full border border-line bg-accent-tint px-4 py-2 text-sm font-semibold text-accent-strong">
               <ShieldCheck className="h-4 w-4" />
               {t("home.badge")}
             </div>
-            <h1 className="max-w-[12ch] text-5xl font-semibold leading-[0.96] tracking-tight text-neutral-950 sm:text-6xl lg:text-7xl">
+            <h1 className="max-w-xl text-4xl font-semibold leading-tight tracking-tight text-fg sm:text-5xl lg:text-6xl">
               {t("home.headline")}
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-neutral-600">
+            <p className="mt-6 max-w-xl text-lg leading-8 text-fg-secondary">
               {t("home.subheadline")}
             </p>
             <HomeHeroActions />
           </div>
 
-          <div className="relative min-h-[520px] overflow-hidden rounded-[2rem] border border-neutral-100 shadow-[0_24px_70px_-45px_rgba(30,64,175,0.55)]">
-            <div className="grid h-full min-h-[520px] grid-cols-[176px_1fr] bg-white">
-              <aside className="hidden flex-col gap-2 bg-[#f6f8fc] px-3 py-5 sm:flex">
-                <div className="mb-4 flex items-center gap-3 px-3 text-neutral-700">
+          <div className="relative min-w-0 overflow-hidden rounded-3xl border border-line bg-surface p-2 shadow-xl">
+            <div className="grid min-h-96 grid-cols-1 overflow-hidden rounded-2xl border border-line bg-surface sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+              <aside className="hidden min-w-0 flex-col gap-2 border-e border-line bg-surface-subtle px-3 py-5 sm:flex">
+                <div className="mb-4 flex items-center gap-3 px-3 text-fg-body">
                   <Inbox className="h-5 w-5" />
                   <span className="font-semibold">{t("home.mockMail")}</span>
                 </div>
-                <div className="mb-3 flex h-12 w-fit items-center gap-2 rounded-2xl bg-blue-100 px-5 text-sm font-semibold text-blue-950 shadow-sm">
+                <div className="mb-3 flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-3 text-sm font-semibold text-on-fill shadow-sm">
                   <Mail className="h-4 w-4" />
                   {t("navigation.compose")}
                 </div>
@@ -109,10 +109,10 @@ export default async function HomePage() {
                   return (
                     <div
                       key={item.labelKey}
-                      className={`flex h-9 items-center justify-between rounded-r-full px-3 text-sm font-medium ${
+                      className={`flex h-9 items-center justify-between rounded-xl px-3 text-sm font-medium ${
                         item.active
-                          ? "bg-blue-100 text-blue-950"
-                          : "text-neutral-600"
+                          ? "bg-accent-selected text-accent-strong"
+                          : "text-fg-secondary"
                       }`}
                     >
                       <span className="flex items-center gap-3">
@@ -120,7 +120,7 @@ export default async function HomePage() {
                         {t(item.labelKey)}
                       </span>
                       {item.count && (
-                        <span className="text-xs text-blue-800">
+                        <span className="text-xs text-accent-strong">
                           {item.count}
                         </span>
                       )}
@@ -129,51 +129,51 @@ export default async function HomePage() {
                 })}
               </aside>
 
-              <div className="col-span-2 flex min-w-0 flex-col sm:col-span-1">
-                <div className="flex h-16 items-center gap-3 bg-[#f6f8fc] px-4">
-                  <div className="flex h-12 flex-1 items-center gap-3 rounded-full bg-[#eaf1fb] px-4 text-neutral-600">
+              <div className="flex min-w-0 flex-col">
+                <div className="flex h-16 items-center gap-3 border-b border-line bg-surface px-4">
+                  <div className="flex h-10 min-w-0 flex-1 items-center gap-3 rounded-xl bg-surface-muted px-3 text-fg-secondary">
                     <Search className="h-5 w-5" />
-                    <span className="text-[15px]">{t("search.mail")}</span>
+                    <span className="truncate text-sm">{t("search.mail")}</span>
                   </div>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary text-on-fill">
                     <Mail className="h-4 w-4" />
                   </div>
                 </div>
 
-                <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-tl-3xl bg-white">
-                  <div className="flex h-14 items-center justify-between border-b border-neutral-200 px-6">
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface">
+                  <div className="flex h-14 items-center justify-between border-b border-line px-4">
                     <div className="flex items-center gap-3">
-                      <h2 className="text-xl font-medium text-neutral-800">
+                      <h2 className="text-lg font-semibold text-fg">
                         {t("home.mockPriority")}
                       </h2>
-                      <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600">
+                      <span className="rounded-full bg-accent-tint px-2.5 py-1 text-xs font-medium text-accent-strong">
                         18
                       </span>
                     </div>
-                    <span className="hidden text-sm font-medium text-neutral-500 md:inline">
+                    <span className="hidden text-sm font-medium text-fg-muted md:inline">
                       {t("home.mockUpdated")}
                     </span>
                   </div>
-                  <div className="divide-y divide-neutral-100">
+                  <div className="divide-y divide-line-subtle">
                     {heroMessages.map((message) => (
                       <div
                         key={message.sender}
-                        className="grid min-h-14 grid-cols-[28px_minmax(112px,180px)_1fr_auto] items-center gap-3 px-5 text-sm hover:bg-[#f2f6fc]"
+                        className="grid min-h-16 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 text-sm hover:bg-canvas-hover"
                       >
-                        <message.icon className="h-4 w-4 text-neutral-300" />
-                        <span className="truncate font-semibold text-neutral-900">
+                        <message.icon className="h-5 w-5 text-accent" />
+                        <div className="min-w-0"><span className="block truncate font-semibold text-fg">
                           {message.sender}
                         </span>
-                        <span className="truncate text-neutral-600">
-                          <span className="font-medium text-neutral-900">
+                        <span className="block truncate text-fg-secondary">
+                          <span className="font-medium text-fg">
                             {t(message.subjectKey)}
                           </span>
                           <span className="hidden text-neutral-500 md:inline">
                             {" "}
                             - {t(message.previewKey)}
                           </span>
-                        </span>
-                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+                        </span></div>
+                        <span className="max-w-24 truncate rounded-full bg-accent-tint px-2.5 py-1 text-xs font-semibold text-accent-strong">
                           {t(message.badgeKey)}
                         </span>
                       </div>

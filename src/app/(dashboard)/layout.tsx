@@ -70,7 +70,7 @@ export default function DashboardLayout({
                     <SidebarResizeBoundary />
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
-                    <header className="flex h-16 w-full shrink-0 items-center gap-3 border-b border-line-subtle px-2 text-sm md:px-4">
+                    <header className="flex h-16 w-full shrink-0 items-center gap-3 border-b border-line bg-surface px-2 text-sm md:px-4">
                       <MobileMenuButton className="ml-2" />
                       <MailSearchInput mobileEnd />
                       {/* <Link
@@ -86,9 +86,9 @@ export default function DashboardLayout({
                       <MailboxSelector />
                     </header>
                     <DnsSkippedBanner />
-                    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden md:pb-2 md:pr-2">
+                    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden md:p-3">
                       <AssistantOpenContext.Provider value={assistantVisible}>
-                        <main id="main-content" tabIndex={-1} className={clsx("focus:outline-none page-flush min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable", listPage ? "rounded-tl-3xl max-md:rounded-t-3xl max-md:bg-surface max-md:pb-24" : "rounded-t-3xl bg-surface md:rounded-3xl md:border md:border-line md:shadow-sm")} aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
+                        <main id="main-content" tabIndex={-1} className={clsx("focus:outline-none page-flush min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable", listPage ? "rounded-tl-3xl max-md:rounded-t-3xl max-md:bg-surface max-md:pb-24" : "rounded-t-2xl bg-surface md:rounded-2xl md:border md:border-line md:shadow-sm")} aria-hidden={assistantVisible && assistantFullSize} inert={assistantVisible && assistantFullSize}>
                           {children}
                         </main>
                       </AssistantOpenContext.Provider>
