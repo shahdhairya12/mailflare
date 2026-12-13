@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteFooter } from "@/components/site-footer";
-import { Button, Card, CardContent, CardHeader, CardTitle } from "@/design-system";
+import { PublicHeader } from "@/components/public-header";
+import { Button } from "@/design-system";
+import { ArrowRight, Globe2, Mail, ShieldCheck } from "@/components/icons";
 
-export const metadata: Metadata = { title: "About & legal | Mail" };
+export const metadata: Metadata = { title: "About | Mail" };
 
 export default function AboutPage() {
   return (
-    <div className="safe-area flex min-h-dvh flex-col bg-canvas text-fg">
-      <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10 sm:px-8">
-        <Button variant="outline" asChild><Link href="/">Back to Mail</Link></Button>
-        <header className="flex items-center gap-4"><img src="/mail-brand-icon.webp" width={56} height={56} alt="" className="rounded-xl" /><div><h1 className="text-3xl font-semibold tracking-tight">Mail</h1><p className="text-sm text-fg-muted">By Shah Dhairya</p></div></header>
-        <Card><CardHeader><CardTitle>About this deployment</CardTitle></CardHeader><CardContent className="space-y-3 text-sm leading-6 text-fg-secondary"><p>Mail is an independently customized and self-hosted edition of Mailflare, built and deployed by Shah Dhairya.</p><p>The original Mailflare project and its contributors retain their respective copyrights. This modified edition is available under the GNU Affero General Public License, version 3. The software is provided without warranty, to the extent permitted by law. You may copy, modify and redistribute it under the terms of that license.</p><p>Network users can access the corresponding source and license using the links below.</p><div className="flex flex-wrap gap-3"><Button asChild><a href="https://github.com/shahdhairya12/mailflare" target="_blank" rel="noopener noreferrer">Source repository</a></Button><Button variant="outline" asChild><a href="https://github.com/shahdhairya12/mailflare/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0 license</a></Button><Button variant="outline" asChild><a href="https://mailflare.co/" target="_blank" rel="noopener noreferrer">Original project</a></Button></div></CardContent></Card>
+    <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
+      <PublicHeader appName="Mail" iconUrl="/mail-brand-icon.webp" actions={<Button asChild className="rounded-xl"><Link href="/login">Sign in<ArrowRight className="h-4 w-4" /></Link></Button>} />
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-10 sm:px-8">
+        <section className="grid items-center gap-8 rounded-3xl border border-line bg-accent-surface p-6 sm:p-10 lg:grid-cols-2">
+          <div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">About Mail</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">Communication, made personal.</h1><p className="mt-4 max-w-xl text-sm leading-7 text-fg-secondary">Mail by Shah Dhairya is an independently customized and self-hosted email workspace, designed to bring everyday conversations, identity and collaboration together.</p><Button variant="outline" asChild className="mt-6"><Link href="/legal">Legal information<ArrowRight className="h-4 w-4" /></Link></Button></div>
+          <div className="flex flex-col items-center justify-center gap-4"><img src="/mail-brand-artwork.webp" width={192} height={192} alt="Mail by Shah Dhairya" className="h-48 w-48 rounded-3xl object-contain shadow-lg" /><div className="text-center"><p className="text-2xl font-semibold">Mail</p><p className="text-sm text-fg-muted">By Shah Dhairya</p></div></div>
+        </section>
+        <section aria-label="Our approach" className="grid gap-4 sm:grid-cols-3">
+          {[{icon:Mail,title:"Focused communication",body:"A dedicated workspace for your everyday email."},{icon:Globe2,title:"Your own identity",body:"Custom domains and administrator-managed accounts."},{icon:ShieldCheck,title:"Account access",body:"Password and enrolled passkey support."}].map(({icon:Icon,title,body})=><article key={title} className="rounded-2xl border border-line bg-surface p-5"><Icon className="mb-4 h-6 w-6 text-accent" /><h2 className="font-semibold">{title}</h2><p className="mt-2 text-sm leading-6 text-fg-secondary">{body}</p></article>)}
+        </section>
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-6"><div><h2 className="font-semibold">Built and deployed by Shah Dhairya</h2><p className="mt-1 text-sm text-fg-muted">Independent software development and deployment.</p></div><Button asChild variant="outline"><a href="https://shahdhairyah.in" target="_blank" rel="noopener noreferrer">Developer website<ArrowRight className="h-4 w-4" /></a></Button></section>
       </main>
       <SiteFooter />
     </div>

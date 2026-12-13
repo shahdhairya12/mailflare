@@ -18,7 +18,7 @@ test("legal center is public and reachable without direct source link in footer"
   const legal = read("src/app/legal/page.tsx");
   assert.match(footer, /href="\/legal"/);
   assert.doesNotMatch(footer, /github\.com/);
-  assert.match(legal, /href="\/about"/);
+  assert.match(legal, /github\.com\/shahdhairya12\/mailflare/);
   assert.match(legal, /Privacy and data handling/);
 });
 test("homepage preserves existing session routing and removes sample inbox", () => {
