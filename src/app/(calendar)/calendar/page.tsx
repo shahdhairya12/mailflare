@@ -43,6 +43,11 @@ import clsx from "clsx";
 import { DialogFrame } from "@/components/dialog-frame";
 import { Select } from "@/components/ui/select";
 
+const workspaceLabels = {
+  en: { refresh: "Refresh", search: "Search events", events: "events", empty: "No matching events in this date range." },
+  gu: { refresh: "રીફ્રેશ", search: "ઇવેન્ટ શોધો", events: "ઇવેન્ટ", empty: "આ તારીખોમાં કોઈ મેળ ખાતી ઇવેન્ટ નથી." },
+  hi: { refresh: "रीफ़्रेश", search: "इवेंट खोजें", events: "इवेंट", empty: "इस तारीख सीमा में कोई मिलता-जुलता इवेंट नहीं है।" },
+};
 const eventFieldClass = "h-10 rounded-xl border-line bg-surface-subtle px-3 shadow-none hover:bg-surface-muted focus:border-focus focus:bg-surface focus:shadow-sm";
 // The header slot is a node in the layout; it never changes once mounted, so there is nothing to subscribe to.
 const subscribeToHeaderSlot = () => () => {};
@@ -50,7 +55,8 @@ const getHeaderSlot = () => document.getElementById("calendar-header-slot");
 const getServerHeaderSlot = () => null;
 
 export default function CalendarPage() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const labels = workspaceLabels[locale === "gu" || locale === "hi" ? locale : "en"];
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -562,10 +568,10 @@ export default function CalendarPage() {
 
       <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 rounded-2xl border border-line bg-surface flex flex-col overflow-hidden shadow-sm">
         <div className="shrink-0 space-y-3 border-b border-line bg-surface px-3 py-3 sm:px-5">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-fg-muted">{t("calendar.calendar")}</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-fg sm:text-2xl">{formatUserDate(visibleDate,{month:"long",year:"numeric"})}</h2><p className="mt-1 text-xs text-fg-muted">{formatUserDate(period.start,{month:"short",day:"numeric"})} – {formatUserDate(addDays(period.end,-1),{month:"short",day:"numeric"})} · {getUserTimeZone()}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setEventsVersion(n=>n+1)} disabled={loading}>Refresh</Button><Button size="sm" variant="outline" onClick={()=>setSubscribeOpen(true)}>{t("calendar.subscribe")}</Button></div></div>
-  <div className="flex flex-wrap items-center justify-between gap-2"><div className="inline-flex rounded-xl border border-line bg-surface-subtle p-1" role="group" aria-label={t("calendar.view")}>{(["day","week","month"] as const).map(option=><button key={option} type="button" aria-pressed={view===option} onClick={()=>chooseView(option)} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-focus",view===option?"bg-surface text-accent-strong shadow-sm ring-1 ring-line":"text-fg-secondary hover:bg-surface-muted")}>{t(`calendar.${option}`)}</button>)}</div><div className="flex min-w-0 flex-1 items-center justify-end gap-2"><Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search events" aria-label="Search events" className="h-9 max-w-64 rounded-xl border-line bg-surface-subtle text-sm"/><span aria-live="polite" className="shrink-0 rounded-lg bg-accent-tint px-2.5 py-2 text-xs font-semibold tabular-nums text-accent-strong">{loading||loadError?"—":visibleEvents.length+" events"}</span></div></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-fg-muted">{t("calendar.calendar")}</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-fg sm:text-2xl">{formatUserDate(visibleDate,{month:"long",year:"numeric"})}</h2><p className="mt-1 text-xs text-fg-muted">{formatUserDate(period.start,{month:"short",day:"numeric"})} – {formatUserDate(addDays(period.end,-1),{month:"short",day:"numeric"})} · {getUserTimeZone()}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setEventsVersion(n=>n+1)} disabled={loading}>{labels.refresh}</Button><Button size="sm" variant="outline" onClick={()=>setSubscribeOpen(true)}>{t("calendar.subscribe")}</Button></div></div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><div className="inline-flex rounded-xl border border-line bg-surface-subtle p-1" role="group" aria-label={t("calendar.view")}>{(["day","week","month"] as const).map(option=><button key={option} type="button" aria-pressed={view===option} onClick={()=>chooseView(option)} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-focus",view===option?"bg-surface text-accent-strong shadow-sm ring-1 ring-line":"text-fg-secondary hover:bg-surface-muted")}>{t(`calendar.${option}`)}</button>)}</div><div className="flex min-w-0 flex-1 basis-full items-center justify-end gap-2 sm:basis-auto"><Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder={labels.search} aria-label={labels.search} className="h-9 w-full sm:max-w-64 rounded-xl border-line bg-surface-subtle text-sm"/><span aria-live="polite" className="shrink-0 rounded-lg bg-accent-tint px-2.5 py-2 text-xs font-semibold tabular-nums text-accent-strong">{loading||loadError?"—":new Intl.NumberFormat(locale).format(visibleEvents.length)+" "+labels.events}</span></div></div>
   {loadError&&<div role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger-strong">{t("calendar.loadFailed")}</div>}
-  {!loading&&!loadError&&search.trim()&&!visibleEvents.length&&<p role="status" className="text-xs text-fg-muted">No matching events in this date range.</p>}
+  {!loading&&!loadError&&search.trim()&&!visibleEvents.length&&<p role="status" className="text-xs text-fg-muted">{labels.empty}</p>}
 </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
           {view === "month" ? (
@@ -606,7 +612,7 @@ export default function CalendarPage() {
                   if (draggedEvent) void moveEvent(draggedEvent, day, event.clientY - event.currentTarget.getBoundingClientRect().top - dragOffsetPixels.current);
                 }}
                 style={{ backgroundImage: "linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-neutral-100) calc(100% - 1px))", backgroundSize: `100% ${CALENDAR_HOUR_HEIGHT}px` }}>
-                <button type="button" aria-label={t("calendar.addEventOn", { date: formatUserDate(day, { dateStyle: "short" }) })} onClick={(event) => openNewEvent(day, dropStartForPosition(day, event.nativeEvent.offsetY))} className="absolute inset-0 z-0 cursor-crosshair" />
+                <button type="button" aria-label={t("calendar.addEventOn", { date: formatUserDate(day, { dateStyle: "short" }) })} onClick={(event) => openNewEvent(day, dropStartForPosition(day, event.nativeEvent.offsetY))} className="absolute inset-0 z-0 cursor-crosshair focus-visible:outline-2 focus-visible:outline-focus" />
                 <DayEvents day={day} events={filteredEvents} currentTime={currentTime} busy={busy} activeEventId={activeEventId}
                   onEdit={onEditEvent} onDragStart={onEventDragStart} onDragEnd={onEventDragEnd}
                   onResizeStart={onResizeStart} onResizeMove={onResizeMove} onResizeEnd={onResizeEnd} onResizeCancel={onResizeCancel} />
@@ -645,6 +651,7 @@ export default function CalendarPage() {
               setEditing(null);
               setClosingEventEditor(false);
             }}>
+            <div className="mb-4 flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><CalendarPlus2 className="h-5 w-5" /></span><h2 className="text-lg font-semibold text-fg">{editing ? t("calendar.editEvent") : t("calendar.createEvent")}</h2></div>
             <div className="flex items-start gap-3">
               <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("calendar.addTitle")} aria-label={t("calendar.eventName")}
                 className="min-w-0 flex-1 rounded-xl border border-line bg-surface-subtle px-3 py-3 text-xl font-semibold text-fg outline-none placeholder:text-fg-muted focus:border-focus focus:bg-surface" />
@@ -680,7 +687,7 @@ export default function CalendarPage() {
                 <Bell aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
                 <div className="relative min-w-0">
                   <Select value={reminderMinutes ?? ""} containerClassName="contents" onChange={(event) => setReminderMinutes(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.reminder")}
-                    className="h-9 rounded-md border border-transparent pl-2 pr-2 text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:border-blue-600 focus-visible:bg-white">
+                    className="h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-fg-body hover:bg-surface-muted focus-visible:border-focus focus-visible:bg-surface">
                     <option value="">{t("calendar.reminder.none")}</option>
                     {REMINDER_MINUTE_OPTIONS.map((minutes) => (
                       <option key={minutes} value={minutes}>{t(`calendar.reminder.m${minutes}` as TranslationKey)}</option>
@@ -693,7 +700,7 @@ export default function CalendarPage() {
                 <div className="min-w-0">
                   <div className="relative">
                     <Select value={repeat} onChange={(event) => setRepeat(event.target.value as CalendarRepeat)} aria-label={t("calendar.repeat")} containerClassName="contents"
-                    className="h-9 rounded-md border border-transparent pl-2 pr-2 text-sm text-neutral-700 hover:bg-neutral-50 focus-visible:border-blue-600 focus-visible:bg-white">
+                    className="h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-fg-body hover:bg-surface-muted focus-visible:border-focus focus-visible:bg-surface">
                     <option value="none">{t("calendar.repeat.none")}</option>
                     <option value="daily">{t("calendar.repeat.daily")}</option>
                     <option value="weekly">{t("calendar.repeat.weekly")}</option>

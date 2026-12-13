@@ -37,6 +37,9 @@ jobs:
       - run: npm run lint
       - run: npx tsc --noEmit
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.bundle.outcome == 'success' }}
+      - name: Calendar workspace UI tests
+        run: node --test tests/calendar-workspace-ui.test.mjs
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.bundle.outcome == 'success' }}
       - name: Drive sharing integration tests
         run: node --test tests/mail-drive-public-integration.test.mjs
         if: ${{ !cancelled() && steps.install.outcome == 'success' && steps.bundle.outcome == 'success' }}

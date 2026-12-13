@@ -50,7 +50,7 @@ export default function PublicDrivePage({ params }: { params: Promise<{ token: s
       const params = new URLSearchParams({ item: listing.item.id });
       if (file) { params.set("name", file.name); params.set("size", String(file.size)); }
       const response = await fetch("/api/drive/public/" + encodeURIComponent(token) + "?" + params, { method, credentials: "omit", referrerPolicy: "no-referrer", headers: { "Content-Type": file?.type || (file ? "application/octet-stream" : "application/json") }, body: file ?? JSON.stringify({ name: editName }) });
-      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Update failed"); }
+      if (!response.ok) { const data = await response.json().catch(() => ({})) as { error?: unknown }; throw new Error(typeof data.error === "string" ? data.error : "Update failed"); }
       setEditName(""); setAttempt(n => n + 1);
     } catch (error) { setEditError(error instanceof Error ? error.message : "Update failed"); }
     finally { setEditBusy(false); }

@@ -52,9 +52,9 @@ export function MonthGrid({ month, today, events, currentTime, onSelectDay, onOp
 					const extra = list.length - MAX_VISIBLE;
 					return (
 						<div key={key} className={clsx("relative min-h-24 border-b border-l border-line-subtle p-1.5 sm:min-h-32",outside?"bg-surface-subtle/70":key===todayKey?"bg-accent-tint/40":"bg-surface hover:bg-surface-subtle/50")}>
-							<button type="button" aria-label={t("calendar.addEventOn", { date: formatUserDate(day, { dateStyle: "short" }) })} onClick={() => onSelectDay(day)} className="absolute inset-0 z-0 cursor-pointer" />
+							<button type="button" aria-label={t("calendar.addEventOn", { date: formatUserDate(day, { dateStyle: "short" }) })} onClick={() => onSelectDay(day)} className="absolute inset-0 z-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-focus" />
 							<button type="button" onClick={() => onOpenDay(day)} className={clsx("relative z-10 mb-1 ms-auto flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold hover:bg-surface-muted",
-								key === todayKey ? "bg-primary text-on-fill hover:bg-primary" : outside ? "text-neutral-400" : "text-neutral-800")}>
+								key === todayKey ? "bg-primary text-on-fill hover:bg-primary" : outside ? "text-fg-subtle" : "text-fg"")}>
 								{formatUserDate(day, { day: "numeric" })}
 							</button>
 							<div className="relative z-10 space-y-0.5">
@@ -69,7 +69,7 @@ export function MonthGrid({ month, today, events, currentTime, onSelectDay, onOp
 									);
 								})}
 								{extra > 0 && (
-									<button type="button" onClick={() => onOpenDay(day)} className="block w-full rounded px-1.5 text-left text-[11px] font-medium text-neutral-600 hover:bg-neutral-100">
+									<button type="button" onClick={() => onOpenDay(day)} className="block w-full rounded px-1.5 text-left text-[11px] font-medium text-fg-secondary hover:bg-surface-muted">
 										{t("calendar.moreEvents", { count: extra })}
 									</button>
 								)}
