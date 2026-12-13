@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/components/language-provider";
-import { LanguageSelector } from "@/components/language-selector";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/design-system";
 import { getHomeActions } from "./utils";
 import { HomeAccountMenu } from "./home-account-menu";
 import { useHomeAuth } from "./home-auth";
@@ -16,7 +15,7 @@ export function HomeHeaderActions() {
 	return (
 		<>
 			{getHomeActions(false).map((action) => (
-				<Button key={action.href} variant={action.variant} asChild>
+				<Button key={action.href} variant={action.variant} asChild className="rounded-xl">
 					<Link href={action.href}>{t(action.labelKey)}</Link>
 				</Button>
 			))}
