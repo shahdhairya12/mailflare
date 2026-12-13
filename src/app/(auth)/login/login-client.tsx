@@ -263,7 +263,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
   return (
     <AuthShell
       icon={Mail}
-      title={adding ? t("auth.addAnother") : t("auth.signIn")}
+      title={adding ? t("auth.addAnother") : "Welcome back"}
       description={
         adding
           ? t("auth.addDescription")
@@ -305,6 +305,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           <p className="mt-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-start text-xs leading-5 text-fg-muted">{t("passkey.lostAllHint")}</p>
         </details>
       </form>
+      {!adding && <div className="mt-6 space-y-3 border-t border-line pt-5 text-center"><p className="text-sm text-fg-secondary">New to Mail? <Link href="/register" className="font-semibold text-accent-strong hover:underline">Create an account</Link></p><Link href="/legal" className="text-xs text-fg-muted hover:underline">Privacy &amp; legal information</Link></div>}
     </AuthShell>
   );
 }

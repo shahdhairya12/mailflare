@@ -6,7 +6,8 @@ export function SiteFooter({ compact = false }: { compact?: boolean }) {
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
         <span>Built and deployed by <a href="https://shahdhairyah.in" target="_blank" rel="noopener noreferrer" className="font-semibold text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus">Shah Dhairya</a> <span className="text-fg-muted">(shahdhairyah.in)</span></span>
         <span aria-hidden="true" className="text-fg-subtle">·</span>
-        <Link href="/about" className="rounded text-fg-muted hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus">About &amp; legal</Link>
+        <Link href="/about" className="rounded text-fg-muted hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus">About</Link>
+        <Link href="/legal" className="rounded text-fg-muted hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-focus">Legal</Link>
       </div>
     </footer>
   );

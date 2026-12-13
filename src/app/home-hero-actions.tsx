@@ -13,7 +13,7 @@ export function HomeHeroActions() {
 	return (
 		<div className="mt-8 flex flex-col gap-3 sm:flex-row">
 			<Button size="lg" asChild className="h-12 rounded-xl px-6 font-semibold">
-				<Link href={hasUser ? "/inbox" : "/setup"}>
+				<Link href={hasUser ? "/inbox" : "/register"}>
 					{hasUser ? t("home.openDashboard") : t("home.createAccount")}
 					<ArrowRight className="h-4 w-4" />
 				</Link>
