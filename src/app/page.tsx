@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { heroMessages } from "./utils";
-import { HomeWorkspacePreview } from "./home-workspace-preview";
+import { HomeMailOrbit } from "./home-mail-orbit";
 import { Inbox, Mail, ShieldCheck, KeyRound, Globe2, Users, ArrowRight } from "@/components/icons";
 import { getServerTranslator } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/auth/cookies";
@@ -44,10 +43,6 @@ export default async function HomePage() {
     { icon: Users, title: "Built for collaboration", body: "Share mailboxes with authorized teammates and manage account access." },
     { icon: KeyRound, title: "Flexible account access", body: "Sign in with your password or an enrolled passkey." },
   ];
-  const sampleMessages = heroMessages.map((message) => ({
-    sender: message.sender.replace("admin@mailflare.dev", "admin@example.com"),
-    subject: t(message.subjectKey), preview: t(message.previewKey), label: t(message.badgeKey),
-  }));
   return (
     <HomeAuthProvider initialUser={initialUser}>
       <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
@@ -58,7 +53,7 @@ export default async function HomePage() {
               <span className="min-w-0"><span className="block truncate text-xl font-semibold tracking-tight">{branding.appName}</span><span className="block text-xs text-fg-muted">By Shah Dhairya</span></span>
             </Link>
             <nav aria-label="Explore Mail" className="hidden items-center gap-6 text-sm font-medium text-fg-secondary lg:flex">
-              <a href="#workspace" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">Workspace</a>
+              <a href="#workspace" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">Experience</a>
               <a href="#features" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">Features</a>
               <Link href="/about" className="hover:text-fg focus-visible:outline-2 focus-visible:outline-focus">About</Link>
             </nav>
@@ -89,7 +84,7 @@ export default async function HomePage() {
                   </div>
                 </div>
                 <div id="workspace" className="min-w-0 scroll-mt-6">
-                  <HomeWorkspacePreview appName={branding.appName} iconUrl={iconUrl} inboxLabel={t("home.mockPriority")} messages={sampleMessages} />
+                  <HomeMailOrbit appName={branding.appName} artworkUrl={branding.hasCustomIcon ? iconUrl : "/mail-brand-artwork.webp"} />
                 </div>
               </div>
             </div>

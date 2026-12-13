@@ -12,13 +12,16 @@ test("homepage preserves session routing and shared footer", () => {
   assert.match(page, /safe-area min-h-dvh/);
   assert.match(page, /<SiteFooter\s*\/>/);
 });
-test("workspace preview is a labeled, local-only interactive example in the hero", () => {
+test("homepage replaces the sample inbox with a branded capability orbit", () => {
   const page = read("src/app/page.tsx");
-  const preview = read("src/app/home-workspace-preview.tsx");
+  const orbit = read("src/app/home-mail-orbit.tsx");
   assert.ok(page.indexOf('id="workspace"') < page.indexOf('id="features"'));
-  assert.match(page, /<HomeWorkspacePreview/);
-  assert.match(preview, /Sample messages only/);
-  assert.match(preview, /onClick=\{\(\) => setSelected\(index\)\}/);
-  assert.match(preview, /aria-pressed=\{index === selected\}/);
-  assert.doesNotMatch(preview, /\bfetch\(|authFetch\(/);
+  assert.match(page, /<HomeMailOrbit/);
+  assert.doesNotMatch(page, /home\.mockPriority|HomeWorkspacePreview|heroMessages|sampleMessages/);
+  assert.match(orbit, /Your identity/);
+  assert.match(orbit, /Your access/);
+  assert.match(orbit, /Your team/);
+  assert.match(orbit, /Your conversations/);
+  assert.match(orbit, /By Shah Dhairya/);
+  assert.doesNotMatch(orbit, /\bfetch\(|authFetch\(|Priority inbox|Sample messages/);
 });
