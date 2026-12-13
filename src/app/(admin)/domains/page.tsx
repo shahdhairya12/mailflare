@@ -107,7 +107,7 @@ export default function DomainsPage() {
     },
   });
 
-  // Removing only schedules it; the dialog asks what happens to each mailbox first.
+  // Immediate removal starts only after explicit mailbox choices and typed confirmation.
   const [removeTarget, setRemoveTarget] = useState<Domain | null>(null);
   // A policy or TLS reports still published for the domain make the server answer 409; an admin can then force the
   // removal by typing the host name.
@@ -117,27 +117,32 @@ export default function DomainsPage() {
         authFetch(`/api/domains/${domain.id}`, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(force ? { mailboxes, force: true, confirm: domain.hostname } : { mailboxes }),
+          body: JSON.stringify({ mailboxes, force, confirm: domain.hostname, immediate: true }),
         });
       let res = await send(false);
-      let json = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+      let json = (await res.json().catch(() => null)) as { error?: string; code?: string; deleted?: boolean; cleanupPending?: boolean } | null;
       if (res.status === 409 && (json?.code === "MTA_STS_PUBLISHED" || json?.code === "TLS_RPT_ENABLED")) {
         const forced = await confirmDestructive({
           title: t("domains.forceRemove"),
-          message: t("domains.forceScheduleConfirm", { reason: json.error ?? "", host: domain.hostname }),
+          message: `${json.error ?? ""}\n\nForce remove ${domain.hostname} now? Cached MTA-STS policies may still affect delivery. DNS cleanup may need manual follow-up. Type the hostname to confirm.`,
           requireText: domain.hostname,
           confirmLabel: t("domains.forceRemove"),
         });
-        if (!forced) return;
+        if (!forced) return null;
         res = await send(true);
         json = (await res.json().catch(() => null)) as typeof json;
       }
       if (!res.ok) throw new Error(json?.error ?? t("domains.removeFailed"));
+      if (json?.deleted === true) return "deleted" as const;
+      if (json?.cleanupPending === true) return "pending" as const;
+      throw new Error("Unexpected removal response. Refresh Domains to check its status.");
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result === null) return;
       setRemoveTarget(null);
-      qc.invalidateQueries({ queryKey: ["domains"] });
+      if (result === "pending") void alertDialog("Removal started immediately. Remaining mailbox cleanup will continue automatically; the domain is not yet fully deleted.");
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["domains"] }),
     onError: (error) => void alertDialog(error.message),
   });
 
@@ -591,7 +596,7 @@ export default function DomainsPage() {
           key={removeTarget.id}
           domain={removeTarget}
           busy={remove.isPending}
-          onClose={() => setRemoveTarget(null)}
+          onClose={() => { if (!remove.isPending) setRemoveTarget(null); }}
           onConfirm={(mailboxes) => remove.mutate({ domain: removeTarget, mailboxes })}
         />
       )}

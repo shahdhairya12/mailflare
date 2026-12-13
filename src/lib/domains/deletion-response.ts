@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
-import { DomainDeletionError, scheduleDomainDeletion } from "./deletion";
+import { DomainDeletionError, removeDomainImmediately, scheduleDomainDeletion } from "./deletion";
 import { parseMailboxChoices } from "./deletion-utils";
 import type { DomainDeletionBody } from "./deletion-types";
 import type { DomainRow } from "./types";
@@ -25,6 +25,24 @@ export async function scheduleDeletionResponse(
 	try {
 		const deleteAfter = await scheduleDomainDeletion(env, domain, { mailboxes: parseMailboxChoices(body?.mailboxes), force }, actorUserId);
 		return NextResponse.json({ ok: true, deleteAfter: deleteAfter.toISOString() });
+	} catch (error) {
+		return (await mtaStsBlockedResponse(error)) ?? deletionErrorResponse(error);
+	}
+}
+
+/** Dashboard-only opt-in to immediate deletion. The existing scheduled API contract stays intact. */
+export async function immediateDeletionResponse(
+	env: CloudflareEnv,
+	domain: DomainRow,
+	body: DomainDeletionBody | null,
+	actorUserId: string,
+): Promise<Response> {
+	if (typeof body?.confirm !== "string" || body.confirm.trim().toLowerCase() !== domain.hostname.toLowerCase()) {
+		return NextResponse.json({ error: `Type the domain name (${domain.hostname}) to confirm removal` }, { status: 400 });
+	}
+	try {
+		const result = await removeDomainImmediately(env, domain, { mailboxes: parseMailboxChoices(body.mailboxes), force: body.force === true }, actorUserId);
+		return NextResponse.json({ ok: true, ...result }, { status: result.deleted ? 200 : 202 });
 	} catch (error) {
 		return (await mtaStsBlockedResponse(error)) ?? deletionErrorResponse(error);
 	}

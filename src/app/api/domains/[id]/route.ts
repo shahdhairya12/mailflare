@@ -8,7 +8,7 @@ import { canManageDomains } from "@/lib/auth/admin";
 import { dnsSkippedUpdate, getDomainForUser } from "@/lib/domains/service";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { getDomainDnsView, isDomainDnsReady, markDomainDnsReady } from "@/lib/domains/dns-view";
-import { scheduleDeletionResponse } from "@/lib/domains/deletion-response";
+import { immediateDeletionResponse, scheduleDeletionResponse } from "@/lib/domains/deletion-response";
 import type { DomainDeletionBody } from "@/lib/domains/deletion-types";
 
 type Params = { params: Promise<{ id: string }> };
@@ -58,8 +58,9 @@ export async function DELETE(request: Request, { params }: Params) {
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
 	const domain = await getDomainForUser(env, user.id, id);
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
-	// Schedules the removal. `mailboxes` says what happens to each mailbox on the domain; `{ force: true,
-	// confirm: "<host name>" }` skips the MTA-STS checks.
+	// The dashboard explicitly requests immediate removal; existing API clients keep the scheduled contract.
+	// Force still requires the typed hostname and the existing safety checks.
 	const body = (await request.json().catch(() => null)) as DomainDeletionBody | null;
+	if (body?.immediate === true) return immediateDeletionResponse(env, domain, body, user.id);
 	return scheduleDeletionResponse(env, domain, body, user.id);
 }

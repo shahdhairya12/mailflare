@@ -3,18 +3,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLanguage } from "@/components/language-provider";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
-import { DOMAIN_DELETION_DELAY_DAYS } from "@/lib/domains/deletion-utils";
+import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, Select } from "@/design-system";
 import type { DomainDeletionPreview } from "@/lib/domains/deletion-types";
 import { requestJson } from "./api";
 import { defaultRemovalChoice, toRemovalChoices } from "./remove-domain-utils";
 import type { RemoveDomainDialogProps } from "./types";
 
-/** Asks what happens to each mailbox, then schedules the domain's removal. Mounted only while open. */
+/** Asks what happens to each mailbox, then starts immediate removal. Mounted only while open. */
 export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }: RemoveDomainDialogProps) {
 	const { t } = useLanguage();
 	const [picked, setPicked] = useState<Record<string, string>>({});
@@ -30,11 +25,11 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 	const confirmed = typed.trim().toLowerCase() === domain.hostname.toLowerCase();
 
 	return (
-		<Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+		<Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
 			<DialogContent className="sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>{t("domains.removeDomain")}</DialogTitle>
-					<DialogDescription>{t("domains.removeScheduleDescription", { host: domain.hostname, days: DOMAIN_DELETION_DELAY_DAYS })}</DialogDescription>
+					<DialogDescription>Remove {domain.hostname} now. Deleted mailboxes and their mail cannot be recovered. Mailboxes you choose to move will be moved first. Large mailboxes may require continued cleanup.</DialogDescription>
 				</DialogHeader>
 				{preview.isLoading && <p className="text-sm text-fg-muted">{t("common.loading")}</p>}
 				{preview.isError && <p className="text-sm text-danger">{preview.error.message}</p>}
@@ -42,7 +37,7 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 					<div key={mailbox.id} className="space-y-1">
 						<Label htmlFor={`remove-${mailbox.id}`} className="break-all">{mailbox.address}</Label>
 						<Select
-							id={`remove-${mailbox.id}`}
+							id={`remove-${mailbox.id}`} disabled={busy}
 							value={valueOf(mailbox)}
 							onChange={(event) => setPicked((current) => ({ ...current, [mailbox.id]: event.target.value }))}
 							placeholder={t("domains.removeChoose")}
@@ -69,7 +64,7 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 				)}
 				<div className="space-y-1">
 					<Label htmlFor="remove-confirm">{t("domains.removeTypeHost", { host: domain.hostname })}</Label>
-					<Input id="remove-confirm" value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />
+					<Input id="remove-confirm" disabled={busy} value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />
 				</div>
 				<div className="flex flex-wrap justify-end gap-2">
 					<Button type="button" variant="ghost" onClick={onClose} disabled={busy}>{t("common.cancel")}</Button>
@@ -79,7 +74,7 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 						disabled={busy || !complete || !confirmed}
 						onClick={() => onConfirm(toRemovalChoices(mailboxes, valueOf))}
 					>
-						{t("domains.removeSchedule")}
+						{busy ? "Removing domain…" : "Delete domain now"}
 					</Button>
 				</div>
 			</DialogContent>

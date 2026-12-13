@@ -26,7 +26,7 @@ export type DomainDeletionPreview = {
 };
 
 /** The body of a domain DELETE request. */
-export type DomainDeletionBody = { mailboxes?: unknown; force?: unknown; confirm?: unknown };
+export type DomainDeletionBody = { mailboxes?: unknown; force?: unknown; confirm?: unknown; immediate?: unknown };
 
 export type PendingDomainDeletion = {
 	deleteAfter: string;
