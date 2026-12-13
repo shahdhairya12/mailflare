@@ -10,7 +10,7 @@ export function HomeHeroActions() {
   const { t } = useLanguage();
   const hasUser = !!useHomeAuth();
   return (
-    <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+    <div className="mt-8 flex flex-wrap items-center gap-3">
       <Button size="lg" asChild className="h-12 rounded-xl px-6 font-semibold">
         <Link href={hasUser ? "/inbox" : "/login"}>{hasUser ? t("home.openDashboard") : t("home.logIn")}<ArrowRight className="h-4 w-4" /></Link>
       </Button>

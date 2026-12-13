@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
 	return {
 		name: "Mail by Shah Dhairya",
 		short_name: "Mail",
-		description: "Email, anywhere.",
+		description: "Mail by Shah Dhairya — your independent email workspace.",
 		id: "/",
 		scope: "/",
 		start_url: "/inbox",

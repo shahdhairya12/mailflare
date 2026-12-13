@@ -33,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	const { appName } = await getHomeBranding();
 	return {
 		title: appName === "Mail" ? "Mail | By Shah Dhairya" : appName,
-		description: "Multi-tenant email on Cloudflare",
+		description: "Your email, your domain and your workspace.",
 		icons: { icon: "/api/branding/icon", apple: "/apple-touch-icon.png" },
 		appleWebApp: {
 			capable: true,

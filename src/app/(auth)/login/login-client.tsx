@@ -275,7 +275,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           <Label htmlFor="email">{t("auth.email")}</Label>
           <div className="relative">
             <Mail aria-hidden="true" className="pointer-events-none absolute start-3 top-4 h-4 w-4 text-fg-muted" />
-            <Input id="email" name="email" type="email" autoComplete="username webauthn" autoCapitalize="none" spellCheck={false} className="h-12 rounded-xl border-line-strong bg-surface ps-10" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
+            <Input id="email" name="email" type="email" autoComplete="username webauthn" autoCapitalize="none" spellCheck={false} className="h-12 rounded-xl border-line-strong bg-surface-subtle ps-10" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
           </div>
         </div>
         <div className="space-y-2">
@@ -285,8 +285,8 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           </div>
           <div className="relative">
             <KeyRound aria-hidden="true" className="pointer-events-none absolute start-3 top-4 h-4 w-4 text-fg-muted" />
-            <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" className="h-12 rounded-xl border-line-strong bg-surface ps-10 pe-12" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
-            <Button type="button" variant="ghost" size="icon" className="absolute end-1 top-1 h-10 w-10 rounded-lg text-fg-muted" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
+            <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" className="h-12 rounded-xl border-line-strong bg-surface-subtle ps-10 pe-12" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
+            <Button type="button" variant="ghost" size="icon" className="absolute end-1 top-1 h-10 w-10 rounded-lg text-fg-muted" aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </Button>
           </div>
@@ -299,7 +299,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           {!loading && <ArrowRight className="h-4 w-4" />}
         </Button>
         <div className="flex items-center gap-3 text-xs text-fg-muted"><span className="h-px flex-1 bg-line" />{t("passkey.or")}<span className="h-px flex-1 bg-line" /></div>
-        <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-line-strong bg-surface-subtle" disabled={loading} onClick={() => void onPasskey()}><KeyRound className="h-4 w-4" />{t("passkey.signIn")}</Button>
+        <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-line-strong bg-surface" disabled={loading} onClick={() => void onPasskey()}><KeyRound className="h-4 w-4" />{t("passkey.signIn")}</Button>
         <details className="text-center">
           <summary className="cursor-pointer text-xs font-medium text-fg-muted underline underline-offset-2 hover:text-fg">{t("passkey.cantUse")}</summary>
           <p className="mt-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-start text-xs leading-5 text-fg-muted">{t("passkey.lostAllHint")}</p>
