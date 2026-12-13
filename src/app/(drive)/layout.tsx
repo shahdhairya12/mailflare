@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteFooter } from "@/components/site-footer";
 import { SkipToContent } from "@/components/skip-to-content";
 import { Suspense } from "react";
 import { AuthGuard } from "@/components/auth/auth-guard";
@@ -37,6 +38,7 @@ function DriveFrame({ children }: { children: React.ReactNode }) {
 					<MailboxSelector />
 				</header>
 				<main id="main-content" tabIndex={-1} className="focus:outline-none min-h-0 min-w-0 flex-1 overflow-hidden md:pr-4">{children}</main>
+				<SiteFooter compact />
 			</div>
 		</div>
 	);

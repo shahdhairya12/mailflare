@@ -18,7 +18,7 @@ export function SidebarHeader({ href, label }: SidebarHeaderProps) {
 	return (
 		<div className={`flex h-12 items-center ${minimal ? "" : "gap-2 px-1"}`}>
 			{minimal ? <Tooltip label={t("navigation.expandMenu")} placement="right">{toggleButton}</Tooltip> : toggleButton}
-			{!minimal && <Link href={href} className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-focus"><img src={branding.iconUrl} height={32} width={32} alt="" /><span className="truncate text-lg font-semibold tracking-tight text-fg">{label ?? branding.appName}</span></Link>}
+			{!minimal && <Link href={href} className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-2 focus-visible:outline-focus"><img src={branding.iconUrl} height={32} width={32} alt="" /><span className="min-w-0"><span className="block truncate text-lg font-semibold tracking-tight text-fg">{label ?? branding.appName}</span>{!label && <span className="block truncate text-xs text-fg-muted">By Shah Dhairya</span>}</span></Link>}
 		</div>
 	);
 }

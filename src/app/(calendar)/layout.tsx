@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteFooter } from "@/components/site-footer";
 import { SkipToContent } from "@/components/skip-to-content";
 import { useEffect } from "react";
 import Link from "next/link";
@@ -79,6 +80,7 @@ export default function CalendarLayout({ children }: { children: React.ReactNode
                       {assistantEnabled && <AgentPanel open={assistantVisible} fullSize={assistantFullSize} onToggleFullSize={() => setAssistantFullSize((current) => !current)} onClose={() => { setAssistantOpen(false); setAssistantFullSize(false); }} />}
                     </aside>
                   </div>
+                  <SiteFooter compact />
                 </div>
                 <FloatingComposer />
               </div>

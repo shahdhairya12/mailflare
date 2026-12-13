@@ -1,5 +1,6 @@
 "use client";
 
+import { SiteFooter } from "@/components/site-footer";
 import { SkipToContent } from "@/components/skip-to-content";
 import { Suspense, useEffect } from "react";
 import {  Sparkles } from "@/components/icons";
@@ -96,6 +97,7 @@ export default function DashboardLayout({
                         {assistantEnabled && <AgentPanel open={assistantVisible} fullSize={assistantFullSize} onToggleFullSize={() => setAssistantFullSize((current) => !current)} onClose={() => { setAssistantOpen(false); setAssistantFullSize(false); }} />}
                       </aside>
                     </div>
+                    <SiteFooter compact />
                   </div>
                   <FloatingComposer showButton />
                   <UndoToasts />

@@ -32,7 +32,7 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
 	const { appName } = await getHomeBranding();
 	return {
-		title: appName,
+		title: appName === "Mail" ? "Mail | By Shah Dhairya" : appName,
 		description: "Multi-tenant email on Cloudflare",
 		icons: { icon: "/api/branding/icon", apple: "/apple-touch-icon.png" },
 		appleWebApp: {

@@ -12,13 +12,13 @@ export function HomeHeroActions() {
 
 	return (
 		<div className="mt-8 flex flex-col gap-3 sm:flex-row">
-			<Button size="lg" asChild className="rounded-xl px-6">
+			<Button size="lg" asChild className="h-12 rounded-xl px-6 font-semibold">
 				<Link href={hasUser ? "/inbox" : "/setup"}>
 					{hasUser ? t("home.openDashboard") : t("home.createAccount")}
 					<ArrowRight className="h-4 w-4" />
 				</Link>
 			</Button>
-			<Button size="lg" variant="outline" asChild className="rounded-xl border-line bg-surface px-6">
+			<Button size="lg" variant="outline" asChild className="h-12 rounded-xl border-line bg-surface px-6 font-semibold">
 				<Link href={hasUser ? "/inbox" : "/login"}>
 					{hasUser ? t("home.viewInbox") : t("home.logIn")}
 				</Link>

@@ -14,7 +14,7 @@ export function BrandingProvider({ children, initialBranding }: { children: Reac
 	function applyBranding(nextBranding: Branding) {
 		setBranding(nextBranding);
 		setIconVersion(Date.now());
-		if (document.title === "Mailflare" || document.title === branding.appName) {
+		if (document.title === "Mail" || document.title === "Mailflare" || document.title === branding.appName) {
 			document.title = nextBranding.appName;
 		}
 	}
@@ -32,7 +32,7 @@ export function BrandingProvider({ children, initialBranding }: { children: Reac
 	return (
 		<BrandingContext.Provider value={{
 			...branding,
-			iconUrl: branding.hasCustomIcon ? `/api/branding/icon?v=${iconVersion}` : "/icon-96.png",
+			iconUrl: branding.hasCustomIcon ? `/api/branding/icon?v=${iconVersion}` : "/mail-brand-icon.webp",
 			refreshBranding,
 		}}>
 			{children}
@@ -43,7 +43,7 @@ export function BrandingProvider({ children, initialBranding }: { children: Reac
 export function useBranding() {
 	return useContext(BrandingContext) ?? {
 		...DEFAULT_BRANDING,
-		iconUrl: "/icon-96.png",
+		iconUrl: "/mail-brand-icon.webp",
 		refreshBranding: async () => undefined,
 	};
 }
