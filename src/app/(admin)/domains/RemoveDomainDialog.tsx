@@ -21,18 +21,18 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 	});
 	const mailboxes = preview.data?.mailboxes ?? [];
 	const valueOf = (mailbox: (typeof mailboxes)[number]) => picked[mailbox.id] ?? defaultRemovalChoice(mailbox);
-	const complete = !!preview.data && mailboxes.every((mailbox) => valueOf(mailbox) !== "");
+	const complete = !!preview.data && !preview.isError && !preview.isFetching && mailboxes.every((mailbox) => valueOf(mailbox) !== "");
 	const confirmed = typed.trim().toLowerCase() === domain.hostname.toLowerCase();
 
 	return (
 		<Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-			<DialogContent className="sm:max-w-lg">
+			<DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
 				<DialogHeader>
 					<DialogTitle>{t("domains.removeDomain")}</DialogTitle>
 					<DialogDescription>Remove {domain.hostname} now. Deleted mailboxes and their mail cannot be recovered. Mailboxes you choose to move will be moved first. Large mailboxes may require continued cleanup.</DialogDescription>
 				</DialogHeader>
 				{preview.isLoading && <p className="text-sm text-fg-muted">{t("common.loading")}</p>}
-				{preview.isError && <p className="text-sm text-danger">{preview.error.message}</p>}
+				{preview.isError && <div role="alert" className="space-y-2 rounded-xl border border-danger-line bg-danger-tint p-3"><p className="text-sm text-danger-strong">{preview.error.message}</p><Button variant="outline" size="sm" type="button" disabled={busy || preview.isFetching} onClick={() => void preview.refetch()}>Retry mailbox check</Button></div>}
 				{mailboxes.map((mailbox) => (
 					<div key={mailbox.id} className="space-y-1">
 						<Label htmlFor={`remove-${mailbox.id}`} className="break-all">{mailbox.address}</Label>
@@ -64,7 +64,7 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 				)}
 				<div className="space-y-1">
 					<Label htmlFor="remove-confirm">{t("domains.removeTypeHost", { host: domain.hostname })}</Label>
-					<Input id="remove-confirm" disabled={busy} value={typed} autoComplete="off" onChange={(event) => setTyped(event.target.value)} />
+					<Input id="remove-confirm" disabled={busy} value={typed} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={(event) => setTyped(event.target.value)} />
 				</div>
 				<div className="flex flex-wrap justify-end gap-2">
 					<Button type="button" variant="ghost" onClick={onClose} disabled={busy}>{t("common.cancel")}</Button>
@@ -72,7 +72,7 @@ export default function RemoveDomainDialog({ domain, busy, onClose, onConfirm }:
 						type="button"
 						variant="destructive"
 						disabled={busy || !complete || !confirmed}
-						onClick={() => onConfirm(toRemovalChoices(mailboxes, valueOf))}
+						onClick={() => onConfirm(toRemovalChoices(mailboxes, valueOf), typed.trim())}
 					>
 						{busy ? "Removing domain…" : "Delete domain now"}
 					</Button>

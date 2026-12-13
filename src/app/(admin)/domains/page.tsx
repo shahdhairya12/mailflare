@@ -112,12 +112,12 @@ export default function DomainsPage() {
   // A policy or TLS reports still published for the domain make the server answer 409; an admin can then force the
   // removal by typing the host name.
   const remove = useMutation({
-    mutationFn: async ({ domain, mailboxes }: { domain: Domain; mailboxes: Record<string, MailboxRemovalChoice> }) => {
+    mutationFn: async ({ domain, mailboxes, confirm }: { domain: Domain; mailboxes: Record<string, MailboxRemovalChoice>; confirm: string }) => {
       const send = (force: boolean) =>
         authFetch(`/api/domains/${domain.id}`, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mailboxes, force, confirm: domain.hostname, immediate: true }),
+          body: JSON.stringify({ mailboxes, force, confirm, immediate: true }),
         });
       let res = await send(false);
       let json = (await res.json().catch(() => null)) as { error?: string; code?: string; deleted?: boolean; cleanupPending?: boolean } | null;
@@ -133,14 +133,18 @@ export default function DomainsPage() {
         json = (await res.json().catch(() => null)) as typeof json;
       }
       if (!res.ok) throw new Error(json?.error ?? t("domains.removeFailed"));
-      if (json?.deleted === true) return "deleted" as const;
-      if (json?.cleanupPending === true) return "pending" as const;
+      if (json?.deleted === true) return { status: "deleted" as const, id: domain.id };
+      if (json?.cleanupPending === true) return { status: "pending" as const, id: domain.id };
       throw new Error("Unexpected removal response. Refresh Domains to check its status.");
     },
     onSuccess: (result) => {
       if (result === null) return;
       setRemoveTarget(null);
-      if (result === "pending") void alertDialog("Removal started immediately. Remaining mailbox cleanup will continue automatically; the domain is not yet fully deleted.");
+      if (result.status === "deleted") {
+        setDnsViews(current => { const next = { ...current }; delete next[result.id]; return next; });
+        if (expandedIdRef.current === result.id) { expandedIdRef.current = null; setExpandedDomainId(null); setDnsError(null); setSetupMessage(null); }
+      }
+      if (result.status === "pending") void alertDialog("Removal started immediately. Remaining mailbox cleanup will continue automatically; the domain is not yet fully deleted.");
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["domains"] }),
     onError: (error) => void alertDialog(error.message),
@@ -597,7 +601,7 @@ export default function DomainsPage() {
           domain={removeTarget}
           busy={remove.isPending}
           onClose={() => { if (!remove.isPending) setRemoveTarget(null); }}
-          onConfirm={(mailboxes) => remove.mutate({ domain: removeTarget, mailboxes })}
+          onConfirm={(mailboxes, confirm) => remove.mutate({ domain: removeTarget, mailboxes, confirm })}
         />
       )}
       <SetPrimaryDialog

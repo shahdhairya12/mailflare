@@ -226,5 +226,5 @@ export type RemoveDomainDialogProps = {
 	domain: Domain;
 	busy: boolean;
 	onClose: () => void;
-	onConfirm: (mailboxes: Record<string, import("@/lib/domains/deletion-types").MailboxRemovalChoice>) => void;
+	onConfirm: (mailboxes: Record<string, import("@/lib/domains/deletion-types").MailboxRemovalChoice>, confirm: string) => void;
 };
