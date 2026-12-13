@@ -1826,6 +1826,19 @@ export const driveShares = sqliteTable("drive_shares", {
 	index("drive_shares_user_idx").on(t.userId),
 ]);
 
+export const driveGuestShares = sqliteTable("drive_guest_shares", {
+	id: text("id").primaryKey(),
+	itemId: text("item_id").notNull().references(() => driveItems.id, { onDelete: "cascade" }),
+	email: text("email").notNull(),
+	role: text("role", { enum: ["view", "edit"] }).notNull(),
+	tokenHash: text("token_hash").notNull(),
+	expiresAt: timestamp("expires_at").notNull(),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+	uniqueIndex("drive_guest_item_email_idx").on(t.itemId, t.email),
+	uniqueIndex("drive_guest_token_idx").on(t.tokenHash),
+]);
+
 export const importJobs = sqliteTable("import_jobs", {
 	id: text("id").primaryKey(),
 	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

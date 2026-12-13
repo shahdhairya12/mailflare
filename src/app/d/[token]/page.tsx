@@ -19,6 +19,9 @@ export default function PublicDrivePage({ params }: { params: Promise<{ token: s
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<LoadState | null>(null);
   const [query, setQuery] = useState("");
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [editName, setEditName] = useState("");
   const key = JSON.stringify([token, itemId, attempt]);
   useEffect(() => {
     const controller = new AbortController();
@@ -37,7 +40,21 @@ export default function PublicDrivePage({ params }: { params: Promise<{ token: s
 
   const current = state?.key === key ? state : null;
   const listing = current?.listing;
-  const navigate = (id: string | null) => { setQuery(""); setItemId(id); };
+  const navigate = (id: string | null) => { setQuery(""); setEditName(""); setEditError(""); setItemId(id); };
+  async function mutate(method: "PATCH" | "POST" | "PUT", file?: File) {
+    if (!listing || listing.role !== "edit" || editBusy) return;
+    if (method !== "PUT" && !editName.trim()) return;
+    if (method === "PUT" && (!file || file.size > 10 * 1024 * 1024)) { setEditError("Choose a file up to 10 MB."); return; }
+    setEditBusy(true); setEditError("");
+    try {
+      const params = new URLSearchParams({ item: listing.item.id });
+      if (file) params.set("name", file.name);
+      const response = await fetch("/api/drive/public/" + encodeURIComponent(token) + "?" + params, { method, credentials: "omit", referrerPolicy: "no-referrer", headers: { "Content-Type": file?.type || (file ? "application/octet-stream" : "application/json") }, body: file ?? JSON.stringify({ name: editName }) });
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Update failed"); }
+      setEditName(""); setAttempt(n => n + 1);
+    } catch (error) { setEditError(error instanceof Error ? error.message : "Update failed"); }
+    finally { setEditBusy(false); }
+  }
   const filtered = listing ? sortDriveItems(listing.items.filter(entry => entry.name.toLowerCase().includes(query.trim().toLowerCase())), "name", true) : [];
   return (
     <main className="safe-area min-h-dvh bg-canvas text-fg">
@@ -49,6 +66,7 @@ export default function PublicDrivePage({ params }: { params: Promise<{ token: s
           <nav aria-label="Shared folder path" className="mb-4 flex flex-wrap items-center gap-1 text-sm text-fg-muted">{listing.path.map((crumb, index) => <span key={crumb.id} className="flex min-w-0 items-center gap-1">{index > 0 && <ChevronRight className="h-4 w-4 shrink-0" />}{index === listing.path.length - 1 ? <span className="break-all" aria-current="page">{crumb.name}</span> : <button type="button" onClick={() => navigate(crumb.id)} className="rounded-lg px-2 py-1 hover:bg-surface-muted">{crumb.name}</button>}</span>)}</nav>
           <div className="flex flex-wrap items-center justify-between gap-4"><div className="flex min-w-0 items-center gap-4"><span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-accent-tint text-accent">{listing.item.kind === "folder" ? <Folder className="h-7 w-7" /> : <File className="h-7 w-7" />}</span><div className="min-w-0"><h1 className="break-all text-xl font-semibold sm:text-2xl">{listing.item.name}</h1><p className="mt-1 text-xs text-fg-muted">{listing.item.kind === "file" ? formatDriveSize(listing.item.size) + " · " + listing.item.contentType : listing.items.length + " items"} · Modified {new Date(listing.item.updatedAt).toLocaleDateString()}</p></div></div>{listing.item.kind === "file" && <Button asChild><a href={publicContentUrl(token, listing.item.id, true)}><Download className="h-4 w-4" />{t("drive.download")}</a></Button>}</div>
         </section>
+        {listing.role === "edit" && <section className="space-y-3 rounded-2xl border border-line bg-surface p-4"><h2 className="font-medium">Editor access</h2><p className="text-sm text-fg-muted">Rename this item, create folders or upload files inside shared folders. Keep your invitation link private.</p><div className="flex flex-wrap gap-2"><Input value={editName} onChange={event => setEditName(event.target.value)} placeholder="Enter a name" aria-label="Name for rename or new folder" /><Button disabled={editBusy || !editName.trim()} onClick={() => void mutate("PATCH")}>Rename</Button>{listing.item.kind === "folder" && <Button variant="outline" disabled={editBusy || !editName.trim()} onClick={() => void mutate("POST")}>Create folder</Button>}</div>{listing.item.kind === "folder" && <label className="block text-sm">Upload file (max 10 MB)<input type="file" disabled={editBusy} className="block mt-2" onChange={event => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) void mutate("PUT", file); }} /></label>}{editError && <p role="alert" className="text-sm text-red-600">{editError}</p>}</section>}
         {listing.item.kind === "file" ? <div className="flex h-[min(72vh,800px)] min-h-64 flex-col overflow-hidden rounded-2xl bg-[#202124] p-3"><DrivePreviewBody key={listing.item.id} src={publicContentUrl(token, listing.item.id)} downloadHref={publicContentUrl(token, listing.item.id, true)} contentType={listing.item.contentType} name={listing.item.name} /></div> :
           <section className="rounded-2xl border border-line bg-surface p-3"><Input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search this shared folder" aria-label="Search shared folder" className="mb-3" /><div className="divide-y divide-line">{filtered.length === 0 ? <p className="p-10 text-center text-sm text-fg-muted">{query ? "No matching files" : t("drive.empty")}</p> : filtered.map(entry => <PublicRow key={entry.id} entry={entry} token={token} onOpen={navigate} />)}</div></section>}</>}
       </div>

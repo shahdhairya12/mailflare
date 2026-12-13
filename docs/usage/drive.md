@@ -46,3 +46,7 @@ To stop link access, select **Turn off link**. Files others share with you are u
 ## Related
 
 - [Import Google Drive](../import.md#drive)
+
+## External email invitations
+
+Owners can invite any valid email address without creating a Mailflare account or enabling general public sharing. Local users retain account-based shares. External guests receive a separate private link valid for 30 days; it is a bearer credential, so recipients must not forward it. Viewers can preview and download. Editors can also rename items, create folders and upload files up to 10 MB within the shared folder. Guests cannot manage sharing, delete files, or sign into the workspace. Change/resend rotates the external link; remove access revokes it. A working outbound mailbox is required. Failed invitation delivery is shown in the sharing dialog. Apply database migrations before using the feature.

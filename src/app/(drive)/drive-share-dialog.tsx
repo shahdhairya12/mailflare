@@ -55,7 +55,7 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 		setBusy(true);
 		try {
 			const response = await authFetch(input, init);
-			const data = await response.json().catch(() => ({})) as { shares?: DriveShareDto[]; linkToken?: string | null; error?: string };
+			const data = await response.json().catch(() => ({})) as { shares?: DriveShareDto[]; linkToken?: string | null; error?: string; notification?: "sent" | "failed" };
 			if (!response.ok) { toast.error(data.error ?? t("drive.shareFailed")); return null; }
 			onChanged();
 			return data;
@@ -69,7 +69,7 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 		event.preventDefault();
 		if (!item || !email.trim() || !ready || busy) return;
 		const data = await request(`/api/drive/items/${item.id}/shares`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, role }) });
-		if (data?.shares) { setShares(data.shares); setEmail(""); }
+		if (data?.shares) { setShares(data.shares); if (data.notification === "failed") toast.error(data.error ?? "Invitation email failed"); else { setEmail(""); if (data.notification === "sent") toast.success("Invitation sent"); } }
 	}
 
 	async function removePerson(shareId: string) {
@@ -91,6 +91,7 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 			<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto">
 				<DialogHeader><DialogTitle className="pr-6 truncate">{t("drive.shareTitle", { name: item?.name ?? "" })}</DialogTitle></DialogHeader>
 				{!ready && <div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-3 text-sm text-fg-muted">Loading sharing settings…<Button size="sm" variant="outline" onClick={() => setReload(n => n + 1)}>Retry</Button></div>}
+				<p className="text-sm text-fg-muted">Invite any email address. External recipients receive a private 30-day link; forwarding it grants the same access. Only owners can manage invitations.</p>
 				<form onSubmit={addPerson} className="flex flex-wrap gap-2">
 					<Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("drive.shareEmail")} aria-label={t("drive.shareEmail")} />
 					<Select value={role} onChange={(event) => setRole(event.target.value as DriveShareRole)} className={selectClass} aria-label={t("drive.peopleWithAccess")}>
@@ -105,7 +106,8 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 						{shares.map((share) => (
 							<li key={share.id} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-neutral-50">
 								<span className="min-w-0 flex-1"><span className="block truncate text-neutral-900">{share.name}</span><span className="block truncate text-xs text-neutral-500">{share.email}</span></span>
-								<span className="shrink-0 text-xs text-neutral-500">{share.role === "edit" ? t("drive.canEdit") : t("drive.canView")}</span>
+								<span className="shrink-0 text-xs text-neutral-500">{share.role === "edit" ? t("drive.canEdit") : t("drive.canView")}{!share.userId && <span className="block">Guest · {share.expiresAt && new Date(share.expiresAt).getTime() <= Date.now() ? "Expired" : "30-day link"}</span>}</span>
+								<Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => { setEmail(share.email); setRole(share.role); }}>Change / resend</Button>
 								<button type="button" onClick={() => void removePerson(share.id)} disabled={!ready || busy} aria-label={t("drive.remove")} className="rounded-full p-1 text-neutral-500 hover:bg-neutral-200"><X size={14} /></button>
 							</li>
 						))}

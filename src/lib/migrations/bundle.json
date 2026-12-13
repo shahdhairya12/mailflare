@@ -1026,6 +1026,14 @@
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` text PRIMARY KEY NOT NULL,\n\t`scope` text NOT NULL,\n\t`seq` integer NOT NULL,\n\t`value` text NOT NULL,\n\t`created_at` integer NOT NULL\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
       ]
+    },
+    {
+      "name": "0109_drive_guest_shares.sql",
+      "statements": [
+        "CREATE TABLE drive_guest_shares (id TEXT PRIMARY KEY NOT NULL, item_id TEXT NOT NULL REFERENCES drive_items(id) ON DELETE CASCADE, email TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('view','edit')), token_hash TEXT NOT NULL, expires_at INTEGER NOT NULL, created_at INTEGER NOT NULL);",
+        "CREATE UNIQUE INDEX drive_guest_item_email_idx ON drive_guest_shares(item_id,email);",
+        "CREATE UNIQUE INDEX drive_guest_token_idx ON drive_guest_shares(token_hash);"
+      ]
     }
   ]
 }
