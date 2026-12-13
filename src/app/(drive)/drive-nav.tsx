@@ -129,12 +129,12 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 			<div className="min-h-0 flex-1 overflow-y-auto px-3 pt-1">
 				<DropdownMenu.Root>
 					<DropdownMenu.Trigger asChild>
-						<button type="button" aria-label={t("drive.new")} className={clsx("mb-4 flex h-14 items-center gap-3 rounded-2xl bg-white text-sm font-medium text-neutral-800 shadow-md transition-shadow hover:shadow-lg", compact ? "w-14 justify-center" : "w-fit px-5")}>
+						<button type="button" aria-label={t("drive.new")} className={clsx("mb-5 flex h-12 items-center gap-3 rounded-xl bg-primary text-sm font-semibold text-on-fill shadow-sm transition-colors hover:bg-primary-hover", compact ? "w-12 justify-center" : "w-full justify-center px-5")}>
 							<Plus size={22} />{!compact && t("drive.new")}
 						</button>
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Portal>
-						<DropdownMenu.Content align="start" sideOffset={6} className="z-[200] min-w-52 rounded-xl border border-neutral-200 bg-white p-1.5 shadow-xl">
+						<DropdownMenu.Content align="start" sideOffset={6} className="z-[200] min-w-52 rounded-xl border border-line bg-surface p-1.5 shadow-xl">
 							<DropdownMenu.Item className={itemClass} onSelect={() => { window.dispatchEvent(new Event(DRIVE_NEW_FOLDER_EVENT)); onNavigate?.(); }}><FolderPlus size={18} />{t("drive.newFolder")}</DropdownMenu.Item>
 							<DropdownMenu.Separator className="my-1 h-px bg-neutral-100" />
 							<DropdownMenu.Item className={itemClass} onSelect={() => { window.dispatchEvent(new Event(DRIVE_UPLOAD_EVENT)); onNavigate?.(); }}><UploadCloud size={18} />{t("drive.fileUpload")}</DropdownMenu.Item>
@@ -148,7 +148,7 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 						// Attachments takes trashed attachments back.
 						const target: DriveDropTarget | null = key === "my" ? { kind: "folder", id: null } : key === "trash" ? { kind: "trash" } : key === "attachments" ? { kind: "attachments" } : null;
 						return (
-							<Link key={key} href={href} onClick={onNavigate} {...(target ? dropProps(key, target) : {})} aria-current={active ? "page" : undefined} title={compact ? label : undefined} className={clsx("flex h-10 items-center gap-3 rounded-full text-sm", compact ? "w-10 justify-center" : "px-4", dropKey === key ? dropHighlight : active ? "bg-blue-100 font-medium text-blue-900" : "text-neutral-700 hover:bg-neutral-200/60")}>
+							<Link key={key} href={href} onClick={onNavigate} {...(target ? dropProps(key, target) : {})} aria-current={active ? "page" : undefined} title={compact ? label : undefined} className={clsx("flex h-10 items-center gap-3 rounded-xl text-sm", compact ? "w-10 justify-center" : "px-4", dropKey === key ? dropHighlight : active ? "bg-accent-tint font-semibold text-accent-strong" : "text-fg-body hover:bg-surface-muted")}>
 								<Icon size={16} />{!compact && label}
 							</Link>
 						);
@@ -167,7 +167,7 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 								{rows.length === 0 && <li className="px-4 py-1.5 text-xs text-neutral-500">{t("drive.noFolders")}</li>}
 								{rows.map((folder) => (
 									<li key={folder.id}>
-										<Link href={`/drive?folder=${encodeURIComponent(folder.id)}`} onClick={onNavigate} {...dropProps(folder.id, { kind: "folder", id: folder.id })} aria-current={activeFolder === folder.id ? "page" : undefined} style={{ paddingLeft: 16 + folder.depth * 14 }} className={clsx("flex h-8 items-center gap-2 rounded-full pr-3 text-sm", dropKey === folder.id ? dropHighlight : activeFolder === folder.id ? "bg-blue-100 font-medium text-blue-900" : "text-neutral-700 hover:bg-neutral-200/60")}>
+										<Link href={`/drive?folder=${encodeURIComponent(folder.id)}`} onClick={onNavigate} {...dropProps(folder.id, { kind: "folder", id: folder.id })} aria-current={activeFolder === folder.id ? "page" : undefined} style={{ paddingLeft: 16 + folder.depth * 14 }} className={clsx("flex h-8 items-center gap-2 rounded-full pr-3 text-sm", dropKey === folder.id ? dropHighlight : activeFolder === folder.id ? "bg-accent-tint font-semibold text-accent-strong" : "text-fg-body hover:bg-surface-muted")}>
 											<Folder size={14} className="shrink-0 text-amber-500" /><span className="truncate">{folder.name}</span>
 										</Link>
 									</li>
@@ -178,12 +178,13 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 				)}
 			</div>
 			{!compact && (
-				<div className="shrink-0 border-t border-neutral-200/70 px-4 py-3">
+				<div className="mx-3 mb-3 shrink-0 rounded-2xl border border-line bg-surface p-3">
+					<div className="mb-2 flex items-center gap-2 text-sm font-semibold text-fg"><HardDrive size={16}/>{t("drive.storageBar")}</div>
 					{storage && (
 						storage.limit ? (
 							<div className="mb-2">
-								<div role="progressbar" aria-label={t("drive.storageBar")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mb-1.5 h-1.5 overflow-hidden rounded-full bg-neutral-200">
-									<div className={clsx("h-full rounded-full transition-[width]", percent >= 90 ? "bg-red-500" : "bg-blue-600")} style={{ width: `${percent}%` }} />
+								<div role="progressbar" aria-label={t("drive.storageBar")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mb-2 h-2 overflow-hidden rounded-full bg-surface-strong">
+									<div className={clsx("h-full rounded-full transition-[width]", percent >= 90 ? "bg-danger" : "bg-primary")} style={{ width: `${percent}%` }} />
 								</div>
 								<p className="text-xs text-neutral-600">{t("drive.storageOf", { used: formatDriveSize(storage.used), total: formatDriveSize(storage.limit) })}</p>
 							</div>
