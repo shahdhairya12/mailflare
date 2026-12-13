@@ -17,6 +17,8 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
 for (const key of ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "HTMLInputElement", "CustomEvent"]) {
 	globalThis[key] = key === "window" ? dom.window : dom.window[key];
 }
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+dom.window.HTMLElement.prototype.scrollTo = function(options) { this.scrollTop = typeof options === "object" ? options.top ?? 0 : 0; };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
@@ -34,6 +36,7 @@ import React from "react";
 export const Button = React.forwardRef(function Button({ children, variant, size, className, ...props }, ref) {
   return React.createElement("button", { ref, className, ...props }, children);
 });
+export function Skeleton(props) { return React.createElement("div", props); }
 export function Tooltip({ children }) { return children; }
 export function Dialog({ open, children }) {
   return open ? React.createElement("div", { "data-testid": "snooze-dialog" }, children) : null;
@@ -54,6 +57,11 @@ export async function alertDialog() {}
 const iconStub = `
 import React from "react";
 function Icon(props) { return React.createElement("span", { "aria-hidden": "true", ...props }); }
+export const Calendar04 = Icon;
+export const Check = Icon;
+export const LoaderCircle = Icon;
+export const X = Icon;
+export const Refresh01 = Icon;
 export const Archive = Icon;
 export const ArchiveRestore = Icon;
 export const CalendarClock = Icon;
@@ -245,9 +253,9 @@ test("the compact rail keeps a small primary set and reaches the rest from overf
 
 	const rail = container.querySelector("div.absolute");
 	assert.ok(rail, "the action rail is absolute inside the row");
-	assert.match(rail.className, /(^|\s)bg-blue-50(\s|$)/, "the active row uses the active-row surface");
-	assert.match(rail.className, /(^|\s)h-8(\s|$)/, "the rail is content-sized instead of spanning the row");
-	assert.match(rail.className, /(^|\s)rounded-full(\s|$)/);
+	assert.match(rail.className, /bg-\(--row-bg\)/, "the rail inherits the active row surface");
+	assert.match(rail.className, /(^|\s)h-14(\s|$)/, "the rail has a bounded height");
+	assert.match(rail.className, /pointer-events-none/, "the rail does not block row clicks");
 	assert.match(rail.className, /has-\[\[data-state=open\]\]:opacity-100/, "the pill stays visible while the overflow menu is open");
 	assert.doesNotMatch(rail.className, /(^|\s)inset-y-0(\s|$)/, "the rail has no full-height dead click area");
 	assert.equal(container.querySelector('[aria-label="actions.unsubscribe"]')?.dataset.iconOnly, "true", "the unsubscribe action is icon-sized in the compact rail");
@@ -270,7 +278,7 @@ test("the compact rail keeps a small primary set and reaches the rest from overf
 		compact: true,
 		active: false,
 	});
-	assert.match(container.querySelector("div.absolute").className, /(^|\s)bg-neutral-50(\s|$)/, "a normal row uses the row surface");
+	assert.match(container.querySelector("div.absolute").className, /bg-\(--row-bg\)/, "a normal row inherits its own surface");
 	assert.ok(menuItem(container, "common.markUnread"), "the overflow action follows the current read state");
 });
 

@@ -17,6 +17,10 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
 for (const key of ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "HTMLInputElement", "CustomEvent"]) {
 	globalThis[key] = key === "window" ? dom.window : dom.window[key];
 }
+dom.window.HTMLElement.prototype.scrollTo = function(options) { this.scrollTop = typeof options === "object" ? options.top ?? 0 : 0; };
+Object.defineProperty(dom.window.HTMLElement.prototype, "clientWidth", { configurable: true, get() { return globalThis.__testIsDesktop === false ? 500 : 1000; } });
+Object.defineProperty(dom.window.HTMLElement.prototype, "clientHeight", { configurable: true, get() { return 1200; } });
+globalThis.localStorage = dom.window.localStorage;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
@@ -26,6 +30,7 @@ globalThis.ResizeObserver = class {
 };
 
 const mock = new Map([
+	["@/components/sidebar-state", `const state = {userId:null,setForcedMinimal(){}}; export function useSidebar(){return state;}`],
 	["next/navigation", `
 import React from "react";
 let pathname = "/inbox";
@@ -99,6 +104,8 @@ export function usePageLoading() {}
 	["@/components/sidebar-mobile-utils", `
 export function useIsMobile() { return false; }
 export function useIsDesktop() { return globalThis.__testIsDesktop !== false; }
+export function useIsSingleColumnViewport() { return globalThis.__testIsDesktop === false; }
+export function isMobileViewport() { return globalThis.__testIsDesktop === false; }
 export function useHasHover() { return true; }
 `],
 	["@/components/messages/use-conversation-view", `
@@ -194,6 +201,7 @@ function message(id, read = false) {
 	};
 }
 
+const updateMessages = () => {};
 const allMessages = Array.from({ length: 30 }, (_, index) => message(`m${index + 1}`, index > 0));
 
 globalThis.__testMailboxState = {
@@ -208,15 +216,17 @@ globalThis.__testMailboxState = {
 	mailboxes: [],
 };
 
+const firstMessages = allMessages.slice(0,25);
+const secondMessages = allMessages.slice(25,50);
 globalThis.__testMessageList = (filters) => {
 	const offset = filters?.offset ?? 0;
-	const messages = allMessages.slice(offset, offset + 25);
+	const messages = offset === 0 ? firstMessages : secondMessages;
 	return {
 		messages,
 		isLoading: false,
 		total: allMessages.length,
 		limit: 25,
-		updateMessages() {},
+		updateMessages,
 	};
 };
 
@@ -275,13 +285,9 @@ test("opening a message keeps the selection on a page other than the first", asy
 	const { container, cleanup } = await renderInbox();
 	t.after(cleanup);
 
-	const nextPage = container.querySelector('button[aria-label="list.nextPage"]');
-	assert.ok(nextPage, "the first page has a next-page button");
-	await act(async () => {
-		nextPage.click();
-	});
-
-	const rowCheckbox = container.querySelectorAll('input[type="checkbox"]')[1];
+	const row = [...container.querySelectorAll('[role="listitem"]')].find(row => row.textContent.includes("Subject m26"));
+	assert.ok(row, "the continuous split list loads the second page");
+	const rowCheckbox = row.querySelector('input[type="checkbox"]');
 	await act(async () => {
 		rowCheckbox.click();
 	});

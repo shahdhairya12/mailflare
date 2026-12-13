@@ -44,7 +44,7 @@ jobs:
   dependency-audit:
     if: github.repository == 'shahdhairya12/mailflare'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -60,9 +60,18 @@ jobs:
           status=0
           npm audit fix --package-lock-only --ignore-scripts --audit-level=high || status=$?
           echo "Repair candidate audit exit code: $status"
+          if [ "$status" -ne 0 ]; then
+            # Resolve a fresh lock from the existing manifest rather than forcing breaking downgrades.
+            cp package-lock.json /tmp/original-mail-lock.json
+            rm package-lock.json
+            if ! npm install --package-lock-only --ignore-scripts --no-audit --no-fund; then
+              cp /tmp/original-mail-lock.json package-lock.json
+            fi
+          fi
           git diff --stat -- package.json package-lock.json
-          git diff -- package.json package-lock.json
           npm audit --json > audit-after.json || true
+          # Candidate must pass the same high-severity threshold; a failed candidate is not published.
+          npm audit --audit-level=high
       - name: Save candidate lock and remaining audit
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

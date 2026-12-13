@@ -42,23 +42,23 @@ await build({
 				document.body.appendChild(container);
 				const root = createRoot(container);
 				await act(async () => {
-					root.render(createElement(LanguageProvider, { initialLocale: "en" }, createElement(Panel, { need: "sending" })));
+					root.render(createElement(LanguageProvider, { initialLocale: "en" }, createElement(Panel, { need: "sending", domainId: "test-domain" })));
 				});
-				return async function fillAndSave() {
-					const inputs = container.querySelectorAll("input");
-					const setValue = (input, value) => {
-						const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set;
-						setter.call(input, value);
-						input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
-					};
-					await act(async () => {
-						setValue(inputs[0], "AKIAIOSFODNN7EXAMPLE");
-						setValue(inputs[1], "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY");
-						setValue(inputs[2], "us-east-1");
-					});
-					await act(async () => {
-						container.querySelector("form").dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
-					});
+				return async function fillAndSave(retry = false) {
+					const values = ["AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", "us-east-1"];
+					for (const value of retry ? values.slice(2) : values) {
+						const input = container.querySelector("input[aria-label]:not([disabled])" + (retry ? '[list="aws-regions"]' : ""));
+						if (!input) throw new Error("Missing credential field");
+						await act(async () => {
+							Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value").set.call(input, value);
+							input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+						});
+						await act(async () => {
+							const save = [...container.querySelectorAll("button")].find(button => button.getAttribute("aria-label")?.includes(input.getAttribute("aria-label")) && button.getAttribute("aria-label")?.startsWith("Save"));
+							if (!save) throw new Error("Missing credential save button");
+							save.click();
+						});
+					}
 				};
 			}
 		`,
@@ -154,7 +154,7 @@ test("a successful save keeps the credentials row and drops the refusal block", 
 	const save = await renderPanel();
 	await save();
 	assert.ok(document.querySelector("body details"));
-	await save();
+	await save(true);
 
 	assert.equal(document.querySelector("body details"), null, "the refused report is cleared once the credentials save");
 	assert.equal(document.querySelector("body [role=alert]"), null);
