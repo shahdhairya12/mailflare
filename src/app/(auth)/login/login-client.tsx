@@ -30,6 +30,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Set once the password is accepted for an account with a second factor.
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
@@ -274,6 +275,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           <Label htmlFor="email">{t("auth.email")}</Label>
           <Input
             id="email"
+            className="h-12 rounded-xl"
             name="email"
             type="email"
             autoComplete="username webauthn"
@@ -291,13 +293,17 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           </div>
           <Input
             id="password"
+            className="h-12 rounded-xl"
             name="password"
-            type="password"
+            type={showPassword ? "text" : "password"}
             autoComplete="current-password"
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "login-error" : undefined}
             required
           />
+        </div>
+        <div className="flex justify-end">
+          <Button type="button" variant="ghost" size="sm" aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide password" : "Show password"}</Button>
         </div>
         {error && (
           <p id="login-error" role="alert" className="rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">
@@ -309,10 +315,11 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           type="submit"
           className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
           disabled={loading}
+          aria-busy={loading}
         >
           {loading ? t("auth.signingIn") : t("auth.signIn")}
         </Button>
-        <p className="text-center text-xs uppercase tracking-wide text-fg-muted">{t("passkey.or")}</p>
+        <div className="flex items-center gap-3 text-xs text-fg-muted"><span className="h-px flex-1 bg-line" />{t("passkey.or")}<span className="h-px flex-1 bg-line" /></div>
         <Button
           type="button"
           variant="outline"

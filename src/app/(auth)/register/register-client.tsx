@@ -6,11 +6,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, LoaderCircle, MailPlus, XCircl
 import { useEffect, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { AuthShell } from "@/components/auth/auth-shell";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import { Button, Checkbox, Input, Label, Switch } from "@/design-system";
 import { TurnstileField } from "@/components/auth/turnstile";
 import { canReceiveByDefault, defaultPlatform, defaultReceivingCopy, sendsThroughCloudflare } from "@/app/(admin)/domains/platform-utils";
 import {
@@ -267,12 +263,12 @@ export function RegisterClient() {
         }
       >
         <div className="space-y-5">
-          <p className="text-sm leading-6 text-neutral-600">
+          <p className="text-sm leading-6 text-fg-secondary">
             {t("setup.alreadyHasAccount", { domain: primaryDomain ?? t("setup.thisWorkspace") })}
           </p>
           <Button
             type="button"
-            className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
+            className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
             onClick={() => router.push("/login")}
           >
             {t("setup.goToLogin")}
@@ -286,11 +282,7 @@ export function RegisterClient() {
     <AuthShell
       icon={MailPlus}
       title={step === 1 ? t("setup.prepareTitle") : showDomainStep ? t("setup.addDomainTitle") : t("setup.createMailboxTitle")}
-      // description={
-      // 	showDomainStep
-      // 		? "Connect the primary Cloudflare zone first so routing records can be created before the first mailbox."
-      // 		: `Choose a mailbox username on ${accountDomain ?? "the primary domain"} and add a recovery email.`
-      // }
+      description={step === 1 ? t("setup.prepareIntro") : undefined}
       steps={
         [
           { label: t("setup.stepSystem"), active: step === 1 },
@@ -301,45 +293,45 @@ export function RegisterClient() {
     >
       {step === 1 ? (
         <div className="space-y-5">
-          <p className="text-sm leading-6 text-neutral-600">
+          <p className="text-sm leading-6 text-fg-secondary">
             {t("setup.prepareIntro")}
           </p>
           <div className="space-y-2">
             {loading && checks.length === 0 && (
-              <div className="flex items-center gap-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
+              <div className="flex items-center gap-3 rounded-2xl bg-surface-subtle px-4 py-3 text-sm text-fg-secondary">
                 <LoaderCircle className="h-4 w-4 animate-spin" />
                 {t("setup.checking")}
               </div>
             )}
             {checks.map((check) => (
-              <div key={check.key} className="flex items-start gap-3 rounded-2xl bg-neutral-50 px-4 py-3">
+              <div key={check.key} className="flex items-start gap-3 rounded-2xl bg-surface-subtle px-4 py-3">
                 {check.configured ? (
-                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success-accent" />
                 ) : (
-                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                  <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
                 )}
                 <div>
-                  <p className="text-sm font-medium text-neutral-800">{check.key}</p>
-                  {!check.configured && <p className="mt-1 text-xs leading-5 text-neutral-500">{check.message}</p>}
+                  <p className="text-sm font-medium text-fg">{check.key}</p>
+                  {!check.configured && <p className="mt-1 text-xs leading-5 text-fg-muted">{check.message}</p>}
                 </div>
               </div>
             ))}
             {preparationComplete && (
-              <div className="flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-700">
+              <div className="flex items-center gap-3 rounded-2xl bg-success-tint px-4 py-3 text-sm text-success">
                 <CheckCircle2 className="h-4 w-4" />
                 {databaseMigrated ? t("setup.migrated") : t("setup.schemaReady")}
               </div>
             )}
           </div>
           {error && (
-            <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            <p role="alert" className="rounded-2xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">
               {error}
             </p>
           )}
           {preparationComplete ? (
             <Button
               type="button"
-              className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
+              className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
               onClick={() => setStep(hasPrimaryDomain ? 3 : 2)}
             >
               {t("common.continue")}
@@ -348,7 +340,7 @@ export function RegisterClient() {
             <Button
               type="button"
               variant="outline"
-              className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
+              className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
               disabled={loading}
               onClick={() => void runPreparation()}
             >
@@ -374,19 +366,19 @@ export function RegisterClient() {
                 }
               }}
             />
-            <p className="text-xs leading-5 text-neutral-500">
+            <p className="text-xs leading-5 text-fg-muted">
               {managesDns ? t("setup.zoneHint") : t("domains.manualDnsNote")}
             </p>
             {platform.runtime !== "cloudflare" && (
-              <p className="text-xs leading-5 text-neutral-500">
+              <p className="text-xs leading-5 text-fg-muted">
                 {canReceiveByDefault(platform) ? t(defaultReceivingCopy(platform).descriptionKey) : t("domains.receiveHintNone")}
               </p>
             )}
           </div>
-          <div className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 px-4 py-3">
+          <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-subtle px-4 py-3">
             <div>
               <Label htmlFor="setup-skip-dns">{t("setup.skipDns")}</Label>
-              <p className="mt-1 text-xs leading-5 text-neutral-500">
+              <p className="mt-1 text-xs leading-5 text-fg-muted">
                 {skipDns ? t("setup.skipDnsOn") : t("setup.skipDnsHint")}
               </p>
             </div>
@@ -400,10 +392,10 @@ export function RegisterClient() {
             />
           </div>
           {offersSending && !skipDns && (
-          <div className="flex items-center justify-between gap-4 rounded-2xl bg-neutral-50 px-4 py-3">
+          <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-subtle px-4 py-3">
             <div>
               <Label htmlFor="setup-enable-sending">{t("setup.enableSending")}</Label>
-              <p className="mt-1 text-xs leading-5 text-neutral-500">
+              <p className="mt-1 text-xs leading-5 text-fg-muted">
                 {domainChecking
                   ? t("setup.checkingCloudflare")
                   : domainCheck
@@ -422,19 +414,19 @@ export function RegisterClient() {
           </div>
           )}
           {managesDns && domainCheck && !skipDns && (
-            <div className="flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-700">
+            <div className="flex items-center gap-3 rounded-2xl bg-success-tint px-4 py-3 text-sm text-success">
               <CheckCircle2 className="h-4 w-4" />
               {t("setup.domainFound", { zone: domainCheck.zone.name })}
             </div>
           )}
           {error && (
-            <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            <p role="alert" className="rounded-2xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">
               {error}
             </p>
           )}
           <Button
             type="submit"
-            className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
+            className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
             disabled={loading || domainChecking}
           >
             {loading ? t("setup.addingDomain") : t("common.continue")}
@@ -443,19 +435,19 @@ export function RegisterClient() {
       ) : (
         <form method="post" onSubmit={onSubmit} className="space-y-5">
 					{mxChecking && (
-						<div className="flex items-center gap-3 rounded-2xl bg-neutral-50 px-4 py-3 text-sm text-neutral-600">
+						<div className="flex items-center gap-3 rounded-2xl bg-surface-subtle px-4 py-3 text-sm text-fg-secondary">
 							<LoaderCircle className="h-4 w-4 animate-spin" />
 							{t("setup.checkingMx")}
 						</div>
 					)}
 					{mxRecordsExist === false && !setupSkipDns && managesDns && (
-						<div className="flex items-center gap-3 rounded-2xl bg-green-50 px-4 py-3 text-sm text-green-700">
+						<div className="flex items-center gap-3 rounded-2xl bg-success-tint px-4 py-3 text-sm text-success">
 							<CheckCircle2 className="h-4 w-4" />
 							{t("setup.noMx")}
 						</div>
 					)}
 					{mxRecordsExist === true && (
-						<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 text-amber-900">
+						<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-warning-line bg-warning-tint px-4 py-4 text-warning">
 							<Checkbox
 								checked={replaceMxRecords}
 								onChange={(event) => setReplaceMxRecords(event.target.checked)}
@@ -478,21 +470,21 @@ export function RegisterClient() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="username">{t("setup.username")}</Label>
-            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 relative">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Input
                 id="username"
                 name="username"
                 placeholder={t("setup.usernamePlaceholder")}
                 autoComplete="username"
                 required
-								className="pr-34"
+								className="min-w-0 flex-1"
               />
-              <span className="max-w-36 truncate text-sm font-medium text-neutral-500 absolute top-2.5 right-5">
+              <span className="min-w-0 break-all text-sm font-medium text-fg-muted">
                 @{accountDomain ?? t("setup.domainFallback")}
               </span>
             </div>
           </div>
-          <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-neutral-50 px-4 py-3">
+          <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-surface-subtle px-4 py-3">
             <Checkbox
               name="usePasskey"
               checked={usePasskey}
@@ -500,8 +492,8 @@ export function RegisterClient() {
               className="mt-1"
             />
             <span>
-              <span className="block text-sm font-medium text-neutral-800">{t("auth.usePasskeyInstead")}</span>
-              <span className="mt-1 block text-xs leading-5 text-neutral-500">{t("auth.usePasskeyInsteadHint")}</span>
+              <span className="block text-sm font-medium text-fg">{t("auth.usePasskeyInstead")}</span>
+              <span className="mt-1 block text-xs leading-5 text-fg-muted">{t("auth.usePasskeyInsteadHint")}</span>
             </span>
           </label>
           {!usePasskey && (
@@ -528,11 +520,11 @@ export function RegisterClient() {
               placeholder="you@gmail.com"
               required
             />
-            {/* <p className="text-xs leading-5 text-neutral-500">Used later for password reset.</p> */}
+            {/* <p className="text-xs leading-5 text-fg-muted">Used later for password reset.</p> */}
           </div>
 
           {error && (
-            <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            <p role="alert" className="rounded-2xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">
               {error}
             </p>
           )}
@@ -540,7 +532,7 @@ export function RegisterClient() {
 						<Button
 							type="button"
 							variant="outline"
-							className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
+							className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
 							onClick={() => setMxCheckRevision((value) => value + 1)}
 						>
 							{t("setup.checkMxAgain")}
@@ -549,7 +541,7 @@ export function RegisterClient() {
           <TurnstileField resetSignal={turnstileReset} />
 					<Button
 						type="submit"
-						className="h-11 w-full rounded-full px-6 active:scale-[0.98] mt-8"
+						className="h-12 w-full rounded-xl px-6 active:scale-[0.98] mt-8"
 						disabled={loading || mxChecking || mxRecordsExist === null || (mxRecordsExist && !replaceMxRecords) || hasAdminAccount === null || hasPrimaryDomain === null}
 					>
 						{loading ? t("setup.creating") : t("setup.createAccount")}

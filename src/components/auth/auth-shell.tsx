@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { CheckCircle2, ShieldCheck } from "@/components/icons";
 import { useBranding } from "@/components/branding-provider";
 import { LanguageSelector } from "@/components/language-selector";
 import { SiteFooter } from "@/components/site-footer";
@@ -29,10 +30,11 @@ export function AuthShell({ icon: Icon, title, description, children, footer, st
       </header>
       <main className="mx-auto flex w-full max-w-6xl flex-1 items-center px-4 py-6 sm:px-6 lg:py-10">
         <div className="grid w-full overflow-hidden rounded-3xl border border-line bg-surface shadow-lg lg:grid-cols-2">
-          <section className="hidden min-w-0 flex-col items-center justify-center gap-6 border-e border-line bg-accent-surface p-10 lg:flex">
-            <img src={branding.hasCustomIcon ? branding.iconUrl : "/mail-brand-artwork.webp"} width={224} height={224} alt={branding.appName} className="h-auto w-full max-w-56 rounded-3xl object-contain shadow-xl" />
+          <section className="hidden min-w-0 flex-col justify-center gap-6 border-e border-line bg-accent-surface p-10 lg:flex">
+            <img src={branding.hasCustomIcon ? branding.iconUrl : "/mail-brand-artwork.webp"} width={224} height={224} alt={branding.appName} className="mx-auto h-auto w-full max-w-56 rounded-3xl object-contain shadow-xl" />
             <div className="text-center"><p className="text-3xl font-semibold tracking-tight">{branding.appName}</p><p className="mt-2 text-sm text-fg-secondary">By Shah Dhairya</p></div>
-            <p className="text-sm text-fg-muted">Your email. Your workspace.</p>
+            <p className="text-center text-sm text-fg-muted">Your email. Your workspace.</p>
+            <div className="mx-auto w-full max-w-sm space-y-3 border-t border-line pt-6 text-sm text-fg-secondary"><p className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 shrink-0 text-accent" />Password and passkey authentication</p><p className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-success-accent" />Self-hosted email workspace</p></div>
           </section>
           <section className="flex min-w-0 flex-col justify-center p-6 sm:p-10 lg:p-12">
             <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-accent-tint text-accent"><Icon className="h-6 w-6" /></span>
