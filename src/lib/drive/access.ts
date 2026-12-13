@@ -47,7 +47,7 @@ export async function getPublicDriveItem(db: Db, token: string, itemId?: string 
 	if (!owner || !owner.driveEnabled || owner.disabled || owner.deletedAt) return null;
 	if (!itemId || itemId === root.id) {
 		// Only the trashed folder itself is marked, so the ancestors are checked too.
-		return (await getDriveChain(db, root)).some((entry) => entry.trashedAt) ? null : { root, item: root };
+		return (await getDriveChain(db, root)).some((entry) => entry.trashedAt || entry.ownerId !== root.ownerId) ? null : { root, item: root };
 	}
 	const item = await getDriveItem(db, itemId);
 	if (!item || item.uploadId || item.ownerId !== root.ownerId) return null;

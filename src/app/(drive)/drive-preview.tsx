@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react";
 import { Download } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { canPreview } from "./drive-utils";
+import { getMimeEssence } from "@/lib/http/content-type";
 
 export function DrivePreviewBody({ src, downloadHref, onDownload, contentType, name }: { src: string; downloadHref: string; onDownload?: (event: MouseEvent) => void; contentType: string; name: string }) {
 	const { t } = useLanguage();
@@ -16,8 +17,9 @@ export function DrivePreviewBody({ src, downloadHref, onDownload, contentType, n
 			</div>
 		);
 	}
-	if (contentType.startsWith("image/")) return <img src={src} onError={() => setFailedSrc(src)} alt={name} className="mx-auto max-h-full max-w-full object-contain" />;
-	if (contentType.startsWith("video/")) return <video src={src} onError={() => setFailedSrc(src)} controls className="mx-auto max-h-full max-w-full" />;
-	if (contentType.startsWith("audio/")) return <div className="flex h-full items-center justify-center"><audio src={src} onError={() => setFailedSrc(src)} controls /></div>;
-	return <iframe src={src} title={name} className="min-h-0 flex-1 w-full rounded-lg" style={{ background: "#fff", colorScheme: "light" }} />;
+	const essence = getMimeEssence(contentType) ?? "";
+	if (essence.startsWith("image/")) return <img src={src} onError={() => setFailedSrc(src)} alt={name} className="mx-auto max-h-full max-w-full object-contain" />;
+	if (essence.startsWith("video/")) return <video src={src} onError={() => setFailedSrc(src)} controls className="mx-auto max-h-full max-w-full" />;
+	if (essence.startsWith("audio/")) return <div className="flex h-full items-center justify-center"><audio src={src} onError={() => setFailedSrc(src)} controls /></div>;
+	return <iframe src={src} title={name} className="h-full min-h-0 flex-1 w-full rounded-lg" style={{ background: "#fff", colorScheme: "light" }} />;
 }
