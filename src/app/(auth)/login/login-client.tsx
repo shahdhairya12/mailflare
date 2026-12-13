@@ -9,7 +9,7 @@ import {
 	startAuthentication,
 	WebAuthnAbortService,
 } from "@simplewebauthn/browser";
-import { KeyRound, Mail, ShieldCheck } from "@/components/icons";
+import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, Mail, ShieldCheck } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { Button, Input, Label } from "@/design-system";
@@ -270,73 +270,39 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
           : t("auth.signInDescription")
       }
     >
-      <form method="post" onSubmit={onSubmit} className="space-y-5">
+      <form method="post" onSubmit={onSubmit} className="space-y-5" aria-busy={loading}>
         <div className="space-y-2">
           <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input
-            id="email"
-            className="h-12 rounded-xl"
-            name="email"
-            type="email"
-            autoComplete="username webauthn"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "login-error" : undefined}
-            required
-          />
+          <div className="relative">
+            <Mail aria-hidden="true" className="pointer-events-none absolute start-3 top-4 h-4 w-4 text-fg-muted" />
+            <Input id="email" name="email" type="email" autoComplete="username webauthn" autoCapitalize="none" spellCheck={false} className="h-12 rounded-xl bg-surface-subtle ps-10" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
+          </div>
         </div>
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor="password">{t("auth.password")}</Label>
-            <Link href="/forgot-password" className="text-xs font-medium text-accent-strong hover:underline">
-              {t("auth.forgotPassword")}
-            </Link>
+            <Link href="/forgot-password" className="rounded text-xs font-medium text-accent-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus">{t("auth.forgotPassword")}</Link>
           </div>
-          <Input
-            id="password"
-            className="h-12 rounded-xl"
-            name="password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "login-error" : undefined}
-            required
-          />
+          <div className="relative">
+            <KeyRound aria-hidden="true" className="pointer-events-none absolute start-3 top-4 h-4 w-4 text-fg-muted" />
+            <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" className="h-12 rounded-xl bg-surface-subtle ps-10 pe-12" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
+            <Button type="button" variant="ghost" size="icon" className="absolute end-1 top-1 h-10 w-10 rounded-lg text-fg-muted" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </div>
         </div>
-        <div className="flex justify-end">
-          <Button type="button" variant="ghost" size="sm" aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>{showPassword ? "Hide password" : "Show password"}</Button>
-        </div>
-        {error && (
-          <p id="login-error" role="alert" className="rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">
-            {error}
-          </p>
-        )}
+        {error && <p id="login-error" role="alert" className="rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">{error}</p>}
         <TurnstileField resetSignal={turnstileReset} />
-        <Button
-          type="submit"
-          className="h-12 w-full rounded-xl px-6 active:scale-[0.98]"
-          disabled={loading}
-          aria-busy={loading}
-        >
+        <Button type="submit" className="h-12 w-full rounded-xl font-semibold" disabled={loading}>
+          {loading ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : null}
           {loading ? t("auth.signingIn") : t("auth.signIn")}
+          {!loading && <ArrowRight className="h-4 w-4" />}
         </Button>
         <div className="flex items-center gap-3 text-xs text-fg-muted"><span className="h-px flex-1 bg-line" />{t("passkey.or")}<span className="h-px flex-1 bg-line" /></div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-12 w-full rounded-xl"
-          disabled={loading}
-          onClick={() => void onPasskey()}
-        >
-          <KeyRound className="h-4 w-4" />
-          {t("passkey.signIn")}
-        </Button>
+        <Button type="button" variant="outline" className="h-12 w-full rounded-xl" disabled={loading} onClick={() => void onPasskey()}><KeyRound className="h-4 w-4" />{t("passkey.signIn")}</Button>
         <details className="text-center">
-          <summary className="cursor-pointer list-none text-xs font-medium text-fg-muted underline decoration-line-strong underline-offset-2 hover:text-fg [&::-webkit-details-marker]:hidden">
-            {t("passkey.cantUse")}
-          </summary>
-          <p className="mt-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-left text-xs leading-5 text-fg-muted">
-            {t("passkey.lostAllHint")}
-          </p>
+          <summary className="cursor-pointer text-xs font-medium text-fg-muted underline underline-offset-2 hover:text-fg">{t("passkey.cantUse")}</summary>
+          <p className="mt-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-start text-xs leading-5 text-fg-muted">{t("passkey.lostAllHint")}</p>
         </details>
       </form>
     </AuthShell>
