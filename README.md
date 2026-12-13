@@ -1506,6 +1506,5 @@ to the people using it.
 **Mail, on your terms.**
 
 Made with care by [shahdhairyah.in](https://shahdhairyah.in) ·
-built on the open-source [Mailflare](https://github.com/hieunc229/mailflare) project
 
 </div>
