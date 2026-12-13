@@ -20,13 +20,15 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 	const [email, setEmail] = useState("");
 	const [role, setRole] = useState<DriveShareRole>("view");
 	const [busy, setBusy] = useState(false);
+	const [ready, setReady] = useState(false);
+	const [reload, setReload] = useState(0);
 	const id = item?.id;
 
 	// Clear the previous item's sharing state as soon as a different item (or language) is shown.
 	const [loadedFor, setLoadedFor] = useState({ id, t });
 	if (loadedFor.id !== id || loadedFor.t !== t) {
 		setLoadedFor({ id, t });
-		setShares([]); setLinkToken(null); setEmail("");
+		setShares([]); setLinkToken(null); setEmail(""); setReady(false);
 	}
 
 	useEffect(() => {
@@ -42,11 +44,12 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 			if (!active) return;
 			setShares(data.shares);
 			setLinkToken(data.linkToken);
+			setReady(true);
 		}).catch(() => {
 			if (active) toast.error(t("drive.shareFailed"));
 		});
 		return () => { active = false; };
-	}, [id, t]);
+	}, [id, t, reload]);
 
 	async function request(input: string, init: RequestInit) {
 		setBusy(true);
@@ -56,6 +59,9 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 			if (!response.ok) { toast.error(data.error ?? t("drive.shareFailed")); return null; }
 			onChanged();
 			return data;
+		} catch {
+			toast.error(t("drive.shareFailed"));
+			return null;
 		} finally { setBusy(false); }
 	}
 
@@ -81,16 +87,17 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 	const linkUrl = linkToken ? `${window.location.origin}/d/${linkToken}` : "";
 
 	return (
-		<Dialog open={!!item} onOpenChange={(open) => { if (!open) onClose(); }}>
+		<Dialog open={!!item} onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
 			<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto">
 				<DialogHeader><DialogTitle className="pr-6 truncate">{t("drive.shareTitle", { name: item?.name ?? "" })}</DialogTitle></DialogHeader>
-				<form onSubmit={addPerson} className="flex gap-2">
+				{!ready && <div role="status" className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-3 text-sm text-fg-muted">Loading sharing settings…<Button size="sm" variant="outline" onClick={() => setReload(n => n + 1)}>Retry</Button></div>}
+				<form onSubmit={addPerson} className="flex flex-wrap gap-2">
 					<Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder={t("drive.shareEmail")} aria-label={t("drive.shareEmail")} />
 					<Select value={role} onChange={(event) => setRole(event.target.value as DriveShareRole)} className={selectClass} aria-label={t("drive.peopleWithAccess")}>
 						<option value="view">{t("drive.canView")}</option>
 						<option value="edit">{t("drive.canEdit")}</option>
 					</Select>
-					<Button type="submit" disabled={busy || !email.trim()}>{t("drive.shareAdd")}</Button>
+					<Button type="submit" disabled={!ready || busy || !email.trim()}>{t("drive.shareAdd")}</Button>
 				</form>
 				<h3 className="mb-2 mt-6 text-sm font-medium text-neutral-900">{t("drive.peopleWithAccess")}</h3>
 				{shares.length === 0 ? <p className="text-sm text-neutral-500">{t("drive.noPeople")}</p> : (
@@ -108,12 +115,13 @@ export function DriveShareDialog({ item, onClose, onChanged }: { item: DriveItem
 				<div className="flex items-center gap-3 rounded-lg border border-neutral-200 p-3 text-sm">
 					<Link2 size={18} className="shrink-0 text-neutral-500" />
 					<span className="min-w-0 flex-1 text-neutral-700">{linkToken ? t("drive.linkOn") : t("drive.linkOff")}</span>
-					<Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void toggleLink()}>{linkToken ? t("drive.linkDisable") : t("drive.linkEnable")}</Button>
+					<Button type="button" variant="outline" size="sm" disabled={!ready || busy} onClick={() => void toggleLink()}>{linkToken ? t("drive.linkDisable") : t("drive.linkEnable")}</Button>
 				</div>
 				{linkToken && (
 					<div className="mt-2 flex gap-2">
 						<Input readOnly value={linkUrl} onFocus={(event) => event.currentTarget.select()} aria-label={t("drive.copyLink")} />
-						<Button type="button" variant="outline" onClick={() => { void navigator.clipboard.writeText(linkUrl).then(() => toast.success(t("drive.linkCopied"))); }}><Copy size={16} />{t("drive.copyLink")}</Button>
+						<Button type="button" variant="outline" onClick={() => { void navigator.clipboard.writeText(linkUrl).then(() => toast.success(t("drive.linkCopied"))).catch(() => toast.error("Copy failed. Select and copy the link manually.")); }}><Copy size={16} />{t("drive.copyLink")}</Button>
+						<Button asChild variant="outline"><a href={linkUrl} target="_blank" rel="noopener noreferrer">Open link</a></Button>
 					</div>
 				)}
 			</DialogContent>

@@ -41,18 +41,18 @@ export async function getDriveRole(db: Db, userId: string, item: DriveRow, allow
 /** Resolves a public link token to its root item, optionally narrowed to a descendant file. */
 export async function getPublicDriveItem(db: Db, token: string, itemId?: string | null): Promise<{ root: DriveRow; item: DriveRow } | null> {
 	const [root] = await db.select().from(driveItems).where(eq(driveItems.linkToken, token)).limit(1);
-	if (!root || root.trashedAt) return null;
+	if (!root || root.trashedAt || root.uploadId) return null;
 	// A hidden Drive turns its shared links off too, so a blocked owner cannot use them either.
 	const [owner] = await db.select({ driveEnabled: users.driveEnabled, disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, root.ownerId)).limit(1);
-	if (owner && (!owner.driveEnabled || owner.disabled || owner.deletedAt)) return null;
+	if (!owner || !owner.driveEnabled || owner.disabled || owner.deletedAt) return null;
 	if (!itemId || itemId === root.id) {
 		// Only the trashed folder itself is marked, so the ancestors are checked too.
 		return (await getDriveChain(db, root)).some((entry) => entry.trashedAt) ? null : { root, item: root };
 	}
 	const item = await getDriveItem(db, itemId);
-	if (!item) return null;
+	if (!item || item.uploadId || item.ownerId !== root.ownerId) return null;
 	const chain = await getDriveChain(db, item);
-	if (chain.some((entry) => entry.trashedAt) || !chain.some((entry) => entry.id === root.id)) return null;
+	if (chain.some((entry) => entry.trashedAt || entry.ownerId !== root.ownerId) || !chain.some((entry) => entry.id === root.id)) return null;
 	return { root, item };
 }
 

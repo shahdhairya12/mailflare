@@ -18,6 +18,7 @@ import { ContactRow } from "./contact-row";
 import { CONTACT_COLUMNS } from "./contacts-page-utils";
 import type { ContactListItem } from "./contacts-page-types";
 import { fetchContacts } from "./contacts-page-utils";
+import { exportVisibleContacts, sortContacts, type ContactSort } from "./contacts-view-utils";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -29,6 +30,8 @@ export function ContactsPage() {
 	const mailboxId = selectedMailbox?.id ?? "";
 	const [input, setInput] = useState("");
 	const [query, setQuery] = useState("");
+	const [sort, setSort] = useState<ContactSort>("name");
+	const [onlyBlocked, setOnlyBlocked] = useState(false);
 	const [editOpen, setEditOpen] = useState(false);
 	const [editing, setEditing] = useState<ContactListItem | null>(null);
 	const [deleting, setDeleting] = useState<ContactListItem | null>(null);
@@ -53,13 +56,17 @@ export function ContactsPage() {
 		setEditOpen(true);
 	}
 
-	const items = contacts.data ?? [];
+	const items = sortContacts((contacts.data ?? []).filter(item => !onlyBlocked || item.blocked), sort);
+	function downloadContacts() {
+		const url = URL.createObjectURL(new Blob([exportVisibleContacts(items)], { type: "text/vcard;charset=utf-8" }));
+		const link = document.createElement("a"); link.href = url; link.download = "mail-contacts.vcf"; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
 
 	return (
-		<div className="px-6 py-10 lg:px-12">
-		<div className="w-full max-w-3xl space-y-6">
-			<div className="flex items-center justify-between gap-4">
-				<h1 className="text-2xl font-medium md:text-3xl">{t("contacts.title")}</h1>
+		<div className="px-4 py-6 sm:px-6 lg:px-10">
+		<div className="w-full max-w-5xl space-y-5">
+			<div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5">
+				<div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">Mail workspace</p><h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">{t("contacts.title")}</h1></div>
 				<Button type="button" className={mobilePrimaryActionClass} onClick={openCreate} disabled={!mailboxId}>
 					<Plus className="h-4 w-4" />
 					{t("contacts.add")}
@@ -74,22 +81,23 @@ export function ContactsPage() {
 					onChange={(event) => setInput(event.target.value)}
 					placeholder={t("contacts.search")}
 					aria-label={t("contacts.search")}
-					className="bg-white pl-9"
+					className="bg-surface ps-9"
 				/>
 			</div>
 
+			<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-3"><span className="text-xs text-fg-muted">{items.length} visible contacts</span><div className="flex flex-wrap gap-2"><Button size="sm" variant={sort === "name" ? "default" : "outline"} aria-pressed={sort === "name"} onClick={() => setSort("name")}>Name</Button><Button size="sm" variant={sort === "recent" ? "default" : "outline"} aria-pressed={sort === "recent"} onClick={() => setSort("recent")}>Recent</Button><Button size="sm" variant={onlyBlocked ? "default" : "outline"} aria-pressed={onlyBlocked} onClick={() => setOnlyBlocked(v => !v)}>Blocked</Button><Button size="sm" variant="outline" onClick={downloadContacts} disabled={!items.length || contacts.isError || contacts.isFetching}>Export visible contacts</Button></div></div>
 			<section className="space-y-3">
 				{contacts.isLoading && <SectionRowSkeleton />}
 				{contacts.isError && (
-					<p role="alert" className="rounded-2xl bg-white px-5 py-4 text-sm text-red-600">
-						{t("contacts.loadFailed")}
+					<p role="alert" className="rounded-2xl border border-danger-line bg-danger-tint px-5 py-4 text-sm text-danger-strong">
+						{t("contacts.loadFailed")} <Button size="sm" variant="outline" onClick={() => void contacts.refetch()}>Try again</Button>
 					</p>
 				)}
 				{!contacts.isLoading && !contacts.isError && items.length === 0 && (
 					<div className="flex flex-col items-center gap-2 rounded-2xl bg-white px-5 py-12 text-center">
 						<UsersRound className="h-8 w-8 text-neutral-300" />
 						<p className="text-sm font-medium text-neutral-700">
-							{query ? t("contacts.emptySearch") : t("contacts.empty")}
+							{query || onlyBlocked ? t("contacts.emptySearch") : t("contacts.empty")}
 						</p>
 						{!query && <p className="text-xs text-neutral-500">{t("contacts.emptyHint")}</p>}
 					</div>
