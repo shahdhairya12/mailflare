@@ -8,3 +8,8 @@ const escapeVCard = (value: string) => value.replace(/\\/g, "\\\\").replace(/\r\
 export function exportVisibleContacts(items: ContactListItem[]): string {
   return items.map(item => ["BEGIN:VCARD", "VERSION:3.0", "FN:" + escapeVCard(item.displayName || item.email), "N:" + escapeVCard(item.displayName || item.email) + ";;;;", "EMAIL;TYPE=INTERNET:" + escapeVCard(item.email), "END:VCARD"].join("\r\n")).join("\r\n") + "\r\n";
 }
+
+/** Counts describe only the current fetched result set (which may be filtered or capped). */
+export function summarizeContactResults(items: readonly Pick<ContactListItem,"blocked"|"lastSeenAt">[]) {
+ return items.reduce((summary,item)=>({total:summary.total+1,blocked:summary.blocked+Number(item.blocked),seen:summary.seen+Number(!!item.lastSeenAt)}),{total:0,blocked:0,seen:0});
+}
