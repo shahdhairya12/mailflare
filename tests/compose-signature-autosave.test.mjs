@@ -172,3 +172,19 @@ for (const kind of ["HTML", "plain-text"]) {
     assert.match(drafts[0].payload.text, /Example Inc\./, "the signature stays in the draft");
   });
 }
+
+test("clearing the body of an existing autosaved draft persists the change", async t => {
+ const {body}=await openNewMessage(t,signatures.HTML);
+ const original=body.value;
+ const setBody=async value=>{await act(async()=>{Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,"value").set.call(body,value);body.dispatchEvent(new window.Event("input",{bubbles:true}));});};
+ await setBody("<div>Temporary message</div>"+original);
+ await delay(1100);
+ assert.equal(draftRequests().length,1);
+ await setBody(original);
+ await delay(1100);
+ const drafts=draftRequests();
+ assert.equal(drafts.length,2);
+ assert.equal(drafts[1].method,"PATCH");
+ assert.doesNotMatch(drafts[1].payload.text,/Temporary message/);
+ assert.match(drafts[1].payload.text,/Example Inc\./);
+});
