@@ -69,7 +69,7 @@ export function LicenseActivation({ children }: { children?: ReactNode }) {
 	if (license?.active) {
 		return (
 			<>
-			<Card className="rounded-2xl border-line bg-surface">
+			<Card className="mt-4 rounded-2xl border-line bg-surface-subtle">
 				<CardContent className="flex items-start gap-4 py-8">
 					<span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-success-tint text-success">
 						<CheckCircle2 className="h-6 w-6" />
@@ -95,8 +95,8 @@ export function LicenseActivation({ children }: { children?: ReactNode }) {
 	return (
 		<>
 		{children}
-		<Card className="rounded-2xl border-line bg-surface">
-			<CardContent className="space-y-5 pb-6">
+		<Card className="mt-4 rounded-2xl border-line bg-surface-subtle">
+			<CardContent className="space-y-5 p-4 sm:p-6">
 				{hasActivation && license && (
 					<p className="rounded-2xl bg-warning-tint px-4 py-3 text-sm text-warning">
 						{t("licenses.currentState", { state: license.state })}
