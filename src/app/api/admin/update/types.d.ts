@@ -34,6 +34,12 @@ export interface GitHubCompareResponse {
 }
 
 export interface UpdateStatus {
+	managedDeployment?: boolean;
+	deploymentState?: "current" | "different" | "unknown";
+	deployedCommit?: string;
+	latestCommit?: string;
+	statusMessage?: string;
+	branch?: string;
 	channel?: UpdateChannel;
 	commitsBehind?: number;
 	targetCommit?: string;

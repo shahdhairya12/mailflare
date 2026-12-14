@@ -134,13 +134,23 @@ export function AdminUpdateCard() {
 			<CardContent className="space-y-5 pt-5">
 				{isChecking && <Skeleton className="h-20 w-full rounded-2xl" />}
 
-				{!isChecking && status && (!status.configuration?.length || !status.configured) && (
+				{!isChecking && status?.managedDeployment && (
+					<section className="space-y-4 rounded-2xl border border-line bg-surface-subtle p-4 sm:p-5" aria-label="Managed application deployment">
+						<div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-semibold text-fg">Git-managed deployment</h3><p className="mt-1 text-sm text-fg-muted">Cloudflare deploys your customized repository when changes are pushed to main.</p></div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${status.deploymentState === "current" ? "bg-success-tint text-success" : "bg-surface-muted text-fg-muted"}`}>{status.deploymentState === "current" ? "Latest commit deployed" : status.deploymentState === "different" ? "Different commit deployed" : "Status unavailable"}</span></div>
+						<div className="grid gap-3 sm:grid-cols-3">{[["Installed version", status.currentVersion], ["Deployed commit", status.deployedCommit?.slice(0,7)], ["Latest main commit", status.latestCommit?.slice(0,7)]].map(([label,value])=><div key={label} className="min-w-0 rounded-xl border border-line bg-surface p-3"><p className="text-xs text-fg-muted">{label}</p><p className="mt-1 break-all text-lg font-semibold text-fg">{value || "Unavailable"}</p></div>)}</div>
+						{status.statusMessage && <p role="status" className="text-sm text-fg-muted">{status.statusMessage}</p>}
+						<p className="text-xs text-fg-muted">Upstream replacement and automatic upstream code updates are disabled to preserve your customizations. Database migration checks remain available below.</p>
+						<div className="flex flex-wrap gap-2"><Button asChild size="sm" variant="outline"><a href="https://github.com/shahdhairya12/mailflare/commits/main/" target="_blank" rel="noreferrer">View source history</a></Button><Button asChild size="sm" variant="outline"><a href="https://dash.cloudflare.com/" target="_blank" rel="noreferrer">Cloudflare deployments</a></Button></div>
+					</section>
+				)}
+
+				{!isChecking && status && !status.managedDeployment && (!status.configuration?.length || !status.configured) && (
 					<p className="text-sm text-fg-muted">
 						{status.configuration?.length ? t("update.completeConfig") : t("update.selfHosted")}
 					</p>
 				)}
 
-				{!isChecking && !!status?.configuration?.length && (
+				{!isChecking && !status?.managedDeployment && !!status?.configuration?.length && (
 					<ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
 						{status.configuration.map((item) => (
 							<li key={item.name} className="flex items-center gap-3 px-4 py-3 text-sm">
@@ -185,7 +195,7 @@ export function AdminUpdateCard() {
 					</ul>
 				)}
 
-				{!isChecking && status?.configured && (
+				{!isChecking && !status?.managedDeployment && status?.configured && (
 					<div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
 						<div className="flex items-center gap-3 px-4 py-4">
 							{status.available ? (

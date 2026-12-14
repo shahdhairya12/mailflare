@@ -14,6 +14,8 @@ import type {
   UpdateStatus,
 } from "./types";
 import packageMetadata from "../../../../../package.json";
+import { getManagedBuildStatus, MANAGED_REPOSITORY } from "@/lib/update/managed-build";
+import buildMetadata from "@/lib/update/build-metadata.json";
 
 const GITHUB_API_URL = "https://api.github.com";
 const GITHUB_API_VERSION = "2026-03-10";
@@ -189,6 +191,10 @@ export async function getUpdateStatus(
 ): Promise<UpdateStatus> {
   const currentVersion = packageMetadata.version;
 
+  // This independently maintained installation is deployed by Cloudflare from its own main branch.
+  // Never compare it as a GitHub fork or dispatch a workflow that replaces its custom source tree.
+  if (MANAGED_REPOSITORY) return getManagedBuildStatus(currentVersion, buildMetadata.commit);
+
   if (isNodeRuntime(env)) {
     return { configuration: [], configured: false, currentVersion };
   }
@@ -240,6 +246,7 @@ export async function getUpdateStatus(
 export async function dispatchUpdateWorkflow(target?: string) {
   const env = getEnv();
 
+  if (MANAGED_REPOSITORY) throw new Error("This installation is deployed from its own GitHub main branch.");
   const config = getDispatchConfig(env);
   const repository = config.repository;
   const ref = await getDispatchRef(config);

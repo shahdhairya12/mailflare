@@ -1,3 +1,4 @@
+import { MANAGED_REPOSITORY } from "@/lib/update/managed-build";
 import { NextResponse } from "next/server";
 import { authorizeAdminRequest, dispatchUpdateWorkflow, getUpdateStatus } from "./utils";
 import { isNodeRuntime } from "@/lib/runtime";
@@ -8,6 +9,7 @@ export async function POST(request: Request) {
 	const authorization = await authorizeAdminRequest(request);
 	if ("error" in authorization) return authorization.error;
 	if (!hasValidSessionMutationOrigin(request)) return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+	if (MANAGED_REPOSITORY) return NextResponse.json({ error: "This installation uses Cloudflare Git deployments from its own main branch. Use the Cloudflare deployment dashboard to retry a build." }, { status: 409 });
 	if (isNodeRuntime(authorization.env)) {
 		return NextResponse.json({ error: "Self-hosted installs update by pulling the new container image and restarting." }, { status: 400 });
 	}
