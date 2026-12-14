@@ -19,3 +19,9 @@ export function layoutEventLanes<T extends { position: { top: number; height: nu
  }
  flush(); return result;
 }
+
+/** Date range is half-open; counts and agenda use only matching authorized occurrences. */
+export function calendarPeriodOverview<T extends Pick<CalendarEvent,"startsAt"|"endsAt"|"responseStatus"|"inviteMessageId">>(events: readonly T[], start:Date, end:Date, now:number) {
+ const agenda=events.filter(event=>new Date(event.startsAt)<end&&new Date(event.endsAt)>start).sort((a,b)=>Date.parse(a.startsAt)-Date.parse(b.startsAt)||Date.parse(a.endsAt)-Date.parse(b.endsAt));
+ return {agenda,total:agenda.length,remaining:agenda.filter(event=>Date.parse(event.endsAt)>now).length,pending:agenda.filter(event=>event.responseStatus==="needs-action"&&Boolean(event.inviteMessageId)).length};
+}

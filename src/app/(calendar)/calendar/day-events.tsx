@@ -43,7 +43,8 @@ function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, 
 							onDragStart={(dragEvent: DragEvent<HTMLButtonElement>) => onDragStart(dragEvent, event)}
 							onDragEnd={onDragEnd}
 							title={`${event.title} · ${range}`}
-							className={`absolute z-10 flex cursor-move flex-col items-start justify-start overflow-hidden rounded-lg pr-1.5 pl-3 text-start shadow-sm ring-1 ring-black/5 hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus ${isPendingInvite(event) ? PENDING_EVENT_CLASSES : isPastEvent ? PAST_EVENT_COLOR_CLASSES[color] : EVENT_COLOR_CLASSES[color]} ${position.height >= 20 ? "py-1.5" : "py-0"} ${activeEventId === event.id ? "opacity-40" : ""}`}
+							aria-label={`${event.title} · ${range}`}
+							className={`absolute z-10 flex cursor-move flex-col items-start justify-start overflow-hidden rounded-xl pr-1.5 pl-3 text-start shadow-sm ring-1 ring-black/5 hover:brightness-95 focus-visible:outline-2 focus-visible:outline-focus ${isPendingInvite(event) ? PENDING_EVENT_CLASSES : isPastEvent ? PAST_EVENT_COLOR_CLASSES[color] : EVENT_COLOR_CLASSES[color]} ${position.height >= 20 ? "py-1.5" : "py-0"} ${activeEventId === event.id ? "opacity-40" : ""}`}
 							style={{ ...laneStyle, top: position.top, height: position.height }}>
 							<span className="absolute top-1 left-1 block h-[calc(100%-8px)] w-1 rounded-xl bg-current" />
 							{position.height >= 15 && <span className="block w-full truncate text-[12px] font-semibold leading-4">{event.title}</span>}
@@ -57,7 +58,7 @@ function DayEventsImpl({ day, events, currentTime, busy, activeEventId, onEdit, 
 								onPointerUp={onResizeEnd}
 								onPointerCancel={onResizeCancel}
 								onClick={(clickEvent) => clickEvent.stopPropagation()}
-								className={clsx("absolute z-20 cursor-ns-resize touch-none bg-transparent focus-visible:outline-2 focus-visible:outline-blue-500")}
+								className={clsx("absolute z-20 cursor-ns-resize touch-none bg-transparent focus-visible:outline-2 focus-visible:outline-focus")}
 								style={{ ...laneStyle, height: handleHeight, top: edge === "start" ? position.top : position.top + position.height - handleHeight }} />
 						))}
 					</Fragment>

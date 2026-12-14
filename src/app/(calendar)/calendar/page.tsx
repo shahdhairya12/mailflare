@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import toast, { Toaster } from "react-hot-toast";
-import { AlignLeft, CalendarPlus2, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, MapPin, Palette, Bell, Plus, Repeat2, Trash2, UsersRound, X } from "@/components/icons";
+import { AlignLeft, CalendarPlus2, Calendar04, ListFilter, Refresh01, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, MapPin, Palette, Bell, Plus, Repeat2, Trash2, UsersRound, X } from "@/components/icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +28,7 @@ import { UpcomingSidebar } from "../upcoming-sidebar";
 import { DayEvents } from "./day-events";
 import { MonthGrid } from "./month-grid";
 import { MiniCalendar } from "./mini-calendar";
-import { filterCalendarEvents } from "./workspace-utils";
+import { calendarPeriodOverview, filterCalendarEvents } from "./workspace-utils";
 import { CalendarSubscribeDialog } from "./subscribe-dialog";
 import { InviteResponseDialog } from "./invite-response-dialog";
 import type { CalendarEvent, CalendarView, EventDragPreview, EventResizeEdge, EventResizeSession } from "./types";
@@ -44,9 +44,9 @@ import { DialogFrame } from "@/components/dialog-frame";
 import { Select } from "@/components/ui/select";
 
 const workspaceLabels = {
-  en: { refresh: "Refresh", search: "Search events", events: "events", empty: "No matching events in this date range." },
-  gu: { refresh: "રીફ્રેશ", search: "ઇવેન્ટ શોધો", events: "ઇવેન્ટ", empty: "આ તારીખોમાં કોઈ મેળ ખાતી ઇવેન્ટ નથી." },
-  hi: { refresh: "रीफ़्रेश", search: "इवेंट खोजें", events: "इवेंट", empty: "इस तारीख सीमा में कोई मिलता-जुलता इवेंट नहीं है।" },
+  en: { refresh: "Refresh", search: "Search events", events: "Events", empty: "No matching events in this date range.", agenda:"Agenda", grid:"Calendar grid", remaining:"Remaining", pending:"Pending invites", period:"Selected period" },
+  gu: { refresh: "રીફ્રેશ", search: "ઇવેન્ટ શોધો", events: "ઇવેન્ટ", empty: "આ તારીખોમાં કોઈ મેળ ખાતી ઇવેન્ટ નથી.", agenda:"કાર્યસૂચિ",grid:"કૅલેન્ડર ગ્રીડ",remaining:"બાકી",pending:"બાકી આમંત્રણો",period:"પસંદ કરેલો સમયગાળો" },
+  hi: { refresh: "रीफ़्रेश", search: "इवेंट खोजें", events: "इवेंट", empty: "इस तारीख सीमा में कोई मिलता-जुलता इवेंट नहीं है।", agenda:"कार्यसूची",grid:"कैलेंडर ग्रिड",remaining:"शेष",pending:"लंबित निमंत्रण",period:"चयनित अवधि" },
 };
 const eventFieldClass = "h-10 rounded-xl border-line bg-surface-subtle px-3 shadow-none hover:bg-surface-muted focus:border-focus focus:bg-surface focus:shadow-sm";
 // The header slot is a node in the layout; it never changes once mounted, so there is nothing to subscribe to.
@@ -61,6 +61,7 @@ export default function CalendarPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [search, setSearch] = useState("");
+  const [agendaMode,setAgendaMode] = useState(false);
   const [eventsVersion, setEventsVersion] = useState(0);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [visibleDate, setVisibleDate] = useState(() => new Date());
@@ -481,7 +482,8 @@ export default function CalendarPage() {
   const activeEventId = draggedEvent?.id ?? resizingEvent?.id ?? null;
   const filteredEvents = useMemo(() => filterCalendarEvents(events, search), [events, search]);
   const period = useMemo(() => { const start = view === "month" ? startOfMonth(visibleDate) : view === "week" ? weekStart : startOfDay(visibleDate); return {start,end:view==="month"?addMonths(start,1):addDays(start,view==="week"?7:1)}; }, [visibleDate,view,weekStart]);
-  const visibleEvents = useMemo(()=>filteredEvents.filter(event=>new Date(event.startsAt)<period.end&&new Date(event.endsAt)>period.start),[filteredEvents,period]);
+  const overview = useMemo(()=>calendarPeriodOverview(filteredEvents,period.start,period.end,currentTime),[filteredEvents,period,currentTime]);
+  const visibleEvents = overview.agenda;
 
   return (
     <div className={clsx("flex h-full min-h-0 flex-col bg-canvas p-2 sm:p-3 lg:flex-row transition-[gap] duration-200 ease-in-out motion-reduce:transition-none", minimal ? "gap-0" : "gap-3")}>
@@ -497,28 +499,28 @@ export default function CalendarPage() {
               setMonthPickerPos({ top: rect.bottom + 12, left: Math.max(12, Math.min(rect.left, window.innerWidth - 460)) });
               setPickerMonth(startOfMonth(visibleDate));
               setMonthPickerOpen((open) => !open);
-            }} className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-neutral-700" aria-haspopup="dialog" aria-expanded={monthPickerOpen}>
+            }} className="flex items-center gap-2 whitespace-nowrap text-sm font-medium text-fg-body" aria-haspopup="dialog" aria-expanded={monthPickerOpen}>
               {formatUserDate(visibleDate, { month: "long", year: "numeric" })}
-              <ChevronDown className="h-5 w-5 text-neutral-500" />
+              <ChevronDown className="h-5 w-5 text-fg-muted" />
             </button>
             {monthPickerOpen && monthPickerPos && createPortal(
               <div ref={monthPickerPopupRef} role="dialog" aria-label={t("calendar.chooseDate")} style={monthPickerPos} className="fixed z-50 w-[448px] max-w-[calc(100vw-24px)] rounded-2xl bg-surface p-5 shadow-xl ring-1 ring-line">
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <h2 className="text-xl font-semibold text-neutral-900">
+                  <h2 className="text-xl font-semibold text-fg">
                     {formatUserDate(pickerMonth, { month: "long", year: "numeric" })}
                   </h2>
                   <div className="flex items-center gap-2">
-                    <button type="button" aria-label={t("calendar.previousMonth")} onClick={() => setPickerMonth(addMonths(pickerMonth, -1))} className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70">
+                    <button type="button" aria-label={t("calendar.previousMonth")} onClick={() => setPickerMonth(addMonths(pickerMonth, -1))} className="flex h-9 w-9 items-center justify-center rounded-full text-fg-secondary hover:bg-neutral-200/70">
                       <ChevronLeft className="h-5 w-5" />
                     </button>
-                    <button type="button" aria-label={t("calendar.nextMonth")} onClick={() => setPickerMonth(addMonths(pickerMonth, 1))} className="flex h-9 w-9 items-center justify-center rounded-full text-neutral-600 hover:bg-neutral-200/70">
+                    <button type="button" aria-label={t("calendar.nextMonth")} onClick={() => setPickerMonth(addMonths(pickerMonth, 1))} className="flex h-9 w-9 items-center justify-center rounded-full text-fg-secondary hover:bg-neutral-200/70">
                       <ChevronRight className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
                 <div className="grid grid-cols-7">
                   {([0, 1, 2, 3, 4, 5, 6] as const).map((weekday) => (
-                    <span key={weekday} aria-label={t(`weekday.${weekday}`)} className="flex h-10 items-center justify-center text-sm font-medium text-neutral-500">{t(`weekday.${weekday}`).charAt(0).toUpperCase()}</span>
+                    <span key={weekday} aria-label={t(`weekday.${weekday}`)} className="flex h-10 items-center justify-center text-sm font-medium text-fg-muted">{t(`weekday.${weekday}`).charAt(0).toUpperCase()}</span>
                   ))}
                   {pickerDates.map((day) => {
                     const selected = dateKey(day) === dateKey(visibleDate);
@@ -528,7 +530,7 @@ export default function CalendarPage() {
                       <button key={dateKey(day)} type="button" aria-label={formatUserDate(day, { weekday: "long", month: "long", day: "numeric", year: "numeric" })} aria-pressed={selected}
                         onClick={() => { setVisibleDate(day); setMonthPickerOpen(false); }}
                         className={clsx("mx-auto my-0.5 flex h-11 w-11 items-center justify-center rounded-full text-base font-medium hover:bg-neutral-200/80",
-                          selected ? "bg-blue-600 text-white hover:bg-blue-600" : isToday ? "bg-neutral-200 text-neutral-900" : outsideMonth ? "text-neutral-500" : "text-neutral-900")}>
+                          selected ? "bg-primary text-on-fill hover:bg-primary" : isToday ? "bg-neutral-200 text-fg" : outsideMonth ? "text-fg-muted" : "text-fg")}>
                         {formatUserDate(day, { day: "numeric" })}
                       </button>
                     );
@@ -540,22 +542,22 @@ export default function CalendarPage() {
           </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button type="button" aria-label={t(`calendar.previousView.${view}`)} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, -1) : addDays(visibleDate, view === "week" ? -7 : -1))} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-600 hover:bg-neutral-50"><ChevronLeft className="h-5 w-5" /></button>
-            <button type="button" aria-label={t(`calendar.nextView.${view}`)} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, 1) : addDays(visibleDate, view === "week" ? 7 : 1))} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-neutral-600 hover:bg-neutral-50"><ChevronRight className="h-5 w-5" /></button>
-            <button type="button" onClick={() => setVisibleDate(new Date())} className="h-10 rounded-full max-md:hidden bg-white px-4 text-sm font-medium text-neutral-700 hover:bg-neutral-50">{t("calendar.today")}</button>
+            <button type="button" aria-label={t(`calendar.previousView.${view}`)} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, -1) : addDays(visibleDate, view === "week" ? -7 : -1))} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-fg-secondary hover:bg-surface-subtle"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" aria-label={t(`calendar.nextView.${view}`)} onClick={() => setVisibleDate(view === "month" ? addMonths(visibleDate, 1) : addDays(visibleDate, view === "week" ? 7 : 1))} className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-fg-secondary hover:bg-surface-subtle"><ChevronRight className="h-5 w-5" /></button>
+            <button type="button" onClick={() => setVisibleDate(new Date())} className="h-10 rounded-full max-md:hidden bg-white px-4 text-sm font-medium text-fg-body hover:bg-surface-subtle">{t("calendar.today")}</button>
             <div className="ml-1 flex items-center max-md:ml-0">
-              <Button disabled={pendingAction !== null} onClick={() => openNewEvent()} className={clsx("h-10 rounded-l-full rounded-r-none bg-blue-600 pl-4 pr-3 text-white hover:bg-blue-500")}><Plus className="h-5 w-5" />{t("calendar.newEvent")}</Button>
+              <Button disabled={pendingAction !== null} onClick={() => openNewEvent()} className={clsx("h-10 rounded-l-xl rounded-r-none bg-primary pl-4 pr-3 text-on-fill hover:bg-primary-hover")}><Plus className="h-5 w-5" />{t("calendar.newEvent")}</Button>
               <DropdownMenu.Root>
                 <DropdownMenu.Trigger asChild>
-                  <button type="button" aria-label={t("calendar.options")} className="flex h-10 w-9 items-center justify-center rounded-l-none rounded-r-full border-l border-white/40 bg-blue-600 text-white hover:bg-blue-500"><ChevronDown className="h-5 w-5" /></button>
+                  <button type="button" aria-label={t("calendar.options")} className="flex h-10 w-9 items-center justify-center rounded-l-none rounded-r-xl border-l border-white/40 bg-primary text-on-fill hover:bg-primary-hover"><ChevronDown className="h-5 w-5" /></button>
                 </DropdownMenu.Trigger>
                 <DropdownMenu.Portal>
-                  <DropdownMenu.Content align="end" sideOffset={4} className="z-[130] min-w-48 rounded-xl border border-neutral-200 bg-white p-1 text-sm shadow-xl">
-                    <DropdownMenu.Item onSelect={() => setVisibleDate(new Date())} className="cursor-pointer rounded-lg px-3 py-2 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100 md:hidden">{t("calendar.today")}</DropdownMenu.Item>
-                    <DropdownMenu.Item onSelect={() => setSubscribeOpen(true)} className="cursor-pointer rounded-lg px-3 py-2 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100">{t("calendar.subscribe")}</DropdownMenu.Item>
+                  <DropdownMenu.Content align="end" sideOffset={4} className="z-[130] min-w-48 rounded-xl border border-line bg-surface p-1 text-sm shadow-xl">
+                    <DropdownMenu.Item onSelect={() => setVisibleDate(new Date())} className="cursor-pointer rounded-lg px-3 py-2 text-fg-body outline-none data-[highlighted]:bg-surface-muted md:hidden">{t("calendar.today")}</DropdownMenu.Item>
+                    <DropdownMenu.Item onSelect={() => setSubscribeOpen(true)} className="cursor-pointer rounded-lg px-3 py-2 text-fg-body outline-none data-[highlighted]:bg-surface-muted">{t("calendar.subscribe")}</DropdownMenu.Item>
                     <DropdownMenu.Separator className="my-1 h-px bg-neutral-100" />
-                    <DropdownMenu.Label className="px-3 pb-1 pt-2 text-xs font-medium text-neutral-500">{t("calendar.view")}</DropdownMenu.Label>
-                    {(["month", "week", "day"] as const).map((option) => <DropdownMenu.Item key={option} onSelect={() => chooseView(option)} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-neutral-700 outline-none data-[highlighted]:bg-neutral-100"><span className="flex h-4 w-4 shrink-0 items-center justify-center">{view === option && <Check className="h-4 w-4 text-blue-600" />}</span>{t(`calendar.${option}`)}</DropdownMenu.Item>)}
+                    <DropdownMenu.Label className="px-3 pb-1 pt-2 text-xs font-medium text-fg-muted">{t("calendar.view")}</DropdownMenu.Label>
+                    {(["month", "week", "day"] as const).map((option) => <DropdownMenu.Item key={option} onSelect={() => chooseView(option)} className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-fg-body outline-none data-[highlighted]:bg-surface-muted"><span className="flex h-4 w-4 shrink-0 items-center justify-center">{view === option && <Check className="h-4 w-4 text-blue-600" />}</span>{t(`calendar.${option}`)}</DropdownMenu.Item>)}
                   </DropdownMenu.Content>
                 </DropdownMenu.Portal>
               </DropdownMenu.Root>
@@ -568,13 +570,18 @@ export default function CalendarPage() {
 
       <section aria-busy={loading} className="min-h-0 min-w-0 flex-1 rounded-2xl border border-line bg-surface flex flex-col overflow-hidden shadow-sm">
         <div className="shrink-0 space-y-3 border-b border-line bg-surface px-3 py-3 sm:px-5">
-  <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-fg-muted">{t("calendar.calendar")}</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-fg sm:text-2xl">{formatUserDate(visibleDate,{month:"long",year:"numeric"})}</h2><p className="mt-1 text-xs text-fg-muted">{formatUserDate(period.start,{month:"short",day:"numeric"})} – {formatUserDate(addDays(period.end,-1),{month:"short",day:"numeric"})} · {getUserTimeZone()}</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setEventsVersion(n=>n+1)} disabled={loading}>{labels.refresh}</Button><Button size="sm" variant="outline" onClick={()=>setSubscribeOpen(true)}>{t("calendar.subscribe")}</Button></div></div>
-  <div className="flex flex-wrap items-center justify-between gap-2"><div className="inline-flex rounded-xl border border-line bg-surface-subtle p-1" role="group" aria-label={t("calendar.view")}>{(["day","week","month"] as const).map(option=><button key={option} type="button" aria-pressed={view===option} onClick={()=>chooseView(option)} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-focus",view===option?"bg-surface text-accent-strong shadow-sm ring-1 ring-line":"text-fg-secondary hover:bg-surface-muted")}>{t(`calendar.${option}`)}</button>)}</div><div className="flex min-w-0 flex-1 basis-full items-center justify-end gap-2 sm:basis-auto"><Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder={labels.search} aria-label={labels.search} className="h-9 w-full sm:max-w-64 rounded-xl border-line bg-surface-subtle text-sm"/><span aria-live="polite" className="shrink-0 rounded-lg bg-accent-tint px-2.5 py-2 text-xs font-semibold tabular-nums text-accent-strong">{loading||loadError?"—":new Intl.NumberFormat(locale).format(visibleEvents.length)+" "+labels.events}</span></div></div>
+  <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><Calendar04 size={24}/></span><div className="min-w-0"><p className="text-[10px] font-semibold uppercase tracking-wider text-fg-muted">{t("calendar.calendar")}</p><h2 className="truncate text-xl font-semibold tracking-tight text-fg sm:text-2xl">{formatUserDate(visibleDate,{month:"long",year:"numeric"})}</h2><p className="mt-1 text-xs text-fg-muted">{formatUserDate(period.start,{month:"short",day:"numeric"})} – {formatUserDate(addDays(period.end,-1),{month:"short",day:"numeric"})} · {getUserTimeZone()}</p></div></div><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={()=>setEventsVersion(n=>n+1)} disabled={loading}><Refresh01 size={15}/>{labels.refresh}</Button><Button size="sm" variant="outline" onClick={()=>setSubscribeOpen(true)}>{t("calendar.subscribe")}</Button></div></div>
+  <div className="grid grid-cols-3 gap-2" aria-label={labels.period} aria-live="polite">{[{label:labels.events,value:overview.total,Icon:Calendar04},{label:labels.remaining,value:overview.remaining,Icon:Clock3},{label:labels.pending,value:overview.pending,Icon:UsersRound}].map(({label,value,Icon})=><div key={label} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-surface-subtle p-2 sm:p-3"><span className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-tint text-accent-strong xl:grid"><Icon size={18}/></span><div className="min-w-0"><p className="truncate text-[11px] text-fg-muted" title={label}>{label}</p><p className="text-lg font-semibold tabular-nums text-fg">{loading||loadError?"—":new Intl.NumberFormat(locale).format(value)}</p></div></div>)}</div>
+  <div className="flex flex-wrap items-center justify-between gap-2"><div className="inline-flex rounded-xl border border-line bg-surface-subtle p-1" role="group" aria-label={t("calendar.view")}>{(["day","week","month"] as const).map(option=><button key={option} type="button" aria-pressed={view===option} onClick={()=>chooseView(option)} className={clsx("rounded-lg px-3 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-focus",view===option?"bg-surface text-accent-strong shadow-sm ring-1 ring-line":"text-fg-secondary hover:bg-surface-muted")}>{t(`calendar.${option}`)}</button>)}</div><div className="flex min-w-0 flex-1 basis-full items-center justify-end gap-2 sm:basis-auto"><Input type="search" value={search} onChange={event=>setSearch(event.target.value)} placeholder={labels.search} aria-label={labels.search} className="h-9 w-full sm:max-w-64 rounded-xl border-line bg-surface-subtle text-sm"/><Button variant={agendaMode?"default":"outline"} size="sm" aria-pressed={agendaMode} aria-label={agendaMode?labels.grid:labels.agenda} onClick={()=>setAgendaMode(value=>!value)}><ListFilter size={15}/>{agendaMode?labels.grid:labels.agenda}</Button></div></div>
   {loadError&&<div role="alert" className="rounded-lg bg-danger-tint px-3 py-2 text-sm text-danger-strong">{t("calendar.loadFailed")}</div>}
   {!loading&&!loadError&&search.trim()&&!visibleEvents.length&&<p role="status" className="text-xs text-fg-muted">{labels.empty}</p>}
 </div>
         <div className="min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain">
-          {view === "month" ? (
+          {agendaMode ? (
+            <div className="mx-auto max-w-4xl space-y-2 p-3 sm:p-5" aria-label={labels.agenda}>
+              {loading ? <p role="status" className="p-6 text-center text-sm text-fg-muted">{t("common.loading")}</p> : loadError ? <p role="alert" className="p-6 text-center text-sm text-danger-strong">{t("calendar.loadFailed")}</p> : visibleEvents.length===0 ? <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-line p-8 text-center"><Calendar04 size={32} className="text-accent-strong"/><p className="text-sm text-fg-muted">{labels.empty}</p><Button size="sm" onClick={()=>openNewEvent(visibleDate)} disabled={busy}>{t("calendar.newEvent")}</Button></div> : visibleEvents.map(event=><button key={`${event.id}-${event.startsAt}`} type="button" onClick={()=>onEditEvent(event)} className="flex w-full min-w-0 items-center gap-3 rounded-xl border border-line bg-surface-subtle p-3 text-start hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus"><span className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-line bg-surface"><span className="text-[10px] uppercase text-fg-muted">{formatUserDate(new Date(event.startsAt),{month:"short"})}</span><span className="text-lg font-semibold text-fg">{formatUserDate(new Date(event.startsAt),{day:"numeric"})}</span></span><span className="h-10 w-1 shrink-0 rounded-full" style={{backgroundColor:normalizeCalendarColor(event.color)}}/><span className="min-w-0 flex-1"><span className="block truncate font-semibold text-fg">{event.title}</span><span className="mt-1 block truncate text-xs text-fg-muted">{formatEventRange(event)}{event.location?" · "+event.location:""}</span></span>{isPendingInvite(event)&&<span className="max-w-28 rounded-md bg-accent-tint px-2 py-1 text-xs text-accent-strong">{labels.pending}</span>}<ChevronRight size={16} className="shrink-0 text-fg-muted"/></button>)}
+            </div>
+          ) : view === "month" ? (
             <MonthGrid month={visibleDate} today={today} events={filteredEvents} currentTime={currentTime}
               onSelectDay={(day) => openNewEvent(day)} onOpenDay={(day) => { setVisibleDate(day); setView("day"); }} onEdit={onEditEvent} />
           ) : (
@@ -655,28 +662,28 @@ export default function CalendarPage() {
             <div className="flex items-start gap-3">
               <input value={title} onChange={(event) => setTitle(event.target.value)} placeholder={t("calendar.addTitle")} aria-label={t("calendar.eventName")}
                 className="min-w-0 flex-1 rounded-xl border border-line bg-surface-subtle px-3 py-3 text-xl font-semibold text-fg outline-none placeholder:text-fg-muted focus:border-focus focus:bg-surface" />
-              <button type="button" aria-label={t("calendar.closeEditor")} disabled={pendingAction === "save"} onClick={() => setClosingEventEditor(true)} className="shrink-0 rounded-full p-1 text-neutral-600 hover:bg-neutral-200 disabled:opacity-50"><X className="h-5 w-5" /></button>
+              <button type="button" aria-label={t("calendar.closeEditor")} disabled={pendingAction === "save"} onClick={() => setClosingEventEditor(true)} className="shrink-0 rounded-full p-1 text-fg-secondary hover:bg-neutral-200 disabled:opacity-50"><X className="h-5 w-5" /></button>
             </div>
             <div className="mt-5 space-y-4">
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
-                <Clock3 aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
+                <Clock3 aria-hidden="true" className="mt-2 h-5 w-5 text-fg-secondary" />
                 <div className="min-w-0" onBlur={(event) => {
                   if (!event.currentTarget.contains(event.relatedTarget)) setDurationOptionsOpen(false);
                 }}>
                   <div className="grid gap-1 sm:grid-cols-[minmax(0,1fr)_1px_minmax(0,1fr)] sm:gap-2">
                     <label className="relative block min-w-0 text-sm">
-                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 font-medium text-neutral-500">{t("calendar.from")}</span>
+                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 font-medium text-fg-muted">{t("calendar.from")}</span>
                       <Input type="datetime-local" value={startsAt} onFocus={() => setDurationOptionsOpen(true)} onChange={(event) => setStartsAt(event.target.value)} aria-label={t("calendar.fromLabel")} className={`${eventFieldClass} pl-14`} />
                     </label>
                     <div aria-hidden="true" className="h-px w-full self-center bg-neutral-200 sm:h-6 sm:w-px" />
                     <label className="relative block min-w-0 text-sm">
-                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 font-medium text-neutral-500">{t("calendar.to")}</span>
+                      <span className="pointer-events-none absolute left-2 top-1/2 z-10 -translate-y-1/2 font-medium text-fg-muted">{t("calendar.to")}</span>
                       <Input type="datetime-local" value={endsAt} onFocus={() => setDurationOptionsOpen(true)} onChange={(event) => setEndsAt(event.target.value)} aria-label={t("calendar.toLabel")} className={`${eventFieldClass} pl-14`} />
                     </label>
                   </div>
                   {durationOptionsOpen && <div className="flex flex-wrap gap-1 pt-1" aria-label={t("calendar.setDuration")}>
                     {([15, 30, 60, 1440] as const).map((minutes) => ({ minutes, label: t(`calendar.dur.${minutes}`) })).map((preset) => (
-                      <Button key={preset.minutes} type="button" variant="ghost" disabled={!parseUserDateTimeLocal(startsAt)} onClick={() => { setEndsAt(eventEndAfterMinutes(startsAt, preset.minutes)); setDurationOptionsOpen(false); }} className="h-7 rounded-full px-2 text-xs text-neutral-600 hover:bg-neutral-100">
+                      <Button key={preset.minutes} type="button" variant="ghost" disabled={!parseUserDateTimeLocal(startsAt)} onClick={() => { setEndsAt(eventEndAfterMinutes(startsAt, preset.minutes)); setDurationOptionsOpen(false); }} className="h-7 rounded-full px-2 text-xs text-fg-secondary hover:bg-surface-muted">
                         {preset.label}
                       </Button>
                     ))}
@@ -684,7 +691,7 @@ export default function CalendarPage() {
                 </div>
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
-                <Bell aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
+                <Bell aria-hidden="true" className="mt-2 h-5 w-5 text-fg-secondary" />
                 <div className="relative min-w-0">
                   <Select value={reminderMinutes ?? ""} containerClassName="contents" onChange={(event) => setReminderMinutes(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.reminder")}
                     className="h-10 rounded-xl border border-line bg-surface-subtle px-3 text-sm text-fg-body hover:bg-surface-muted focus-visible:border-focus focus-visible:bg-surface">
@@ -696,7 +703,7 @@ export default function CalendarPage() {
                 </div>
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
-                <Repeat2 aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
+                <Repeat2 aria-hidden="true" className="mt-2 h-5 w-5 text-fg-secondary" />
                 <div className="min-w-0">
                   <div className="relative">
                     <Select value={repeat} onChange={(event) => setRepeat(event.target.value as CalendarRepeat)} aria-label={t("calendar.repeat")} containerClassName="contents"
@@ -710,7 +717,7 @@ export default function CalendarPage() {
                     </Select>
                   </div>
                   {repeat !== "none" && (
-                    <label className="flex items-center gap-2 px-2 pt-1 text-xs text-neutral-600">
+                    <label className="flex items-center gap-2 px-2 pt-1 text-xs text-fg-secondary">
                       <span>{t("calendar.repeatInterval")}</span>
                       <Input type="number" min={1} max={999} value={repeatInterval} onChange={(event) => {
                         const next = Number(event.target.value);
@@ -722,7 +729,7 @@ export default function CalendarPage() {
                   {repeat === "monthly" && (
                     <div role="group" aria-label={t("calendar.repeat")} className="flex flex-wrap gap-1.5 px-2 pt-1">
                       <button type="button" aria-pressed={monthlyMode === "day"} onClick={() => setMonthlyMode("day")}
-                        className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", monthlyMode === "day" ? "bg-blue-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")}>
+                        className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", monthlyMode === "day" ? "bg-blue-600 text-white" : "bg-neutral-100 text-fg-secondary hover:bg-neutral-200")}>
                         {t("calendar.monthlyMode.day")}
                       </button>
                       <button type="button" aria-pressed={monthlyMode === "weekday"} onClick={() => {
@@ -733,17 +740,17 @@ export default function CalendarPage() {
                         }
                         if (repeatWeek == null) setRepeatWeek(1);
                       }}
-                        className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", monthlyMode === "weekday" ? "bg-blue-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")}>
+                        className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", monthlyMode === "weekday" ? "bg-blue-600 text-white" : "bg-neutral-100 text-fg-secondary hover:bg-neutral-200")}>
                         {t("calendar.monthlyMode.weekday")}
                       </button>
                     </div>
                   )}
                   {repeat === "monthly" && monthlyMode === "weekday" && (
                     <div className="flex flex-wrap items-center gap-2 px-2 pt-1">
-                      <label className="text-xs text-neutral-600">
+                      <label className="text-xs text-fg-secondary">
                         <span className="mr-1">{t("calendar.repeatWeek")}</span>
                         <Select value={repeatWeek ?? ""} onChange={(event) => setRepeatWeek(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.repeatWeek")} containerClassName="contents"
-                          className="h-7 rounded-md border border-neutral-200 bg-white px-1 text-xs">
+                          className="h-7 rounded-md border border-line bg-surface px-1 text-xs">
                           <option value={1}>{t("calendar.repeatWeek.1")}</option>
                           <option value={2}>{t("calendar.repeatWeek.2")}</option>
                           <option value={3}>{t("calendar.repeatWeek.3")}</option>
@@ -752,10 +759,10 @@ export default function CalendarPage() {
                           <option value={-1}>{t("calendar.repeatWeek.last")}</option>
                         </Select>
                       </label>
-                      <label className="text-xs text-neutral-600">
+                      <label className="text-xs text-fg-secondary">
                         <span className="mr-1">{t("calendar.repeatWeekday")}</span>
                         <Select value={repeatWeekday ?? ""} onChange={(event) => setRepeatWeekday(event.target.value === "" ? null : Number(event.target.value))} aria-label={t("calendar.repeatWeekday")} containerClassName="contents"
-                          className="h-7 rounded-md border border-neutral-200 bg-white px-1 text-xs">
+                          className="h-7 rounded-md border border-line bg-surface px-1 text-xs">
                           {WEEKDAY_OPTIONS.map((day) => (
                             <option key={day.value} value={day.value}>{t(`weekday.${day.value}` as TranslationKey)}</option>
                           ))}
@@ -768,7 +775,7 @@ export default function CalendarPage() {
                       {WEEKDAY_OPTIONS.map((day) => (
                         <button key={day.value} type="button" aria-label={t("calendar.repeatOn", { day: t(`weekday.${day.value}` as TranslationKey) })} aria-pressed={repeatDays.includes(day.value)}
                           onClick={() => setRepeatDays((selected) => selected.includes(day.value) ? selected.filter((value) => value !== day.value) : [...selected, day.value].sort((a, b) => a - b))}
-                          className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", repeatDays.includes(day.value) ? "bg-blue-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200")}>
+                          className={clsx("rounded-full px-2.5 py-1 text-xs font-medium", repeatDays.includes(day.value) ? "bg-blue-600 text-white" : "bg-neutral-100 text-fg-secondary hover:bg-neutral-200")}>
                           {t(`calendar.weekdayShort.${day.value}` as TranslationKey)}
                         </button>
                       ))}
@@ -777,21 +784,21 @@ export default function CalendarPage() {
                 </div>
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
-                <UsersRound aria-hidden="true" className="h-5 w-5 text-neutral-600" />
+                <UsersRound aria-hidden="true" className="h-5 w-5 text-fg-secondary" />
                 <Input value={guests} onChange={(event) => setGuests(event.target.value)} placeholder={t("calendar.addGuests")} aria-label={t("calendar.guestsLabel")} className={eventFieldClass} />
-                {guestReplies && <p className="mt-1 px-2 text-xs text-neutral-600">{t("calendar.guestResponses", { list: guestReplies })}</p>}
-                {occurrenceReplies && <p className="mt-1 px-2 text-xs text-neutral-600">{t("calendar.occurrenceResponses", { list: occurrenceReplies })}</p>}
+                {guestReplies && <p className="mt-1 px-2 text-xs text-fg-secondary">{t("calendar.guestResponses", { list: guestReplies })}</p>}
+                {occurrenceReplies && <p className="mt-1 px-2 text-xs text-fg-secondary">{t("calendar.occurrenceResponses", { list: occurrenceReplies })}</p>}
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
-                <MapPin aria-hidden="true" className="h-5 w-5 text-neutral-600" />
+                <MapPin aria-hidden="true" className="h-5 w-5 text-fg-secondary" />
                 <Input value={location} onChange={(event) => setLocation(event.target.value)} placeholder={t("calendar.addLocation")} aria-label={t("calendar.location")} className={eventFieldClass} />
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-start gap-3">
-                <AlignLeft aria-hidden="true" className="mt-2 h-5 w-5 text-neutral-600" />
+                <AlignLeft aria-hidden="true" className="mt-2 h-5 w-5 text-fg-secondary" />
                 <Textarea value={description} onChange={(event) => setDescription(event.target.value)} placeholder={t("calendar.addDescription")} aria-label={t("calendar.description")} rows={Math.max(1, description.split("\n").length)} className={clsx("min-h-9 border-transparent bg-transparent px-2 py-2 shadow-none hover:bg-white/60 focus:min-h-24 focus:resize-y focus:border-blue-600 focus:bg-white focus-visible:ring-0", description ? "min-h-24 resize-y" : "resize-none")} />
               </div>
               <div className="grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3">
-                <Palette aria-hidden="true" className="h-5 w-5 text-neutral-600" />
+                <Palette aria-hidden="true" className="h-5 w-5 text-fg-secondary" />
                 <div role="radiogroup" aria-label={t("calendar.eventColor")} className="flex flex-wrap items-center gap-1.5 px-2">
                   {FOLDER_COLOR_OPTIONS.map((option) => (
                     <button key={option.value} type="button" role="radio" aria-label={t(folderColorKeys[option.value])} title={t(folderColorKeys[option.value])} aria-checked={color === option.value} onClick={() => setColor(option.value)}
