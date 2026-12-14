@@ -19,7 +19,7 @@ import type { DriveStorageDetail } from "./drive-events";
 import { canDropDrive, driveDropHandlers } from "./drive-drag";
 import type { DriveDropTarget } from "./drive-drag";
 
-const itemClass = "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-neutral-700 outline-none data-[highlighted]:bg-neutral-100";
+const itemClass = "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg-body outline-none data-[highlighted]:bg-surface-muted";
 const FOLDERS_OPEN_KEY = "mailflare-drive-folders-open";
 
 type FolderNode = { id: string; name: string; parentId: string | null };
@@ -115,7 +115,7 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 		return false;
 	}, [parents]);
 	const dropProps = (key: string, target: DriveDropTarget) => driveDropHandlers(target, () => canDropDrive(target, isInside), t, (over) => setDropKey((current) => (over ? key : current === key ? null : current)));
-	const dropHighlight = "bg-blue-100 text-blue-900 ring-2 ring-inset ring-blue-500";
+	const dropHighlight = "bg-accent-selected text-accent-strong ring-2 ring-inset ring-focus";
 	const links = [
 		{ key: "my", href: "/drive", label: t("drive.myDrive"), icon: HardDrive },
 		{ key: "attachments", href: "/drive?view=attachments", label: t("drive.attachments"), icon: Paperclip },
@@ -157,17 +157,17 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 				{!compact && (
 					<div className="mt-3">
 						<div className="flex items-center gap-1">
-							<button type="button" onClick={toggleFolders} aria-expanded={foldersOpen} aria-label={t("drive.foldersToggle")} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full px-4 text-xs font-semibold uppercase tracking-wide text-neutral-500 hover:bg-neutral-200/60">
+							<button type="button" onClick={toggleFolders} aria-expanded={foldersOpen} aria-label={t("drive.foldersToggle")} className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full px-4 text-xs font-semibold uppercase tracking-wide text-fg-muted hover:bg-surface-muted">
 								<ChevronRight size={14} className={clsx("transition-transform", foldersOpen && "rotate-90")} />{t("drive.folders")}
 							</button>
-							<button type="button" onClick={() => { setFolderName(""); setCreating(true); }} aria-label={t("drive.newFolder")} title={t("drive.newFolder")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-neutral-500 hover:bg-neutral-200/60 hover:text-neutral-800"><Plus size={16} /></button>
+							<button type="button" onClick={() => { setFolderName(""); setCreating(true); }} aria-label={t("drive.newFolder")} title={t("drive.newFolder")} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-fg-muted hover:bg-surface-muted hover:text-fg"><Plus size={16} /></button>
 						</div>
 						{foldersOpen && (
 							<ul className="mt-0.5 space-y-0.5">
-								{rows.length === 0 && <li className="px-4 py-1.5 text-xs text-neutral-500">{t("drive.noFolders")}</li>}
+								{rows.length === 0 && <li className="px-4 py-1.5 text-xs text-fg-muted">{t("drive.noFolders")}</li>}
 								{rows.map((folder) => (
 									<li key={folder.id}>
-										<Link href={`/drive?folder=${encodeURIComponent(folder.id)}`} onClick={onNavigate} {...dropProps(folder.id, { kind: "folder", id: folder.id })} aria-current={activeFolder === folder.id ? "page" : undefined} style={{ paddingLeft: 16 + folder.depth * 14 }} className={clsx("flex h-8 items-center gap-2 rounded-full pr-3 text-sm", dropKey === folder.id ? dropHighlight : activeFolder === folder.id ? "bg-accent-tint font-semibold text-accent-strong" : "text-fg-body hover:bg-surface-muted")}>
+										<Link href={`/drive?folder=${encodeURIComponent(folder.id)}`} onClick={onNavigate} {...dropProps(folder.id, { kind: "folder", id: folder.id })} aria-current={activeFolder === folder.id ? "page" : undefined} style={{ paddingLeft: 16 + folder.depth * 14 }} className={clsx("flex h-8 items-center gap-2 rounded-xl pr-3 text-sm", dropKey === folder.id ? dropHighlight : activeFolder === folder.id ? "bg-accent-tint font-semibold text-accent-strong" : "text-fg-body hover:bg-surface-muted")}>
 											<Folder size={14} className="shrink-0 text-amber-500" /><span className="truncate">{folder.name}</span>
 										</Link>
 									</li>
@@ -178,7 +178,7 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 				)}
 			</div>
 			{!compact && (
-				<div className="mx-3 mb-3 shrink-0 rounded-2xl border border-line bg-surface p-3">
+				<div className="mx-3 mb-3 shrink-0 rounded-2xl border border-line bg-surface-subtle p-3">
 					<div className="mb-2 flex items-center gap-2 text-sm font-semibold text-fg"><HardDrive size={16}/>{t("drive.storageBar")}</div>
 					{storage && (
 						storage.limit ? (
@@ -186,9 +186,9 @@ export function DriveNav({ onNavigate }: { onNavigate?: () => void }) {
 								<div role="progressbar" aria-label={t("drive.storageBar")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mb-2 h-2 overflow-hidden rounded-full bg-surface-strong">
 									<div className={clsx("h-full rounded-full transition-[width]", percent >= 90 ? "bg-danger" : "bg-primary")} style={{ width: `${percent}%` }} />
 								</div>
-								<p className="text-xs text-neutral-600">{t("drive.storageOf", { used: formatDriveSize(storage.used), total: formatDriveSize(storage.limit) })}</p>
+								<p className="text-xs text-fg-secondary">{t("drive.storageOf", { used: formatDriveSize(storage.used), total: formatDriveSize(storage.limit) })}</p>
 							</div>
-						) : <p className="mb-2 text-xs text-neutral-600">{t("drive.storageUsed", { size: formatDriveSize(storage.used) })}</p>
+						) : <p className="mb-2 text-xs text-fg-secondary">{t("drive.storageUsed", { size: formatDriveSize(storage.used) })}</p>
 					)}
 
 				</div>

@@ -9,7 +9,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import toast, { Toaster } from "react-hot-toast";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import clsx from "clsx";
-import { ArrowDown, ArrowUp, ChevronRight, Download, ExternalLink, Mail, MoreVertical, Pencil, Plus, RotateCcw, Share2, Trash2, UploadCloud, X } from "@/components/icons";
+import { ArrowDown, ArrowUp, ChevronRight, Download, ExternalLink, Mail, MoreVertical, Pencil, Plus, RotateCcw, HardDrive, Folder, File, UsersRound, Refresh01, ListFilter, Share2, Trash2, UploadCloud, X } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +27,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DriveOwnerAvatar } from "../drive-owner-avatar";
 import { ColumnResizeHandle, useDriveColumns } from "../drive-columns";
 import { DriveTypeFilter } from "../drive-type-filter";
-import { summarizeDriveView } from "../drive-workspace-utils";
+import { recentDriveFiles, summarizeDriveView } from "../drive-workspace-utils";
 import { isDriveCategory } from "@/lib/drive/category-names";
 import type { DriveCategory } from "@/lib/drive/category-names";
 import { uploadDriveFile } from "../drive-upload";
@@ -39,7 +39,7 @@ import type { DriveListing } from "../drive-cache";
 import { Skeleton } from "@/components/ui/skeleton";
 import { canDropDrive, driveDropHandlers, endDriveDrag, isDriveDraggable, startDriveDrag } from "../drive-drag";
 
-const menuItemClass = "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-neutral-700 outline-none data-[highlighted]:bg-neutral-100";
+const menuItemClass = "flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-fg-body outline-none data-[highlighted]:bg-surface-muted";
 const dateFormat = new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" });
 // The header slot is a node in the layout; it never changes once mounted, so there is nothing to subscribe to.
 const subscribeToHeaderSlot = () => () => {};
@@ -47,7 +47,8 @@ const getHeaderSlot = () => document.getElementById("drive-header-slot");
 const getServerHeaderSlot = () => null;
 
 export default function DrivePage() {
-	const { t } = useLanguage();
+	const { t, locale } = useLanguage();
+	const words = locale === "gu" ? {files:"ફાઇલો",recent:"તાજેતરમાં બદલાયેલ",view:"આ દૃશ્યમાં",list:"યાદી",grid:"ગ્રીડ",sort:"ક્રમ",size:"ફાઇલનું કુલ કદ",layout:"ફાઇલ લેઆઉટ"} : locale === "hi" ? {files:"फ़ाइलें",recent:"हाल में संशोधित",view:"इस दृश्य में",list:"सूची",grid:"ग्रिड",sort:"क्रम",size:"कुल फ़ाइल आकार",layout:"फ़ाइल लेआउट"} : {files:"Files",recent:"Recently modified",view:"In this view",list:"List",grid:"Grid",sort:"Sort",size:"Total file size",layout:"File layout"};
 	const router = useRouter();
 	const params = useSearchParams();
 	const view = params.get("view") ?? "my";
@@ -85,7 +86,7 @@ export default function DrivePage() {
 	const role = current?.role ?? "owner";
 	const loading = !current;
 	const failed = failedKey === requestKey && !current;
-	const canWrite = view !== "trash" && (folder ? canEditDrive(role) : view === "my");
+	const canWrite = Boolean(current) && !failed && view !== "trash" && (folder ? canEditDrive(role) : view === "my");
 	// The key of the listing the page currently wants, so a slow response for a folder we already left is dropped.
 	const requestRef = useRef(requestKey);
 	useEffect(() => { requestRef.current = requestKey; }, [requestKey]);
@@ -185,7 +186,7 @@ export default function DrivePage() {
 
 	async function submitName(event: React.FormEvent) {
 		event.preventDefault();
-		if (!naming || !naming.value.trim()) return;
+		if (!naming || !naming.value.trim() || (naming.mode === "create" && !canWrite)) return;
 		const ok = naming.mode === "create"
 			? await mutate("/api/drive/items", json("POST", { name: naming.value, parentId: folder }))
 			: await mutate(`/api/drive/items/${naming.item!.id}`, json("PATCH", { name: naming.value }));
@@ -250,6 +251,8 @@ export default function DrivePage() {
 
 	const sorted = useMemo(() => sortDriveItems(items, sortKey, ascending), [items, sortKey, ascending]);
 	const summary = useMemo(() => summarizeDriveView(items), [items]);
+	const recent = useMemo(() => recentDriveFiles(items), [items]);
+	const showRecent = view === "my" && !folder && !query && types.length === 0 && !loading && !failed && recent.length > 0;
 	// Attachments can only be selected when the user may delete them.
 	const selectable = useMemo(() => sorted.filter((item) => (item.source ? item.source.canDelete : canEditDrive(item.role))), [sorted]);
 	const selectableIds = useMemo(() => new Set(selectable.map((item) => item.id)), [selectable]);
@@ -268,7 +271,7 @@ export default function DrivePage() {
 	}
 	const SortIcon = ascending ? ArrowUp : ArrowDown;
 	const headerButton = (key: DriveSortKey, label: string) => (
-		<button type="button" onClick={() => toggleSort(key)} className="flex min-w-0 items-center gap-1 font-medium text-neutral-600 hover:text-neutral-900"><span className="truncate">{label}</span>{sortKey === key && <SortIcon size={12} className="shrink-0" />}</button>
+		<button type="button" onClick={() => toggleSort(key)} className="flex min-w-0 items-center gap-1 font-medium text-fg-secondary hover:text-fg"><span className="truncate">{label}</span>{sortKey === key && <SortIcon size={12} className="shrink-0" />}</button>
 	);
 	const gridStyle = { "--drive-columns": columns.template } as React.CSSProperties;
 
@@ -284,13 +287,13 @@ export default function DrivePage() {
 			<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm">
 				<div className="flex min-h-[4.25rem] shrink-0 flex-wrap items-center justify-between gap-3 border-b border-line px-3 py-3 sm:px-5">
 				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-					<nav aria-label={title} className="flex min-w-0 flex-wrap items-center gap-1 text-xl text-neutral-800 max-md:text-lg">
+					<span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><HardDrive size={23}/></span><nav aria-label={title} className="flex min-w-0 flex-wrap items-center gap-1 text-xl text-fg max-md:text-lg">
 					{loading && folder ? <Skeleton className="h-7 w-48" /> : path.length === 0 ? <h1 className="font-semibold tracking-tight text-fg">{title}</h1> : (
 						<>
-							<button type="button" onClick={() => router.push(rootHref)} className="rounded-full px-2 py-1 hover:bg-neutral-100">{view === "shared" || role !== "owner" ? t("drive.sharedWithMe") : t("drive.myDrive")}</button>
+							<button type="button" onClick={() => router.push(rootHref)} className="rounded-full px-2 py-1 hover:bg-surface-muted">{view === "shared" || role !== "owner" ? t("drive.sharedWithMe") : t("drive.myDrive")}</button>
 							{path.map((crumb, index) => (
 								<span key={crumb.id} className="flex items-center gap-1">
-									<ChevronRight size={18} className="text-neutral-500" />
+									<ChevronRight size={18} className="text-fg-muted" />
 									{index === path.length - 1 ? <h1 className="px-2 py-1 font-semibold tracking-tight text-fg">{crumb.name}</h1> : <button type="button" onClick={() => router.push(`/drive?folder=${encodeURIComponent(crumb.id)}${view === "shared" ? "&view=shared" : ""}`)} className="rounded-full px-2 py-1 hover:bg-neutral-100">{crumb.name}</button>}
 								</span>
 							))}
@@ -298,7 +301,7 @@ export default function DrivePage() {
 					)}
 				</nav>
 					{selectedItems.length > 0 && (
-						<span className="flex shrink-0 items-center gap-1 text-sm text-neutral-600">
+						<span className="flex shrink-0 items-center gap-1 text-sm text-fg-secondary">
 							<button type="button" onClick={() => setSelectedIds(new Set())} aria-label={t("navigation.close")} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-neutral-100"><X size={16} /></button>
 							{t("drive.selected", { count: selectedItems.length })}
 						</span>
@@ -306,12 +309,22 @@ export default function DrivePage() {
 				</div>
 					<div className="flex items-center gap-2">
 						{selectedItems.length > 0 && <DriveBulkActions selected={selectedItems} trashView={view === "trash"} onDone={() => { setSelectedIds(new Set()); void refresh(); }} />}
-						{canWrite && <><Button size="sm" variant="outline" disabled={loading || failed} onClick={() => setNaming({mode:"create",value:""})}><Plus size={16}/>{t("drive.newFolder")}</Button><Button size="sm" disabled={loading || failed} onClick={() => fileInput.current?.click()}><UploadCloud size={16}/>{t("drive.fileUpload")}</Button></>}<Button size="sm" variant="outline" onClick={() => void refresh()}>Refresh</Button><DriveTypeFilter value={types} onChange={setTypes} />
+						{canWrite && <><Button size="sm" variant="outline" disabled={loading || failed} onClick={() => setNaming({mode:"create",value:""})}><Plus size={16}/>{t("drive.newFolder")}</Button><Button size="sm" disabled={loading || failed} onClick={() => fileInput.current?.click()}><UploadCloud size={16}/>{t("drive.fileUpload")}</Button></>}<Button size="sm" variant="outline" aria-label={t("list.refresh")} onClick={() => void refresh()}><Refresh01 size={15}/><span className="hidden sm:inline">{t("list.refresh")}</span></Button>
 					</div>
 				</div>
-				<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-3 py-2 sm:px-5"><div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-fg-muted" aria-live="polite"><span><strong className="text-fg tabular-nums">{loading || failed ? "—" : items.length}</strong> items in this view</span><span className="hidden sm:inline"><strong className="text-fg tabular-nums">{loading || failed ? "—" : summary.folders}</strong> {t("drive.folders")}</span><span className="hidden md:inline"><strong className="text-fg">{loading || failed ? "—" : summary.files}</strong> files · <strong className="text-fg">{loading || failed ? "—" : formatDriveSize(summary.bytes)}</strong></span></div><div className="flex gap-1 rounded-xl border border-line bg-surface p-1" aria-label="File layout"><Button size="sm" variant={displayMode === "list" ? "default" : "outline"} aria-pressed={displayMode === "list"} onClick={() => setDisplayMode("list")}>List</Button><Button size="sm" variant={displayMode === "grid" ? "default" : "outline"} aria-pressed={displayMode === "grid"} onClick={() => setDisplayMode("grid")}>Grid</Button></div></div>
+				<div className="shrink-0 border-b border-line bg-surface px-3 py-3 sm:px-5">
+					<p className="mb-2 text-xs font-medium text-fg-muted">{words.view}</p>
+					<div className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-live="polite">
+						{[{label:t("drive.folders"),value:summary.folders,Icon:Folder},{label:words.files,value:summary.files,Icon:File},{label:t("drive.share"),value:summary.shared,Icon:UsersRound},{label:words.size,value:formatDriveSize(summary.bytes),Icon:HardDrive}].map(({label,value,Icon})=><div key={label} className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-surface-subtle p-2 sm:p-3"><span className="hidden h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-tint text-accent-strong lg:grid"><Icon size={18}/></span><div className="min-w-0"><p className="truncate text-[11px] text-fg-muted" title={label}>{label}</p><p className="truncate text-lg font-semibold tracking-tight tabular-nums text-fg">{loading||failed?"—":value}</p></div></div>)}
+					</div>
+				</div>
+				{showRecent && <section className="hidden shrink-0 border-b border-line bg-surface px-5 py-3 lg:block"><h2 className="mb-2 text-sm font-semibold text-fg">{words.recent}</h2><div className="grid grid-cols-2 gap-2 xl:grid-cols-4">{recent.map(item=>{const {Icon,className}=driveIconFor(item);return <button key={item.id} type="button" onClick={()=>open(item)} className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface-subtle p-2 text-start hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface"><Icon size={23} className={className}/></span><span className="min-w-0"><span className="block truncate text-sm font-medium text-fg" title={item.name}>{item.name}</span><span className="block truncate text-xs text-fg-muted">{dateFormat.format(new Date(item.updatedAt))}</span></span></button>})}</div></section>}
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface-subtle px-3 py-2 sm:px-5">
+					<div className="flex flex-wrap items-center gap-2"><DriveTypeFilter value={types} onChange={setTypes}/><DropdownMenu.Root><DropdownMenu.Trigger asChild><Button variant="outline" size="sm" aria-label={words.sort}><ListFilter size={15}/>{words.sort}: {sortKey==="name"?t("drive.name"):sortKey==="owner"?t("drive.owner"):sortKey==="size"?t("drive.fileSize"):t("drive.modified")}<SortIcon size={14}/></Button></DropdownMenu.Trigger><DropdownMenu.Portal><DropdownMenu.Content align="start" sideOffset={5} className="z-[200] min-w-48 rounded-xl border border-line bg-surface p-1.5 shadow-xl">{(["name","owner","updatedAt","size"] as const).map(key=><DropdownMenu.Item key={key} className={menuItemClass} onSelect={()=>toggleSort(key)}>{key==="name"?t("drive.name"):key==="owner"?t("drive.owner"):key==="size"?t("drive.fileSize"):t("drive.modified")}{sortKey===key&&<SortIcon size={14}/>}</DropdownMenu.Item>)}</DropdownMenu.Content></DropdownMenu.Portal></DropdownMenu.Root></div>
+					<div className="flex gap-1 rounded-xl border border-line bg-surface p-1" aria-label={words.layout}><Button size="sm" variant={displayMode==="list"?"default":"ghost"} aria-pressed={displayMode==="list"} onClick={()=>setDisplayMode("list")}>{words.list}</Button><Button size="sm" variant={displayMode==="grid"?"default":"ghost"} aria-pressed={displayMode==="grid"} onClick={()=>setDisplayMode("grid")}>{words.grid}</Button></div>
+				</div>
 				{view === "my" && !folder && !query && <DrivePendingUploads onChanged={() => void refresh()} />}
-				{view === "trash" && !folder && <p className="shrink-0 border-b border-neutral-200 bg-neutral-50 px-5 py-2 text-xs text-neutral-600">{t("drive.trashNotice", { days: 30 })}</p>}
+				{view === "trash" && !folder && <p className="shrink-0 border-b border-neutral-200 bg-neutral-50 px-5 py-2 text-xs text-fg-secondary">{t("drive.trashNotice", { days: 30 })}</p>}
 				<div style={displayMode === "grid" ? undefined : gridStyle} className={clsx("grid shrink-0 items-center gap-x-4 border-b border-line bg-surface-subtle px-5 py-2 text-sm", displayMode === "grid" ? "grid-cols-[2rem_minmax(0,1fr)]" : "grid-cols-[2rem_minmax(0,1fr)_2.5rem] md:grid-cols-[var(--drive-columns)]")}>
 					<Checkbox ref={selectAllRef} checked={allSelected} onChange={() => setSelectedIds(allSelected ? new Set() : new Set(selectable.map((item) => item.id)))} disabled={selectable.length === 0} aria-label={t("drive.selectAll")} className="ml-1" />
 					<span className="min-w-0 pl-7">{headerButton("name", t("drive.name"))}</span>
@@ -340,12 +353,12 @@ export default function DrivePage() {
 								? driveDropHandlers({ kind: "folder", id: item.id }, () => canDropDrive({ kind: "folder", id: item.id }), t, (over) => setDropFolder((current) => (over ? item.id : current === item.id ? null : current)))
 								: {};
 							return (
-								<div key={item.id} role="listitem" style={displayMode === "grid" ? undefined : gridStyle} draggable={isDriveDraggable(item)} onDragStart={(event) => onItemDragStart(event, item)} onDragEnd={onItemDragEnd} {...dropTarget} className={clsx("group grid items-center gap-x-3 rounded-lg px-3 text-sm", displayMode === "grid" ? "grid-cols-[2rem_minmax(0,1fr)_2.5rem] items-start rounded-2xl border border-line bg-surface-subtle p-3 min-h-32 transition-shadow hover:shadow-sm" : "grid-cols-[2rem_minmax(0,1fr)_2.5rem] md:grid-cols-[var(--drive-columns)]", dropFolder === item.id ? "bg-blue-100 ring-2 ring-inset ring-blue-500" : selectedIds.has(item.id) ? "bg-accent-tint ring-1 ring-accent" : "hover:bg-surface-muted", movingIds.has(item.id) && "opacity-50")}>
+								<div key={item.id} role="listitem" style={displayMode === "grid" ? undefined : gridStyle} draggable={isDriveDraggable(item)} onDragStart={(event) => onItemDragStart(event, item)} onDragEnd={onItemDragEnd} {...dropTarget} className={clsx("group grid items-center gap-x-3 rounded-xl px-3 text-sm", displayMode === "grid" ? "grid-cols-[2rem_minmax(0,1fr)_2.5rem] items-start rounded-2xl border border-line bg-surface-subtle p-3 min-h-36 transition-shadow hover:shadow-sm" : "grid-cols-[2rem_minmax(0,1fr)_2.5rem] md:grid-cols-[var(--drive-columns)] min-h-14 border-b border-line-subtle", dropFolder === item.id ? "bg-accent-selected ring-2 ring-inset ring-focus" : selectedIds.has(item.id) ? "bg-accent-tint ring-1 ring-accent" : "hover:bg-surface-muted", movingIds.has(item.id) && "opacity-50")}>
 									<Checkbox checked={selectedIds.has(item.id)} onChange={() => toggleItem(item.id)} disabled={!selectableIds.has(item.id)} aria-label={t("drive.selectItem", { name: item.name })} className={clsx("ml-1", !selectableIds.has(item.id) && "invisible")} />
 									<button type="button" onClick={() => open(item)} aria-disabled={item.trashedAt ? true : undefined} className={clsx("flex min-w-0 items-center gap-3 py-3 text-start aria-disabled:cursor-default focus-visible:outline-2 focus-visible:outline-focus",displayMode==="grid" && "flex-col items-start gap-2 py-1")}>
-										<span className={clsx("shrink-0",displayMode==="grid" && "grid h-12 w-12 place-items-center rounded-xl border border-line bg-surface")}><Icon size={displayMode==="grid"?28:18} className={className} fill={item.kind === "folder" ? "currentColor" : "none"} /></span>
+										<span className={clsx("shrink-0",displayMode==="grid" && "grid h-14 w-14 place-items-center rounded-xl border border-line bg-surface")}><Icon size={displayMode==="grid"?28:18} className={className} fill={item.kind === "folder" ? "currentColor" : "none"} /></span>
 										<span className="min-w-0 max-w-full"><span className="block truncate font-medium text-fg" title={item.name}>{item.name}</span>{displayMode==="grid" && <span className="mt-1 block truncate text-xs text-fg-muted">{item.kind==="file"?formatDriveSize(item.size):t("drive.folders")} · {dateFormat.format(new Date(item.updatedAt))}</span>}</span>
-										{item.shared && item.role === "owner" && <Share2 size={12} className="shrink-0 text-neutral-500" aria-label={t("drive.share")} />}
+										{item.shared && item.role === "owner" && <Share2 size={12} className="shrink-0 text-fg-muted" aria-label={t("drive.share")} />}
 									</button>
 									<span className={displayMode === "grid" ? "hidden" : "hidden md:block"}><DriveOwnerAvatar item={item} /></span>
 									<span className={displayMode === "grid" ? "hidden" : "hidden text-fg-secondary md:block"}>{dateFormat.format(new Date(item.updatedAt))}</span>

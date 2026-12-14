@@ -8,3 +8,8 @@ export function summarizeDriveView(items: readonly Pick<DriveItemDto,"kind"|"siz
   return summary;
  },{folders:0,files:0,bytes:0,shared:0});
 }
+
+/** Recently modified files from the current authorized listing, never a cross-folder query. */
+export function recentDriveFiles<T extends Pick<DriveItemDto,"kind"|"updatedAt"|"trashedAt">>(items: readonly T[], limit=4): T[] {
+ return items.filter(item=>item.kind==="file"&&!item.trashedAt).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,Math.max(0,limit));
+}

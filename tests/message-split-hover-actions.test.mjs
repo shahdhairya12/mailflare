@@ -65,6 +65,7 @@ export const Refresh01 = Icon;
 export const Archive = Icon;
 export const ArchiveRestore = Icon;
 export const CalendarClock = Icon;
+export const ChevronDown = Icon;
 export const ChevronLeft = Icon;
 export const ChevronRight = Icon;
 export const Clock = Icon;
@@ -575,7 +576,7 @@ await build({
 			b.onResolve({ filter: /.*/ }, (args) => {
 				const mockPath = pageMocks.has(args.path) ? args.path : relativeMocks.get(args.path);
 				if (mockPath) return { path: mockPath, namespace: "test-stub" };
-				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
+				if (args.path === "@/design-system" || args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };
 				return undefined;
 			});
