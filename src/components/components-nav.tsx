@@ -82,7 +82,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
         variant="ghost"
         size="icon"
         onClick={() => openComposer()}
-        className={cn(!minimal && "mx-3 w-[calc(100%-1.5rem)] justify-center", classes)}
+        className={cn(classes, !minimal && "mx-3 w-[calc(100%-1.5rem)] justify-center")}
         aria-label={minimal ? link.label : undefined}
         {...dropProps}
       >
