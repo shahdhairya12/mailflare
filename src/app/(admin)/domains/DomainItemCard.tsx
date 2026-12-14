@@ -23,7 +23,7 @@ import type { DomainItemCardProps } from "./types";
 import { defaultReceivingCopy } from "./platform-utils";
 import { useProviderChecks } from "./use-provider-checks";
 
-const menuItemClass = "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-neutral-700 outline-none hover:bg-neutral-100 focus:bg-neutral-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
+const menuItemClass = "flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-fg-body outline-none hover:bg-surface-muted focus:bg-surface-muted data-[disabled]:pointer-events-none data-[disabled]:opacity-50";
 
 /** Badge colour for a provider status; neutral while it is unknown. */
 function statusVariant(ready: boolean | null) {
@@ -31,8 +31,8 @@ function statusVariant(ready: boolean | null) {
 }
 
 function StatusIcon({ ok, className }: { ok: boolean; className?: string }) {
-  if (ok) return <Check className={cn(className, "text-green-600")} />;
-  return <AlertTriangle className={cn(className, "text-amber-500")} />;
+  if (ok) return <Check className={cn(className, "text-success")} />;
+  return <AlertTriangle className={cn(className, "text-warning")} />;
 }
 
 export default function DomainItemCard({
@@ -82,9 +82,9 @@ export default function DomainItemCard({
   ];
 
   return (
-    <ListRow className="group relative flex-col items-stretch gap-3 max-md:rounded-none max-md:border-b max-md:border-neutral-100 max-md:px-0 max-md:py-4 max-md:last:border-b-0">
-      <div className="flex flex-col items-start gap-3 md:flex-row md:gap-4">
-        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-neutral-100 text-neutral-600">
+    <ListRow className="group relative flex-col items-stretch gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+      <div className="flex items-start gap-3 sm:gap-4">
+        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent-tint text-accent-strong">
           <Globe2 className="h-5 w-5" />
           <img
             src={`https://${item.hostname}/favicon.ico`}
@@ -96,7 +96,7 @@ export default function DomainItemCard({
 
         <div className="flex w-full min-w-0 flex-1 flex-col gap-2">
           <div className="flex min-w-0 items-center gap-2 pr-10">
-            <span className="min-w-0 truncate text-sm font-semibold text-neutral-900">
+            <span className="min-w-0 break-all text-base font-semibold text-fg sm:text-lg">
               {item.hostname}
             </span>
             {item.isPrimary && <Badge variant="outline" className="shrink-0 px-1.5 py-0">{t("domains.badge.primary")}</Badge>}
@@ -119,6 +119,7 @@ export default function DomainItemCard({
             </div>
           )}
 
+          <p className="text-xs text-fg-muted">{item.zoneId==="manual"?"Manual DNS": "Cloudflare-managed zone"}</p>
           <div className="flex flex-wrap gap-2">
             <Badge
               variant={item.status === "active" ? "success" : "warning"}
@@ -165,11 +166,10 @@ export default function DomainItemCard({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            {rowChecks.map((check, index) => (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {rowChecks.map((check) => (
               <Fragment key={check.id}>
-                {index > 0 && <span className="text-neutral-300">|</span>}
-                <span className="flex items-center gap-1 text-neutral-500" title={check.title}>
+                <span className="flex items-center gap-1 rounded-md border border-line bg-surface-subtle px-2 py-1 text-fg-muted" title={check.title}>
                   <span>{check.label}</span>
                   <StatusIcon ok={check.ok} className="h-3.5 w-3.5" />
                 </span>
@@ -177,8 +177,10 @@ export default function DomainItemCard({
             ))}
             <span className="flex-1" />
             <button
+              type="button"
+              aria-expanded={expanded}
               onClick={() => onToggleDns(item.id)}
-              className="flex cursor-pointer items-center gap-0.5 text-xs text-blue-600 hover:text-blue-800"
+              className="flex cursor-pointer items-center gap-1 rounded-lg border border-line px-3 py-2 text-xs font-medium text-accent-strong hover:bg-accent-tint focus-visible:outline-focus"
             >
               {expanded ? (
                 <>
@@ -214,9 +216,7 @@ export default function DomainItemCard({
             setupMessage={setupMessage}
           />
         ) : dnsError ? (
-          <div className="px-4 pb-4 pt-4 text-sm text-red-600 sm:px-5 sm:pb-5">
-            {dnsError}
-          </div>
+          <div role="alert" className="space-y-2 rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong"><p className="font-semibold">Could not verify domain configuration</p><p className="break-words">{dnsError}</p><Button variant="outline" size="sm" disabled={rechecking} onClick={()=>onRecheckDns(item.id)}>{t("domains.recheckDns")}</Button></div>
         ) : dnsLoading ? (
           <DomainDnsSkeleton />
         ) : null)}
@@ -237,7 +237,7 @@ export default function DomainItemCard({
           <DropdownMenu.Content
             align="end"
             sideOffset={6}
-            className="z-50 min-w-40 rounded-lg border border-neutral-200 bg-white p-1 text-sm shadow-lg"
+            className="z-50 min-w-40 rounded-lg border border-line bg-surface p-1 text-sm shadow-lg"
           >
             <DropdownMenu.Item
               disabled={rechecking}
@@ -261,7 +261,7 @@ export default function DomainItemCard({
               <DropdownMenu.Item
                 disabled={removing}
                 onSelect={() => onRemove(item)}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-red-600 outline-none hover:bg-red-50 focus:bg-red-50 data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                className="flex cursor-pointer items-center gap-2 rounded-md px-3 py-2 text-danger-strong outline-none hover:bg-danger-tint focus:bg-danger-tint data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
               >
                 <Trash2 className="h-4 w-4" />
                 {t("domains.removeDomain")}
