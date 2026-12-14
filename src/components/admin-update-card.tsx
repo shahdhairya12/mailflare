@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ChevronDown, CircleX, Database, RefreshCw } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,6 +27,7 @@ export function AdminUpdateCard() {
 	const [isCheckingMigrations, setIsCheckingMigrations] = useState(true);
 	const [isPending, setIsPending] = useState(false);
 	const [isMigrating, setIsMigrating] = useState(false);
+	const [revision, setRevision] = useState(0);
 
 	useEffect(() => {
 		let isActive = true;
@@ -59,7 +61,17 @@ export function AdminUpdateCard() {
 		return () => {
 			isActive = false;
 		};
-	}, []);
+	}, [revision, t]);
+
+	function refreshStatus() {
+		setError("");
+		setMigrationError("");
+		setIsChecking(true);
+		setIsCheckingMigrations(true);
+		setStatus(undefined);
+		setMigrationStatus(undefined);
+		setRevision((current) => current + 1);
+	}
 
 	async function handleUpdate() {
 		setError("");
@@ -106,46 +118,47 @@ export function AdminUpdateCard() {
 	}
 
 	return (
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="flex-row items-center gap-4 space-y-0 py-0">
-				<div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+		<Card className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
+			<CardHeader className="flex-row flex-wrap items-center gap-4 space-y-0 py-0">
+				<div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-tint text-accent-strong">
 					<RefreshCw className="h-5 w-5" />
 				</div>
-				<div>
+				<div className="min-w-0 flex-1">
 					<CardTitle className="text-base">{t("update.title")}</CardTitle>
-					<p className="mt-1 text-sm text-neutral-500">
+					<p className="mt-1 text-sm text-fg-muted">
 						{t("update.description")}
 					</p>
 				</div>
+				<Button type="button" variant="outline" size="sm" disabled={isChecking || isCheckingMigrations || isPending || isMigrating} onClick={refreshStatus}><RefreshCw className={`h-4 w-4 ${isChecking || isCheckingMigrations ? "animate-spin" : ""}`} />Refresh status</Button>
 			</CardHeader>
 			<CardContent className="space-y-5 pt-5">
 				{isChecking && <Skeleton className="h-20 w-full rounded-2xl" />}
 
 				{!isChecking && status && (!status.configuration?.length || !status.configured) && (
-					<p className="text-sm text-neutral-600">
+					<p className="text-sm text-fg-muted">
 						{status.configuration?.length ? t("update.completeConfig") : t("update.selfHosted")}
 					</p>
 				)}
 
 				{!isChecking && !!status?.configuration?.length && (
-					<ul className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-100">
+					<ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
 						{status.configuration.map((item) => (
 							<li key={item.name} className="flex items-center gap-3 px-4 py-3 text-sm">
 								{item.configured ? (
-									<CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+									<CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
 								) : (
-									<CircleX className="h-4 w-4 shrink-0 text-red-600" />
+									<CircleX className="h-4 w-4 shrink-0 text-danger-strong" />
 								)}
-								<code className="text-xs font-medium text-neutral-800">{item.name}</code>
-								<span className={`ml-auto text-xs font-medium ${item.configured ? "text-green-700" : "text-red-600"}`}>
+								<code className="text-xs font-medium text-fg">{item.name}</code>
+								<span className={`ml-auto text-xs font-medium ${item.configured ? "text-success" : "text-danger-strong"}`}>
 									{item.configured ? t("update.configured") : t("update.missing")}
 								</span>
 							</li>
 						))}
 						<li className="flex items-center gap-3 px-4 py-3 text-sm">
 							<div className="min-w-0">
-								<p className="text-neutral-800">{t("update.autoUpdate")}</p>
-								<p className="text-xs text-neutral-400">{t("update.autoUpdateHint")}</p>
+								<p className="text-fg">{t("update.autoUpdate")}</p>
+								<p className="text-xs text-fg-muted">{t("update.autoUpdateHint")}</p>
 							</div>
 							<Switch
 								className="ml-auto origin-right scale-75"
@@ -155,32 +168,32 @@ export function AdminUpdateCard() {
 							/>
 						</li>
 						<li className="flex items-center gap-3 px-4 py-3 text-sm">
-							<label htmlFor="update-channel" className="text-neutral-800">{t("update.channel")}</label>
+							<label htmlFor="update-channel" className="text-fg">{t("update.channel")}</label>
 							<span className="relative ml-auto inline-flex items-center">
 								<select
 									id="update-channel"
 									value={status.channel ?? "release"}
 									onChange={(event) => handleSettings({ channel: event.target.value as "release" | "commit" })}
-									className="cursor-pointer appearance-none bg-transparent p-0 pr-5 text-right text-sm text-neutral-700 focus:outline-none"
+									className="cursor-pointer appearance-none bg-transparent p-0 pr-5 text-right text-sm text-fg-body focus:outline-none"
 								>
 									<option value="release">{t("update.channelRelease")}</option>
 									<option value="commit">{t("update.channelCommit")}</option>
 								</select>
-								<ChevronDown className="pointer-events-none absolute right-0 h-4 w-4 text-neutral-500" />
+								<ChevronDown className="pointer-events-none absolute right-0 h-4 w-4 text-fg-muted" />
 							</span>
 						</li>
 					</ul>
 				)}
 
 				{!isChecking && status?.configured && (
-					<div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-100">
+					<div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
 						<div className="flex items-center gap-3 px-4 py-4">
 							{status.available ? (
-								<RefreshCw className={`h-4 w-4 shrink-0 text-blue-600 ${isPending ? "animate-spin" : ""}`} />
+								<RefreshCw className={`h-4 w-4 shrink-0 text-accent-strong ${isPending ? "animate-spin" : ""}`} />
 							) : (
-								<CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
+								<CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
 							)}
-							<p className="min-w-0 text-sm text-neutral-700">
+							<p className="min-w-0 text-sm text-fg-body">
 								{status.available && status.channel === "commit"
 									? t("update.availableCommits", { count: status.commitsBehind ?? 0, target: status.targetVersion })
 									: status.available
@@ -192,7 +205,7 @@ export function AdminUpdateCard() {
 									type="button"
 									onClick={handleUpdate}
 									disabled={isPending}
-									className="ml-auto shrink-0 text-sm font-medium text-blue-700 hover:underline disabled:pointer-events-none disabled:opacity-50"
+									className="ml-auto shrink-0 text-sm font-medium text-accent-strong hover:underline disabled:pointer-events-none disabled:opacity-50"
 								>
 									{isPending ? t("update.starting") : t("update.updateButton")}
 								</button>
@@ -202,7 +215,7 @@ export function AdminUpdateCard() {
 				)}
 
 				{(isCheckingMigrations || migrationStatus) && (
-					<div className="divide-y divide-neutral-100 overflow-hidden rounded-2xl border border-neutral-100">
+					<div className="divide-y divide-line overflow-hidden rounded-2xl border border-line">
 						{isCheckingMigrations && (
 							<div className="flex items-center gap-3 px-4 py-4">
 								<Skeleton className="h-4 w-4 rounded-full" />
@@ -212,15 +225,15 @@ export function AdminUpdateCard() {
 
 						{!isCheckingMigrations && !!migrationStatus?.pending.length && !migrationStatus.unknown.length && (
 							<div className="flex items-center gap-3 px-4 py-4">
-								<Database className={`h-4 w-4 shrink-0 text-amber-600 ${isMigrating ? "animate-pulse" : ""}`} />
-								<p className="text-sm text-neutral-700">
+								<Database className={`h-4 w-4 shrink-0 text-warning ${isMigrating ? "animate-pulse" : ""}`} />
+								<p className="text-sm text-fg-body">
 									{t("update.pendingMigrations", { count: migrationStatus.pending.length })}
 								</p>
 								<button
 									type="button"
 									onClick={handleMigrate}
 									disabled={isMigrating}
-									className="ml-auto shrink-0 text-sm font-medium text-blue-700 hover:underline disabled:pointer-events-none disabled:opacity-50"
+									className="ml-auto shrink-0 text-sm font-medium text-accent-strong hover:underline disabled:pointer-events-none disabled:opacity-50"
 								>
 									{isMigrating ? t("update.updatingDatabase") : t("update.updateDatabase")}
 								</button>
@@ -228,7 +241,7 @@ export function AdminUpdateCard() {
 						)}
 
 						{!isCheckingMigrations && !!migrationStatus?.unknown.length && (
-							<div className="flex items-center gap-3 px-4 py-4 text-sm text-red-600">
+							<div className="flex items-center gap-3 px-4 py-4 text-sm text-danger-strong">
 								<CircleX className="h-4 w-4 shrink-0" />
 								{t("update.deployMatching")}
 							</div>
@@ -236,15 +249,15 @@ export function AdminUpdateCard() {
 
 						{!isCheckingMigrations && migrationStatus?.ready && (
 							<div className="flex items-center gap-3 px-4 py-4">
-								<CheckCircle2 className="h-4 w-4 shrink-0 text-green-600" />
-								<p className="text-sm text-neutral-700">{t("update.databaseUpToDate")}</p>
+								<CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+								<p className="text-sm text-fg-body">{t("update.databaseUpToDate")}</p>
 							</div>
 						)}
 					</div>
 				)}
 
 				{result?.ok && (
-					<p className="text-sm text-green-700">
+					<p className="text-sm text-success">
 						{t("update.started", { repo: result.repository, ref: result.ref })}{" "}
 						{result.runUrl && (
 							<a className="font-medium underline" href={result.runUrl} target="_blank" rel="noreferrer">
@@ -254,8 +267,12 @@ export function AdminUpdateCard() {
 						)}
 					</p>
 				)}
-				{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-				{migrationError && <p role="alert" className="text-sm text-red-600">{migrationError}</p>}
+				{error && migrationError && error === migrationError ? (
+					<div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong"><p className="font-semibold">Update and database status unavailable</p><p className="mt-1">{error}</p></div>
+				) : <>
+					{error && <div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong"><p className="font-semibold">Application update</p><p className="mt-1">{error}</p></div>}
+					{migrationError && <div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong"><p className="font-semibold">Database migrations</p><p className="mt-1">{migrationError}</p></div>}
+				</>}
 			</CardContent>
 		</Card>
 	);
