@@ -139,7 +139,7 @@ await build({
 		name: "message-row-actions-stubs",
 		setup(b) {
 			b.onResolve({ filter: /.*/ }, (args) => {
-				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
+				if (args.path === "@/design-system" || args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/language-provider") return { path: "language", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };
 				if (args.path === "@/components/message-actions/action-menu") return { path: "action-menu", namespace: "test-stub" };

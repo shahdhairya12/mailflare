@@ -121,7 +121,7 @@ import React from "react";
 export function MessageDetailNavigationProvider({ children }) { return children; }
 export function useMessageNavigation() { return { onNavigate() {}, prefetch() {}, prefetchNow() {}, cancelPrefetch() {} }; }
 export function MessageListRowActions() { return null; }
-export function SwipeableRow({ children }) { return children; }
+export function SwipeableRow({ children, role }) { return React.createElement('div', {role}, children); }
 export function useTwoColumnReading() { return [globalThis.__testTwoColumnReading !== false, () => {}]; }
 `;
 
