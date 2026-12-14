@@ -122,3 +122,13 @@ test("a backup written after the backfill migration restores into a database tha
 	assert.deepEqual({ ...target.prepare("select mailbox_id, mode, backfill_status from mailbox_promotion_settings").get() }, { mailbox_id: "m", mode: "show", backfill_status: "failed" });
 	assert.equal(count(target, "messages"), 1);
 });
+
+test("backup restores external Drive guest invitations with original permission and token hash", async () => {
+ const source=database();seed(source);
+ source.exec("insert into drive_items (id,owner_id,kind,name,created_at,updated_at) values ('f','u','folder','Shared',1,1)");
+ source.exec("insert into drive_guest_shares (id,item_id,email,role,token_hash,expires_at,created_at) values ('g','f','guest@example.test','edit','test-hash',9999999999,1)");
+ const target=database();seed(target);
+ await restoreDatabaseRecords(d1(target),toBuffer(await exportDatabaseRecords(d1(source))));
+ assert.deepEqual({...target.prepare("select item_id,email,role,token_hash,expires_at from drive_guest_shares").get()},{item_id:"f",email:"guest@example.test",role:"edit",token_hash:"test-hash",expires_at:9999999999});
+ source.close();target.close();
+});
