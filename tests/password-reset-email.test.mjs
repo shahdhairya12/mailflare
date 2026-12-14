@@ -69,3 +69,11 @@ test("a language without the new strings falls back to English", () => {
 	const mail = buildPasswordResetEmail(createTranslator("de", {}), input);
 	assert.equal(mail.subject, "Reset your Posta password");
 });
+
+ test("branded HTML has a styled action and plain URL fallback without external assets", () => {
+  const mail = buildPasswordResetEmail(createTranslator("en"), input);
+  assert.match(mail.html, /<table role="presentation"/);
+  assert.match(mail.html, /<h1[^>]*>Reset your Posta password<\/h1>/);
+  assert.equal((mail.html.match(/href="https:\/\/mail.example.com\/reset-password\?token=abc&amp;x=1"/g) ?? []).length, 2);
+  assert.doesNotMatch(mail.html, /<img|<script|<link\b/i);
+ });

@@ -57,15 +57,15 @@ export default async function HomePage() {
     <HomeAuthProvider initialUser={initialUser}>
       <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
         <PublicHeader appName={branding.appName} iconUrl={iconUrl} homeLabel={t("home.homeLabel", { app: branding.appName })} actions={<><LanguageSelector variant="text" /><HomeHeaderActions /></>} />
-        <main className="flex-1">
-          <section className="border-b border-line bg-surface">
-            <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-12 sm:px-8 lg:grid-cols-2 lg:gap-12">
+        <main className="flex-1" data-public-home="v2">
+          <section className="relative isolate overflow-hidden border-b border-line bg-linear-to-br from-surface via-surface to-accent-surface"><div aria-hidden="true" className="pointer-events-none absolute -end-40 -top-56 -z-10 h-[42rem] w-[42rem] rounded-full border border-line bg-accent-tint opacity-40" />
+            <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 py-16 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-16 lg:py-24">
               <div className="min-w-0">
                 <p className="inline-flex items-center gap-2 rounded-full border border-line bg-accent-tint px-3 py-2 text-xs font-semibold text-accent-strong"><ShieldCheck className="h-4 w-4" />Your independent email workspace</p>
-                <h1 className="mt-6 text-4xl font-semibold leading-tight tracking-tight sm:text-5xl lg:text-6xl">Email that feels <span className="text-accent-strong">like yours.</span></h1>
-                <p className="mt-5 max-w-xl text-base leading-7 text-fg-secondary sm:text-lg">Your domain, conversations and team, connected through Mail by Shah Dhairya. Built around the freedom of your own infrastructure.</p>
+                <h1 className="mt-6 max-w-xl text-5xl font-semibold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">Your mail.<br /><span className="text-accent-strong">Your workspace.</span></h1>
+                <p className="mt-5 max-w-xl text-base leading-7 text-fg-secondary sm:text-lg">One connected home for your email, calendar and files. Built for your own domain, your team and the way you work.</p>
                 <HomeHeroActions />
-                <p className="mt-4 text-xs text-fg-muted">Accounts are managed by your workspace administrator.</p>
+                <p className="mt-4 text-xs text-fg-muted">Accounts are managed by your workspace administrator. <Link href="/forgot-password" className="font-medium text-accent-strong hover:underline">Need help signing in?</Link></p>
                 <div className="mt-6 grid grid-cols-2 gap-3 border-t border-line pt-5 text-sm text-fg-secondary">
                   <span className="flex items-center gap-2"><Globe2 className="h-4 w-4 text-accent" />Custom domains</span>
                   <span className="flex items-center gap-2"><KeyRound className="h-4 w-4 text-accent" />Passkey access</span>
@@ -76,13 +76,13 @@ export default async function HomePage() {
               </div>
             </div>
           </section>
-          <section id="features" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-12 sm:px-8">
+          <section id="features" className="mx-auto max-w-7xl scroll-mt-6 px-4 py-16 sm:px-8 lg:py-20">
             <div className="mb-8 max-w-2xl"><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">The essentials, elevated</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">A workspace built around your day.</h2><p className="mt-3 text-sm leading-6 text-fg-secondary">Tools for individuals and teams, with the flexibility of your own infrastructure.</p></div>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {features.map(({ icon: Icon, title, body }, index) => <article key={title} className={`rounded-2xl border border-line p-6 ${index === 0 || index === 4 ? "bg-accent-surface lg:col-span-2" : "bg-surface"}`}><div className="mb-5 flex items-center justify-between"><span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-accent"><Icon className="h-6 w-6" /></span><span className="text-xs font-medium text-fg-muted">0{index + 1}</span></div><h3 className="text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-fg-secondary">{body}</p></article>)}
+              {features.map(({ icon: Icon, title, body }, index) => <article key={title} className={`rounded-3xl border border-line p-6 shadow-sm ${index === 0 || index === 4 ? "bg-accent-surface lg:col-span-2" : "bg-surface"}`}><div className="mb-5 flex items-center justify-between"><span className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-accent"><Icon className="h-6 w-6" /></span><span className="text-xs font-medium text-fg-muted">0{index + 1}</span></div><h3 className="text-lg font-semibold">{title}</h3><p className="mt-2 text-sm leading-6 text-fg-secondary">{body}</p></article>)}
             </div>
           </section>
-          <section id="how-it-works" className="border-y border-line bg-surface">
+          <section id="how-it-works" className="border-y border-line bg-linear-to-br from-surface to-accent-surface">
             <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-12 sm:px-8 lg:grid-cols-2">
               <div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">A simpler experience</p><h2 className="mt-3 text-3xl font-semibold tracking-tight">From sign-in to staying in touch.</h2><p className="mt-4 max-w-md text-sm leading-6 text-fg-secondary">Your administrator takes care of provisioning. You can focus on the conversations that matter.</p><Button asChild className="mt-6 rounded-xl"><Link href="/login">{t("home.logIn")}<ArrowRight className="h-4 w-4" /></Link></Button></div>
               <ol className="divide-y divide-line rounded-3xl border border-line bg-canvas px-5">

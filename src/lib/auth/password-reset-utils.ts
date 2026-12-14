@@ -9,6 +9,10 @@ export function buildPasswordResetEmail(
 	{ email, appName, link, minutes }: { email: string; appName: string; link: string; minutes: number },
 ): { subject: string; text: string; html: string } {
 	const ignore = t("auth.resetMail.ignore");
+	const subject = t("auth.resetMail.subject", { appName });
+	const intro = escapeHtml(t("auth.resetMail.intro", { email: "__MAILFLARE_ACCOUNT__", appName })).replace("__MAILFLARE_ACCOUNT__", `<b>${escapeHtml(email)}</b>`);
+	const instructions = escapeHtml(t("auth.resetMail.instructions", { minutes }));
+	const safeLink = escapeHtml(link);
 	return {
 		subject: t("auth.resetMail.subject", { appName }),
 		text: [
@@ -19,7 +23,7 @@ export function buildPasswordResetEmail(
 			"",
 			ignore,
 		].join("\n"),
-		html: `<p>${t("auth.resetMail.intro", { email: `<b>${escapeHtml(email)}</b>`, appName: escapeHtml(appName) })}</p><p>${escapeHtml(t("auth.resetMail.instructions", { minutes }))}</p><p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p><p>${escapeHtml(ignore)}</p>`,
+		html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f1f5f9;color:#172033;font-family:Arial,Helvetica,sans-serif;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f5f9;"><tr><td align="center" style="padding:32px 12px;"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border:1px solid #dbe4ef;border-radius:20px;"><tr><td style="padding:28px 32px;background:#102347;color:#ffffff;border-radius:20px 20px 0 0;"><p style="margin:0;font-size:23px;font-weight:bold;">${escapeHtml(appName)}</p><p style="margin:6px 0 0;font-size:13px;color:#dbeafe;">${escapeHtml(subject)}</p></td></tr><tr><td style="padding:32px;"><h1 style="margin:0 0 18px;font-size:26px;line-height:1.3;color:#172033;">${escapeHtml(subject)}</h1><p style="font-size:15px;line-height:1.7;margin:0 0 18px;">${intro}</p><p style="font-size:15px;line-height:1.7;margin:0 0 24px;">${instructions}</p><table role="presentation" cellspacing="0" cellpadding="0"><tr><td bgcolor="#1d4ed8" style="border-radius:10px;"><a href="${safeLink}" style="display:inline-block;padding:15px 24px;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;">${escapeHtml(subject)}</a></td></tr></table><p style="margin:24px 0 0;font-size:12px;line-height:1.7;word-break:break-all;"><a href="${safeLink}" style="color:#1d4ed8;">${safeLink}</a></p><p style="margin:24px 0 0;padding:16px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;font-size:13px;line-height:1.7;color:#334155;">${escapeHtml(ignore)}</p></td></tr><tr><td style="border-top:1px solid #e2e8f0;padding:20px 32px;color:#64748b;font-size:12px;">${escapeHtml(appName)}</td></tr></table></td></tr></table></body></html>`,
 	};
 }
 

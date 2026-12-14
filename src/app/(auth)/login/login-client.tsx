@@ -293,14 +293,14 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
         </div>
         {error && <p id="login-error" role="alert" className="rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">{error}</p>}
         <TurnstileField resetSignal={turnstileReset} />
-        <Button type="submit" className="h-12 w-full rounded-xl font-semibold shadow-sm" disabled={loading}>
+        <Button type="submit" className="h-12 w-full rounded-xl font-semibold shadow-md" disabled={loading}>
           {loading ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : null}
           {loading ? t("auth.signingIn") : t("auth.signIn")}
           {!loading && <ArrowRight className="h-4 w-4" />}
         </Button>
         <div className="flex items-center gap-3 text-xs text-fg-muted"><span className="h-px flex-1 bg-line" />{t("passkey.or")}<span className="h-px flex-1 bg-line" /></div>
-        <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-line-strong bg-surface" disabled={loading} onClick={() => void onPasskey()}><KeyRound className="h-4 w-4" />{t("passkey.signIn")}</Button>
-        <details className="text-center">
+        <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-line-strong bg-surface-subtle" disabled={loading} onClick={() => void onPasskey()}><KeyRound className="h-4 w-4" />{t("passkey.signIn")}</Button>
+        <details className="rounded-xl border border-line bg-surface-subtle p-3 text-center">
           <summary className="cursor-pointer text-xs font-medium text-fg-muted underline underline-offset-2 hover:text-fg">{t("passkey.cantUse")}</summary>
           <p className="mt-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-start text-xs leading-5 text-fg-muted">{t("passkey.lostAllHint")}</p>
         </details>
