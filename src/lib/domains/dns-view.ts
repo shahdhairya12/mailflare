@@ -2,9 +2,10 @@ import { summariseDns, type DnsStatusSummary } from "@/lib/dns-status";
 import { auditDomainDns, type DomainDnsAudit } from "@/lib/domains/dns-audit";
 import { isInboundMxPublished } from "@/lib/domains/receiving-dns";
 import { getDomainDns, type DomainDnsView } from "@/lib/domains/service";
+import { CloudflareApiError } from "@/lib/cloudflare-api-error";
 import type { DomainRow } from "@/lib/domains/types";
 
-export type DomainDnsViewWithAudit = DomainDnsView & { audit: DomainDnsAudit };
+export type DomainDnsViewWithAudit = DomainDnsView & { audit: DomainDnsAudit; managementRestricted?: boolean };
 
 /** `saved` answers from the last check, when there is one, instead of looking DNS up again. */
 type DnsCheckOptions = { saved?: boolean };
@@ -43,7 +44,22 @@ export async function getDomainDnsView(
 		const saved = await readSaved<DomainDnsViewWithAudit>(env, domain, "view");
 		if (saved) return saved;
 	}
-	const dns = await getDomainDns(env, domain);
+	let dns: DomainDnsView;
+	try {
+		dns = await getDomainDns(env, domain);
+	} catch (error) {
+		if (!(error instanceof CloudflareApiError) || (error.status !== 401 && error.status !== 403)) throw error;
+		// The configured zone is not accessible with this runtime token. Public DNS is
+		// still independently observable; stored provider state is not a fresh API check.
+		const fallback: DomainDnsView = {
+			routing: { records: [], missing: [], status: "unverified" },
+			sending: [], sendingEnabled: domain.sendingEnabled,
+			...(domain.sendingProvider === "cloudflare" && domain.sendingSubdomainTag ? { dkimSelector: "cf-bounce" } : {}),
+		};
+		const audit = await auditDomainDns(domain.hostname, fallback, domain.sendingProvider);
+		// Never persist a partial management result: recheck must retry the real API.
+		return { ...fallback, audit, managementRestricted: true };
+	}
 	const audit = await auditDomainDns(domain.hostname, dns, domain.sendingProvider);
 	const view = { ...dns, audit };
 	await save(env, domain, "view", view);
@@ -82,8 +98,8 @@ export async function summariseDomainDns(
 			view.routing.records,
 			view.routing.missing,
 			view.sending,
-			domain.routingEnabled,
-			view.sendingEnabled,
+			view.managementRestricted ? false : domain.routingEnabled,
+			view.managementRestricted ? false : view.sendingEnabled,
 			view.audit,
 		),
 		sendingEnabled: view.sendingEnabled,

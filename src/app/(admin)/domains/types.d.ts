@@ -73,6 +73,7 @@ export type DomainDnsView = {
 	dkimSelector?: string;
 	sendingSubdomain?: { name: string; tag: string };
 	audit?: DomainDnsAudit;
+	managementRestricted?: boolean;
 	setup?: import("@/lib/domains/setup-snapshot-types").DomainSetupSnapshot;
 };
 
