@@ -22,6 +22,7 @@ import { MessageListRefreshButton } from "./message-list-refresh-button";
 import { useMessageListState } from "./message-list-state";
 import { MessageListPages } from "./message-list-pages";
 import { MessageListSkeleton } from "./message-list-skeleton";
+import { inboxWorkspaceCounts, senderMonogram } from "./inbox-workspace-utils";
 import type { MessageListPageData } from "./message-list-pages-types";
 import { getEmptyPageOffset } from "./page-offset";
 import { SwipeableRow } from "./swipeable-row";
@@ -139,6 +140,7 @@ function MessageListRowComponent({
 		[message, read, starred, threadUnread],
 	);
 	const unread = isMessageListRowUnread(rowMessage);
+	const premiumInbox = config.folder === "inbox" && !config.folderId;
 	const draggable = config.folder === "inbox" && message.direction === "inbound";
 	const party = getMessageParty(rowMessage, config.folder, currentAccountName, t);
 	const preview = getMessagePreview(rowMessage, config.folder, t);
@@ -208,24 +210,22 @@ function MessageListRowComponent({
 		const compactRow = (
 			<div
 				role={swipeable ? undefined : "listitem"}
-				className={`group relative grid grid-cols-[20px_minmax(0,1fr)] gap-3 border-l-2 px-4 py-3 bg-(--row-bg) transition-colors ${active || opening
-					? "border-l-blue-600 [--row-bg:var(--color-blue-50)]"
-					: selected
-						? "border-l-transparent [--row-bg:var(--color-neutral-50)]"
-						: "border-l-transparent [--row-bg:var(--color-white)] hover:[--row-bg:var(--color-neutral-50)] focus-within:[--row-bg:var(--color-neutral-50)]"
-					} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`}
+				className={clsx("group relative grid grid-cols-[20px_minmax(0,1fr)] gap-2 border-s-2 px-3 py-3 bg-(--row-bg) transition-colors motion-reduce:transition-none", active || opening ? "border-accent [--row-bg:var(--color-accent-selected)]" : selected ? "border-accent [--row-bg:var(--color-accent-tint)]" : unread && premiumInbox ? "border-accent [--row-bg:var(--color-accent-tint)] hover:[--row-bg:var(--color-accent-selected)]" : "border-transparent [--row-bg:var(--color-surface)] hover:[--row-bg:var(--color-surface-subtle)] focus-within:[--row-bg:var(--color-surface-subtle)]",draggable && "cursor-grab active:cursor-grabbing")}
 				draggable={draggable}
 				onDragStart={(event) => {
 					if (!draggable) return;
 					setMessageDragData(event.dataTransfer, { messageIds: dragMessageIds ?? message.threadMessageIds ?? [message.id] });
 				}}
 			>
+				<div className="flex flex-col items-center gap-2">
 				<Checkbox
 					checked={selected}
 					onChange={(event) => onSelectedChange(message.id, event.target.checked)}
 					className="mt-1 h-4 w-4 rounded border-neutral-300"
 					aria-label={t("list.selectFrom", { sender: party })}
 				/>
+				{premiumInbox && message.direction === "inbound" && <Button type="button" variant="ghost" size="sm" className="h-6 w-6 p-0" aria-label={t("message.star")} aria-pressed={starred} onClick={() => { void toggleMessageStar(message.id,!starred).then(result=>setStarred(result.starred)).catch(()=>alertDialog(t("message.error.star"))); }}><Icon className={clsx("h-3.5 w-3.5",starred?"fill-amber-400 text-amber-500":"text-fg-subtle")}/></Button>}
+				</div>
 				<Link
 					href={href}
 					onClick={config.folder === "drafts" ? undefined : onMessageNavigate}
@@ -235,33 +235,36 @@ function MessageListRowComponent({
 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
 					onTouchStart={config.folder === "drafts" ? undefined : navigation.prefetchNow}
 					aria-current={active ? "true" : undefined}
-					className="min-w-0"
+					className={clsx("min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-focus",premiumInbox&&"grid grid-cols-[auto_minmax(0,1fr)] gap-2")}
 				>
-					<span className="flex items-baseline justify-between gap-3">
+					{premiumInbox && <span aria-hidden="true" className="grid h-9 w-9 place-items-center rounded-xl bg-surface-strong text-xs font-semibold text-fg-body">{senderMonogram(party)}</span>}
+					<span className="min-w-0">
+					<span className="flex items-baseline justify-between gap-2">
 						<span className={clsx(unread && "font-semibold", getMessagePartyClassName(rowMessage, config.folder))}>
 							{unread && <span className="sr-only">{t("list.unread")} </span>}
 							{party}
 
 							{(message.threadCount ?? 1) > 1 && (
-								<span className="ml-2 text-xs font-normal text-neutral-500">{message.threadCount}</span>
+								<span className="ml-2 text-xs font-normal text-fg-muted">{message.threadCount}</span>
 							)}
 							<NoteBadge count={message.noteCount} className="ml-2" />
 							{promotionChip}
 						</span>
-						<span className={clsx(unread ? "font-medium" : "text-neutral-500", "shrink-0 text-[11px]", "flex flex-row items-center gap-2")}>
+						<span className={clsx(unread ? "font-medium" : "text-fg-muted", "shrink-0 text-[11px]", "flex flex-row items-center gap-2")}>
 							<OpenedIndicator count={message.openCount} />
 							{message.hasInvite && <Calendar04 role="img" aria-label={t("list.hasInvite")} className="inline-block align-text-bottom" size={12} />}
 							{message.scheduledAt ? formatScheduledSendTime(message.scheduledAt, t) : formatMessageListTimestamp(message.createdAt, todayKey)}
 						</span>
 					</span>
 					<span
-						className={`mt-1 block truncate text-sm ${unread ? "font-semibold text-neutral-900" : "text-neutral-700"
+						className={`mt-1 block truncate text-sm ${unread ? "font-semibold text-fg" : "text-fg-body"
 							}`}
 					>
 						{message.subject ?? t("list.noSubject")}
 					</span>
-					<span className="mt-0.5 block truncate text-xs leading-5 text-neutral-500">
+					<span className="mt-0.5 block truncate text-xs leading-5 text-fg-muted">
 						{preview}
+					</span>
 					</span>
 				</Link>
 				{showCompactRowActions && supportsRowActions(config.folder) && message.direction === "inbound" && (
@@ -301,8 +304,7 @@ function MessageListRowComponent({
 	}
 
 	const className =
-		`group relative grid min-h-12 w-full grid-cols-[24px_32px_minmax(160px,80px)_1fr_auto] items-center gap-3 px-6 text-left text-sm hover:z-10 hover:bg-[#f2f6fc] hover:shadow-sm has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-blue-600 ${active || selected || opening ? "bg-blue-50" : ""
-		} ${draggable ? "cursor-grab active:cursor-grabbing" : ""}`;
+		clsx("group relative grid min-h-12 w-full grid-cols-[20px_28px_minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-3 px-4 text-start text-sm hover:z-10 hover:bg-canvas-hover has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset has-[a:focus-visible]:ring-focus",premiumInbox&&"min-h-[64px] border-s-2 border-transparent py-2",active||selected||opening?"bg-accent-selected":premiumInbox&&unread?"border-accent bg-accent-tint":"",draggable&&"cursor-grab active:cursor-grabbing");
 	const content = (
 		<>
 			{config.folder === "inbox" && message.direction === "inbound" && (
@@ -318,24 +320,24 @@ function MessageListRowComponent({
 						aria-label={t("message.star")}
 						aria-pressed={starred}
 					>
-						<Icon className={`h-4 w-4 ${starred ? "fill-amber-400 text-amber-400" : "text-neutral-300"}`} />
+						<Icon className={`h-4 w-4 ${starred ? "fill-amber-400 text-amber-400" : "text-fg-subtle"}`} />
 					</Button>
 				</Tooltip>
 			)}
 			{(config.folder !== "inbox" || message.direction !== "inbound") && (
-				<Icon className="h-4 w-4 text-neutral-300" />
+				<Icon className="h-4 w-4 text-fg-subtle" />
 			)}
-			<span className={clsx(unread && "font-semibold", getMessagePartyClassName(rowMessage, config.folder))}>
+			<span className="flex min-w-0 items-center gap-2">{premiumInbox&&<span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-surface-strong text-xs font-semibold text-fg-body">{senderMonogram(party)}</span>}<span className={clsx("min-w-0",unread && "font-semibold", getMessagePartyClassName(rowMessage, config.folder))}>
 				{unread && <span className="sr-only">{t("list.unread")} </span>}
 				{party}
 
 				{(message.threadCount ?? 1) > 1 && (
-					<span className="ml-2 text-xs text-neutral-500">{message.threadCount}</span>
+					<span className="ml-2 text-xs text-fg-muted">{message.threadCount}</span>
 				)}
-			</span>
-			<span className="flex min-w-0 items-center text-neutral-700">
+			</span></span>
+			<span className="flex min-w-0 items-center text-fg-body">
 				{/* A fixed slot keeps every subject aligned, with or without notes. */}
-				<span className="w-11 shrink-0">
+				<span className={clsx("shrink-0",premiumInbox?"w-7":"w-11")}>
 					{message.noteCount ? <MessageNotesPopover messageId={message.id} count={message.noteCount} preview={message.notePreview} /> : null}
 				</span>
 				<Link
@@ -347,18 +349,18 @@ function MessageListRowComponent({
 					onBlur={config.folder === "drafts" ? undefined : navigation.cancelPrefetch}
 					onTouchStart={config.folder === "drafts" ? undefined : navigation.prefetchNow}
 					aria-current={active ? "true" : undefined}
-					className="min-w-0 truncate focus-visible:outline-none after:absolute after:inset-0"
+					className={clsx("min-w-0 truncate focus-visible:outline-none after:absolute after:inset-0",premiumInbox&&"flex flex-col gap-1")}
 				>
-					<span className={unread ? "font-semibold text-neutral-900" : ""}>
+					<span className={clsx("truncate",unread?"font-semibold text-fg":"text-fg-body")}>
 						{rowMessage.subject ?? t("list.noSubject")}
 					</span>
-					<span className="text-neutral-500"> - {getMessagePreview(rowMessage, config.folder, t)}</span>
+					<span className="truncate text-xs text-fg-muted">{!premiumInbox&&" - "}{getMessagePreview(rowMessage, config.folder, t)}</span>
 				</Link>
 				{promotionChip}
 			</span>
 			<time
 				dateTime={message.createdAt}
-				className={`min-w-[96px] whitespace-nowrap text-right text-xs group-hover:opacity-0 ${unread ? "font-semibold text-neutral-800" : "text-neutral-500"
+				className={`min-w-[96px] whitespace-nowrap text-right text-xs group-hover:opacity-0 ${unread ? "font-semibold text-fg" : "text-fg-muted"
 					}`}
 			>
 				<OpenedIndicator count={message.openCount} />
@@ -523,6 +525,8 @@ export function MessageFolderPage({
 		: counts.folders[config.folder];
 	const titleTotal = folderCount?.total ?? total;
 	const titleUnread = folderCount?.unread ?? 0;
+	const premiumInbox = config.folder === "inbox" && !config.folderId;
+	const workspaceCounts = inboxWorkspaceCounts(counts.folders,countsLoading || mailboxesLoading);
 	const mailboxAddress = getMailboxAddress(selectedMailbox);
 	const currentAccountName = selectedMailbox?.displayName ?? selectedMailbox?.localPart;
 	const selectedIds = useMemo(
@@ -758,8 +762,9 @@ export function MessageFolderPage({
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
+			{premiumInbox && <div className="shrink-0 border-b border-line bg-surface px-3 py-3 sm:px-4"><div className="flex min-w-0 items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><Mail size={21}/></span><div className="min-w-0 flex-1">{selectedMessageId?<h2 className="truncate text-xl font-semibold tracking-tight text-fg">{title}</h2>:<h1 className="truncate text-xl font-semibold tracking-tight text-fg">{title}</h1>}<p className="truncate text-xs text-fg-muted" title={mailboxAddress??undefined}>{mailboxAddress??t("navigation.inbox")}</p></div><Link href="/compose" className="shrink-0 rounded-xl bg-primary px-3 py-2 text-xs font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus">{t("navigation.compose")}</Link></div><div className="mt-3 grid grid-cols-3 gap-2"><button type="button" onClick={()=>setUnreadOnly(current=>!current)} aria-pressed={unreadOnly} className={clsx("min-w-0 rounded-xl border p-2 text-start focus-visible:outline-2 focus-visible:outline-focus",unreadOnly?"border-accent bg-accent-tint":"border-line bg-surface-subtle hover:bg-surface-muted")}><span className="block truncate text-[11px] text-fg-muted">{t("list.unread")}</span><span className="block text-lg font-semibold tabular-nums text-fg">{workspaceCounts.unread??"—"}</span></button><Link href="/starred" className="min-w-0 rounded-xl border border-line bg-surface-subtle p-2 hover:bg-surface-muted"><span className="block truncate text-[11px] text-fg-muted">{t("navigation.starred")}</span><span className="block text-lg font-semibold tabular-nums text-fg">{workspaceCounts.starred??"—"}</span></Link><Link href="/scheduled" className="min-w-0 rounded-xl border border-line bg-surface-subtle p-2 hover:bg-surface-muted"><span className="block truncate text-[11px] text-fg-muted">{t("navigation.scheduled")}</span><span className="block text-lg font-semibold tabular-nums text-fg">{workspaceCounts.scheduled??"—"}</span></Link></div></div>}
 			<div className={`flex h-12 shrink-0 items-center justify-between border-b border-line bg-surface-subtle ${compact ? "px-4" : "px-4.5 md:px-6"}`}>
-				{selectedMessageId ? <h2 className="sr-only">{title}</h2> : <h1 className="sr-only">{title}</h1>}
+				{!premiumInbox && (selectedMessageId ? <h2 className="sr-only">{title}</h2> : <h1 className="sr-only">{title}</h1>)}
 				<div className="flex min-w-0 flex-1 items-center gap-2">
 					<Tooltip label={t("list.selectAll")}>
 						<Checkbox
@@ -781,16 +786,16 @@ export function MessageFolderPage({
 							folder={config.folderId ? undefined : config.folder}
 						/>
 					) : (
-						(compact || isMobile) && (
+						(!premiumInbox && (compact || isMobile)) && (
 							<p aria-hidden="true" className="min-w-0 truncate font-semibold text-fg pl-1">{title}</p>
 						)
 					)}
 					{refreshButton}
 				</div>
 				{(selectedIds.length === 0 || compact) && (
-					<div className="flex shrink-0 items-center gap-1 pl-2 text-neutral-500">
+					<div className="flex shrink-0 items-center gap-1 pl-2 text-fg-muted">
 						{!(isLoading && messageTotal === 0) && (
-							<span className="text-xs text-neutral-500 whitespace-nowrap">
+							<span className="text-xs text-fg-muted whitespace-nowrap">
 								{messageTotal === 1 ? t("list.totalOne") : t("list.total", { total: messageTotal })}
 							</span>
 						)}
@@ -829,7 +834,7 @@ export function MessageFolderPage({
 									aria-label={t("list.showUnreadOnly")}
 									aria-pressed={unreadOnly}
 									onClick={() => setUnreadOnly((current) => !current)}
-									className={unreadOnly ? "text-blue-700 before:scale-100 before:bg-blue-100 before:opacity-100" : undefined}
+									className={unreadOnly ? "text-accent-strong before:scale-100 before:bg-accent-selected before:opacity-100" : undefined}
 								>
 									<ListFilter className="h-4 w-4" />
 								</Button>
@@ -884,7 +889,7 @@ export function MessageFolderPage({
 				</div>
 				{isLoading && messages.length === 0 && <MessageListSkeleton compact={compact || isMobile} />}
 				{!isLoading && messages.length === 0 && promotionsOff && (
-					<p className="px-6 py-4 text-sm text-neutral-500">
+					<p className="px-6 py-4 text-sm text-fg-muted">
 						{t("folder.empty.promotionsOff")}{" "}
 						<Link href="?settings=inbox" className="font-medium text-blue-700 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">
 							{t("folder.empty.promotionsOffLink")}
@@ -892,9 +897,7 @@ export function MessageFolderPage({
 					</p>
 				)}
 				{!isLoading && messages.length === 0 && !promotionsOff && (
-					<p className="px-6 py-4 text-sm text-neutral-500">
-						{hasActiveFilters ? t("list.noMatch") : config.emptyTextKey ? t(config.emptyTextKey) : config.emptyText}
-					</p>
+					<div className="flex flex-col items-center gap-3 px-5 py-12 text-center"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-accent-tint text-accent-strong"><MailOpen size={25}/></span><p className="text-sm font-medium text-fg-secondary">{hasActiveFilters || unreadOnly ? t("list.noMatch") : config.emptyTextKey ? t(config.emptyTextKey) : config.emptyText}</p>{unreadOnly&&<Button variant="outline" size="sm" onClick={()=>setUnreadOnly(false)}>{t("navigation.inbox")}</Button>}</div>
 				)}
 			</div>
 		</div>

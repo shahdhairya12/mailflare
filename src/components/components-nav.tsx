@@ -45,7 +45,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
   if (!Icon) return null;
   const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
   const classes = cn(
-    "flex h-9 items-center gap-3 rounded-e-xl text-sm text-fg-body transition-colors max-md:min-h-11 max-md:text-base",
+    "flex h-10 items-center gap-3 rounded-xl text-sm text-fg-body transition-colors max-md:min-h-11 max-md:text-base",
     minimal && "relative mx-auto w-10 justify-center rounded-full px-0",
     active ? cn("bg-accent-selected text-accent-strong", boldActive && "font-semibold") : "hover:bg-surface-muted",
     onEdit && "group-hover/nav:bg-surface-muted",
@@ -82,7 +82,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
         variant="ghost"
         size="icon"
         onClick={() => openComposer()}
-        className={cn(!minimal && "ml-3", classes)}
+        className={cn(!minimal && "mx-3 w-[calc(100%-1.5rem)] justify-center", classes)}
         aria-label={minimal ? link.label : undefined}
         {...dropProps}
       >
@@ -125,7 +125,7 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
       onFocus={prefetch}
       aria-current={active ? "page" : undefined}
       aria-label={minimal ? (typeof link.count === "number" && link.count > 0 ? `${link.label}, ${link.count}` : link.label) : undefined}
-      className={cn(!minimal && "pl-6", classes, onEdit && !minimal && !link.count && "[@media(hover:hover)]:pr-11")}
+      className={cn(!minimal && "mx-2 pl-4", classes, onEdit && !minimal && !link.count && "[@media(hover:hover)]:pr-11")}
       {...dropProps}
     >
       <Icon
@@ -137,12 +137,12 @@ export function NavItem({ link, iconClassName, labelClassName, wrap, onEdit, edi
       />
       {!minimal && <span className={cn("flex-1", wrap && "min-w-0 break-words leading-5 max-md:leading-6", labelClassName, typeof link.count === "number" && link.count > 0 && "font-semibold")}>{link.label}</span>}
       {!minimal && typeof link.count === "number" && link.count > 0 && (
-        <span className={cn("ml-auto mr-3 rounded-full px-2 py-0.5 text-sm font-semibold text-neutral-700", wrap && "shrink-0 py-0 leading-5", onEdit && "[@media(hover:hover)]:group-focus-within/nav:invisible [@media(hover:hover)]:group-hover/nav:invisible")}>
+        <span className={cn("ml-auto mr-3 rounded-full px-2 py-0.5 text-xs font-semibold text-accent-strong bg-accent-tint", wrap && "shrink-0 py-0 leading-5", onEdit && "[@media(hover:hover)]:group-focus-within/nav:invisible [@media(hover:hover)]:group-hover/nav:invisible")}>
           {link.count > 99 ? "99+" : link.count}
         </span>
       )}
       {minimal && typeof link.count === "number" && link.count > 0 && (
-        <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-blue-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+        <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-on-fill">
           {link.count > 99 ? "99+" : link.count}
         </span>
       )}
