@@ -19,7 +19,7 @@ const sections = [
 export default function LegalPage() {
   return (
     <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
-      <PublicHeader appName="Mail" iconUrl="/mail-brand-icon.webp" current="legal" actions={<Button asChild className="rounded-xl"><Link href="/login">Sign in<ArrowRight className="h-4 w-4" /></Link></Button>} />
+      <PublicHeader current="legal" actions={<Button asChild className="rounded-xl"><Link href="/login">Sign in<ArrowRight className="h-4 w-4" /></Link></Button>} />
       <main className="flex-1">
         <section className="border-b border-line bg-accent-surface">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-4 py-12 sm:px-8">

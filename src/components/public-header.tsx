@@ -1,30 +1,45 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { ArrowLeft, ShieldCheck } from "@/components/icons";
+import { useBranding } from "./branding-provider";
 import { MailWordmark } from "./mail-wordmark";
 
 type PublicHeaderProps = {
-  appName: string;
-  iconUrl: string;
+  appName?: string;
+  iconUrl?: string;
   homeLabel?: string;
-  current?: "home" | "legal";
+  current?: "home" | "about" | "legal" | "auth";
   actions?: ReactNode;
 };
 
+const links = [
+  { href: "/#features", label: "Features" },
+  { href: "/#how-it-works", label: "Experience" },
+  { href: "/#faq", label: "Help" },
+  { href: "/about", label: "About" },
+  { href: "/legal", label: "Legal" },
+];
+
 export function PublicHeader({ appName, iconUrl, homeLabel, current = "home", actions }: PublicHeaderProps) {
-  const links = [
-    { href: "/#features", label: "Features" },
-    { href: "/#how-it-works", label: "Experience" },
-    { href: "/#faq", label: "Help" },
-    { href: "/legal", label: "Legal" },
-  ];
+  const branding = useBranding();
+  const auth = current === "auth";
   return (
-    <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
-        <MailWordmark appName={appName} iconUrl={iconUrl} homeLabel={homeLabel} />
-        <nav aria-label="Main navigation" className="order-3 flex w-full flex-wrap items-center justify-center gap-1 border-t border-line pt-3 lg:order-none lg:w-auto lg:border-0 lg:pt-0">
-          {links.map(link => <Link key={link.href} href={link.href} aria-current={current === "legal" && link.href === "/legal" ? "page" : undefined} className={`rounded-xl px-3 py-2 text-sm font-medium transition-colors duration-200 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus ${current === "legal" && link.href === "/legal" ? "bg-accent-tint text-accent-strong" : "text-fg-secondary"}`}>{link.label}</Link>)}
-        </nav>
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+    <header data-public-header="v2" className="relative z-20 shrink-0 border-b border-line bg-surface">
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3 px-4 py-4 sm:px-8 lg:flex lg:justify-between lg:gap-6">
+        <MailWordmark appName={appName ?? branding.appName} iconUrl={iconUrl ?? branding.iconUrl} homeLabel={homeLabel} />
+        {!auth && <nav aria-label="Main navigation" className="order-3 col-span-2 flex min-w-0 flex-wrap items-center justify-center gap-1 rounded-2xl border border-line bg-surface-subtle p-1.5 lg:order-none lg:flex-nowrap">
+          {links.map(link => {
+            const active = (current === "legal" && link.href === "/legal") || (current === "about" && link.href === "/about");
+            return <Link key={link.href} href={link.href} aria-current={active ? "page" : undefined} className={`whitespace-nowrap rounded-xl px-3 py-2.5 text-xs font-semibold transition-colors hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-focus sm:text-sm ${active ? "bg-surface text-accent-strong shadow-sm" : "text-fg-secondary"}`}>{link.label}</Link>;
+          })}
+        </nav>}
+        {auth && <div className="hidden items-center gap-2 text-xs font-medium text-fg-muted lg:flex"><ShieldCheck className="h-4 w-4 text-accent"/>Account access</div>}
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
+          {auth && <Link href="/" aria-label="Back to home" className="inline-flex items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-medium text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus"><ArrowLeft className="h-4 w-4"/><span className="hidden sm:inline">Home</span></Link>}
+          {actions}
+        </div>
       </div>
     </header>
   );

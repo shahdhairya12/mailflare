@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { ArrowLeft, Mail, ShieldCheck, KeyRound } from "@/components/icons";
+import { Mail, ShieldCheck, KeyRound } from "@/components/icons";
 import { useBranding } from "@/components/branding-provider";
 import { LanguageSelector } from "@/components/language-selector";
 import { SiteFooter } from "@/components/site-footer";
+import { PublicHeader } from "@/components/public-header";
 import type { AuthShellProps } from "./types";
 
 export function AuthShell({ icon: Icon, title, description, children, footer, steps }: AuthShellProps) {
@@ -15,16 +15,7 @@ export function AuthShell({ icon: Icon, title, description, children, footer, st
 
   return (
     <div className="safe-area flex min-h-dvh flex-col bg-canvas text-fg">
-      <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-8">
-        <Link href="/" className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-2 focus-visible:outline-focus">
-          {failedIcon === branding.iconUrl ? <Icon className="h-10 w-10 shrink-0 text-accent" /> : <img src={branding.iconUrl} width={44} height={44} alt="" onError={() => setFailedIcon(branding.iconUrl)} className="shrink-0 rounded-xl object-contain" />}
-          <span className="min-w-0"><span className="block truncate text-xl font-semibold tracking-tight">{branding.appName}</span><span className="block text-xs text-fg-muted">By Shah Dhairya</span></span>
-        </Link>
-        <div className="flex items-center gap-3">
-          <Link href="/" aria-label="Back to home" className="flex items-center gap-2 rounded-lg text-xs font-medium text-fg-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"><ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Home</span></Link>
-          <LanguageSelector variant="text" />
-        </div>
-      </header>
+      <PublicHeader current="auth" appName={branding.appName} iconUrl={branding.iconUrl} actions={<LanguageSelector variant="text" />} />
       <main className="mx-auto grid w-full max-w-7xl flex-1 items-stretch gap-6 px-4 pb-8 pt-2 sm:px-8 lg:grid-cols-2 lg:gap-10 lg:pb-12">
         <section aria-label="Mail workspace" className="relative hidden min-w-0 flex-col justify-between overflow-hidden rounded-3xl border border-line bg-accent-surface p-10 lg:order-2 lg:flex">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -60,7 +51,7 @@ export function AuthShell({ icon: Icon, title, description, children, footer, st
           </div>
         </section>
       </main>
-      <SiteFooter />
+      <SiteFooter compact />
     </div>
   );
 }

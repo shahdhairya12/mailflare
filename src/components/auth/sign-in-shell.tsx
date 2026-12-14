@@ -1,23 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Globe2, KeyRound, Mail, ShieldCheck } from "@/components/icons";
+import { Globe2, KeyRound, Mail, ShieldCheck } from "@/components/icons";
 import { useBranding } from "@/components/branding-provider";
 import { LanguageSelector } from "@/components/language-selector";
 import { SiteFooter } from "@/components/site-footer";
-import { MailWordmark } from "@/components/mail-wordmark";
+import { PublicHeader } from "@/components/public-header";
 import type { AuthShellProps } from "./types";
 
 export function SignInShell({ icon: Icon, title, description, children, footer, steps }: AuthShellProps) {
   const branding = useBranding();
   return (
     <div className="safe-area flex min-h-dvh flex-col bg-canvas text-fg" data-auth-workspace="v2">
-      <header className="border-b border-line bg-surface">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8">
-          <MailWordmark appName={branding.appName} iconUrl={branding.iconUrl} />
-          <div className="flex items-center gap-3"><Link href="/" className="inline-flex items-center gap-2 rounded-lg text-sm font-medium text-fg-secondary hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"><ArrowLeft className="h-4 w-4" />Home</Link><LanguageSelector variant="text" /></div>
-        </div>
-      </header>
+      <PublicHeader current="auth" appName={branding.appName} iconUrl={branding.iconUrl} actions={<LanguageSelector variant="text" />} />
       <main className="mx-auto grid w-full max-w-7xl flex-1 items-center gap-8 px-4 py-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14 lg:py-12">
         <section className="relative isolate hidden min-w-0 overflow-hidden rounded-3xl border border-line bg-linear-to-br from-accent-tint via-accent-surface to-surface p-10 lg:block">
           <div aria-hidden="true" className="absolute -end-24 -top-24 -z-10 h-96 w-96 rounded-full border border-line-strong opacity-40"/>

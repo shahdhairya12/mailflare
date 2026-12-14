@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "About | Mail" };
 export default function AboutPage() {
   return (
     <div className="safe-area min-h-dvh flex flex-col bg-canvas text-fg">
-      <PublicHeader appName="Mail" iconUrl="/mail-brand-icon.webp" actions={<Button asChild className="rounded-xl"><Link href="/login">Sign in<ArrowRight className="h-4 w-4" /></Link></Button>} />
+      <PublicHeader current="about" actions={<Button asChild className="rounded-xl"><Link href="/login">Sign in<ArrowRight className="h-4 w-4" /></Link></Button>} />
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-10 sm:px-8">
         <section className="grid items-center gap-8 rounded-3xl border border-line bg-accent-surface p-6 sm:p-10 lg:grid-cols-2">
           <div><p className="text-xs font-semibold uppercase tracking-wide text-accent-strong">About Mail</p><h1 className="mt-3 text-4xl font-semibold tracking-tight">An independent workspace for meaningful communication.</h1><p className="mt-4 max-w-xl text-sm leading-7 text-fg-secondary">Mail by Shah Dhairya is an independently customized and self-hosted email workspace, designed to bring everyday conversations, identity and collaboration together.</p><Button variant="outline" asChild className="mt-6"><Link href="/legal">Legal information<ArrowRight className="h-4 w-4" /></Link></Button></div>
