@@ -395,11 +395,11 @@ export default function DomainsPage() {
   const stats=domainOverview(items,data?.dns??{});
   const visible=filterDomains(items,data?.dns??{},search,filter,sort);
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+    <div data-admin-workspace="domains" className="min-w-0 space-y-6 pb-6">
+      <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8">
         <div className="min-w-0 flex-1">
-          <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent-strong">MAIL · Domain infrastructure</p>
-          <h1 className="text-2xl font-semibold text-fg md:text-3xl">{t("domains.title")}</h1>
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Globe2 className="h-4 w-4" aria-hidden="true" />Domain infrastructure</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("domains.title")}</h1>
           <p className="mt-1 text-sm text-fg-muted">
             {platform.runtime === "vercel" && !managesDns
               ? t("domains.addDescriptionServer")
@@ -560,15 +560,15 @@ export default function DomainsPage() {
         {label:"Sending",value:stats.sending,detail:"Provider selected",icon:Mail},
         {label:"Needs attention",value:stats.attention,detail:"Known setup issues",icon:AlertTriangle}
       ]}/>
-      <section className="space-y-3">
-        <div className="rounded-2xl border border-line bg-surface p-3 sm:p-4">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold text-fg">Domain directory</h2><p className="text-xs text-fg-muted">{isLoading||isError?"Domain records":visible.length+" of "+stats.total+" domains · "+stats.receiving+" receiving providers selected"}</p></div><Button type="button" size="sm" variant="outline" disabled={isFetching} onClick={()=>void refetch()}><RefreshCw className={`h-4 w-4 ${isFetching?"animate-spin":""}`}/>Refresh</Button></div>
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold tracking-tight text-fg">Domain directory</h2><p className="text-xs text-fg-muted">{isLoading||isError?"Domain records":visible.length+" of "+stats.total+" domains · "+stats.receiving+" receiving providers selected"}</p></div><Button type="button" size="sm" variant="outline" disabled={isFetching} onClick={()=>void refetch()}><RefreshCw className={`h-4 w-4 ${isFetching?"animate-spin":""}`}/>Refresh</Button></div>
           <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-[12rem] flex-1"><Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-fg-muted"/><Input aria-label="Search domains" placeholder="Search domain name" className="ps-9" value={search} onChange={e=>setSearch(e.target.value)}/></div>
           <Select aria-label="Filter domains" value={filter} onChange={e=>setFilter(e.target.value as DomainFilter)}><option value="all">All domains</option><option value="active">Active</option><option value="attention">Needs attention</option><option value="sending">Sending provider selected</option><option value="receiving">Receiving provider selected</option></Select>
           <Select aria-label="Sort domains" value={sort} onChange={e=>setSort(e.target.value as DomainSort)}><option value="primary">Primary first</option><option value="name">Name A–Z</option><option value="attention">Needs attention first</option></Select></div>
         </div>
         {isLoading?<SectionRowSkeleton/>:isError?<div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong">Unable to load domains. <Button type="button" variant="outline" size="sm" onClick={()=>void refetch()}>Retry</Button></div>:visible.length===0?<div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center"><Globe2 className="mx-auto mb-3 h-8 w-8 text-fg-muted"/><p className="font-medium text-fg">{stats.total===0?t("domains.none"):"No matching domains"}</p><p className="mt-1 text-sm text-fg-muted">{stats.total===0?"Connect a domain to configure mail delivery.":"Try a different search or reset your filters."}</p><Button type="button" variant="outline" className="mt-4" onClick={()=>{if(stats.total===0)setCreateOpen(true);else{setSearch("");setFilter("all");setSort("primary");}}}>{stats.total===0?t("domains.new"):"Reset filters"}</Button></div>:null}
-        {!isLoading&&!isError&&visible.length>0&&<List className="gap-3">
+        {!isLoading&&!isError&&visible.length>0&&<List className="gap-4">
           {visible.map((d) => {
             const dns = data?.dns?.[d.id];
             return (

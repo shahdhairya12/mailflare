@@ -178,7 +178,7 @@ export function DomainRouting({ domain }: DomainRoutingProps = {}) {
 			) : (
 				<div className="space-y-3">
 					<AdminWorkspaceOverview loading={loading} unavailable={rules.isError} metrics={[{label:"Rules",value:summary.total,detail:"Selected domain",icon:Inbox},{label:"Enabled",value:summary.enabled,detail:"Active rule configuration",icon:ShieldCheck},{label:"Reject rules",value:summary.blocked,detail:"Blocking configuration",icon:Ban},{label:"Forwarding rules",value:summary.forwarding,detail:"Forwarding configuration",icon:Forward}]}/>
-					<div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface p-3"><Input className="min-w-[12rem] flex-1" aria-label="Search routing rules" placeholder="Search rule, condition or destination" value={ruleSearch} onChange={e=>setRuleSearch(e.target.value)}/><RoutingRuleSelect aria-label="Filter routing rules" value={ruleFilter} onChange={e=>setRuleFilter(e.target.value)}><option value="all">All rules</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></RoutingRuleSelect></div>
+					<div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-muted p-3 sm:p-4"><Input className="min-w-[12rem] flex-1" aria-label="Search routing rules" placeholder="Search rule, condition or destination" value={ruleSearch} onChange={e=>setRuleSearch(e.target.value)}/><RoutingRuleSelect aria-label="Filter routing rules" value={ruleFilter} onChange={e=>setRuleFilter(e.target.value)}><option value="all">All rules</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option></RoutingRuleSelect></div>
 					{rules.isError&&<div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong">{rules.error.message} <Button type="button" size="sm" variant="outline" onClick={()=>void rules.refetch()}>Retry</Button></div>}
 					{!rules.isError&&<>
 					{!loading&&<p className="text-xs text-fg-muted">{shownRules.length} of {summary.total} rules</p>}
@@ -490,7 +490,7 @@ function RuleSection({
 						return (
 							<div
 								key={rule.id}
-								className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-subtle p-3"
+								className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface p-4"
 							>
 								<span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-tint text-accent-strong"><Icon className="h-4 w-4"/></span>
 								<div className="min-w-0 flex-1">

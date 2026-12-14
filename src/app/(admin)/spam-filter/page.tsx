@@ -65,13 +65,14 @@ export default function SpamFilterSettingsPage() {
 			.finally(() => setAgeSaving(false));
 	}
 
-	return <div className="space-y-5">
-		<div className="rounded-2xl border border-line bg-surface p-4 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs font-semibold uppercase tracking-wider text-accent-strong">MAIL · Threat protection</p><Button type="button" variant="outline" size="sm" disabled={refreshing||brandSaving||ageSaving||(settings!==null&&brandText!==formatBrandLines(settings.brands))} onClick={()=>{setRefreshing(true);setRevision(n=>n+1);}}><RefreshCw className={`h-4 w-4 ${refreshing?"animate-spin":""}`}/>Refresh</Button></div><h1 className="text-2xl md:text-3xl font-medium text-fg">{t("spamFilter.title")}</h1><p className="mt-2 text-sm text-fg-muted">{t("spamFilter.description")}</p></div>
+	return <div data-admin-workspace="spam-filter" className="min-w-0 space-y-6 pb-6">
+		<div className="rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8"><div className="flex flex-wrap items-center justify-between gap-3"><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Threat protection</p><Button type="button" variant="outline" size="sm" disabled={refreshing||brandSaving||ageSaving||(settings!==null&&brandText!==formatBrandLines(settings.brands))} onClick={()=>{setRefreshing(true);setRevision(n=>n+1);}}><RefreshCw className={`h-4 w-4 ${refreshing?"animate-spin":""}`}/>Refresh</Button></div><h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("spamFilter.title")}</h1><p className="mt-2 text-sm text-fg-muted">{t("spamFilter.description")}</p></div>
 		{loadError && <div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong">{loadError} <Button variant="outline" size="sm" onClick={()=>{setRefreshing(true);setRevision(n=>n+1);}}>Retry</Button></div>}
 		<AdminWorkspaceOverview loading={!settings&&!loadError} unavailable={!!loadError||!settings?.available} metrics={[{label:"Blocklist keys",value:Number(!!settings?.spamhaus.source)+Number(!!settings?.abusech.source),detail:"Configured sources (of 2)",icon:ShieldCheck},{label:"Domain age",value:Number(!!settings?.domainAge&&!settings?.domainAgeForcedOff),detail:settings?.domainAge&&!settings.domainAgeForcedOff?"Lookup enabled":"Lookup not enabled",icon:Globe2},{label:"Custom brands",value:settings?.brands.length??0,detail:"Saved impersonation entries",icon:ShieldCheck},{label:"Invalid draft lines",value:parsedBrands.invalidLines.length,detail:"Brand editor validation",icon:AlertTriangle}]}/>
 		{settings && !settings.available && <p role="status" className="rounded-xl bg-warning-tint p-4 text-sm text-warning">{t("spamFilter.needsUpdate")}</p>}
 
-		<Card className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+		<div className="grid min-w-0 gap-4 xl:grid-cols-2 xl:items-start">
+		<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5 xl:row-span-2">
 			<CardHeader className="py-0"><CardTitle>{t("spamFilter.blocklists")}</CardTitle><CardDescription>{t("spamFilter.blocklistsHint")}</CardDescription></CardHeader>
 			<CardContent className="space-y-6 pt-6">
 				<KeyRow field="spamhausDqsKey" envName="SPAMHAUS_DQS_KEY" title={t("spamFilter.spamhaus")} hint={t("spamFilter.spamhausHint")} signupUrl={SPAMHAUS_SIGNUP_URL} source={settings?.spamhaus.source ?? null} disabled={!editable} onSaved={setSettings} />
@@ -79,7 +80,7 @@ export default function SpamFilterSettingsPage() {
 			</CardContent>
 		</Card>
 
-		<Card className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+		<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
 			<CardContent className="flex items-center justify-between gap-4 p-0">
 				<div><p className="font-medium text-fg">{t("spamFilter.domainAge")}</p><p className="mt-1 text-sm text-fg-muted">{t("spamFilter.domainAgeHint")}</p>{settings?.domainAgeForcedOff && <p className="mt-1 text-sm text-warning">{t("spamFilter.domainAgeForcedOff")}</p>}</div>
 				<Switch checked={Boolean(settings?.domainAge && !settings.domainAgeForcedOff)} disabled={!editable || ageSaving || settings?.domainAgeForcedOff} onCheckedChange={toggleDomainAge} aria-label={t("spamFilter.domainAge")} />
@@ -87,7 +88,7 @@ export default function SpamFilterSettingsPage() {
 			{ageStatus && <p role="status" className="mt-3 text-sm text-danger-strong">{ageStatus}</p>}
 		</Card>
 
-		<Card className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+		<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
 			<CardHeader className="py-0"><CardTitle>{t("spamFilter.brands")}</CardTitle><CardDescription>{t("spamFilter.brandsHint")}</CardDescription></CardHeader>
 			<CardContent className="pt-6"><form onSubmit={saveBrands} className="space-y-4">
 				<div className="space-y-2">
@@ -101,6 +102,7 @@ export default function SpamFilterSettingsPage() {
 				<Button type="submit" disabled={!editable || brandSaving || parsedBrands.invalidLines.length > 0 || brandText===formatBrandLines(settings?.brands??[])}>{brandSaving ? t("common.saving") : t("spamFilter.saveBrands")}</Button>
 			</form></CardContent>
 		</Card>
+		</div>
 	</div>;
 }
 
@@ -133,13 +135,13 @@ function KeyRow({ field, envName, title, hint, signupUrl, source, disabled, onSa
 	}
 
 	const sourceText = source === "settings" ? t("spamFilter.keySaved") : source === "env" ? t("spamFilter.keyFromEnv", { name: envName }) : t("spamFilter.keyMissing");
-	return <form className="space-y-3 rounded-xl border border-line bg-surface-subtle p-3 sm:p-4" onSubmit={(event) => { event.preventDefault(); if (value.trim()) void save(value.trim()); }}>
+	return <form className="space-y-4 rounded-xl border border-line bg-surface-subtle p-4 sm:p-5" onSubmit={(event) => { event.preventDefault(); if (value.trim()) void save(value.trim()); }}>
 		<div className="flex flex-wrap items-baseline justify-between gap-2">
 			<Label htmlFor={inputId} className="font-medium">{title}</Label>
 			<a href={signupUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-medium text-accent-strong hover:underline">{t("spamFilter.getKey")}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /></a>
 		</div>
 		<p className="text-sm text-fg-muted">{hint}</p>
-		<p className={source ? "text-sm text-success" : "text-sm text-fg-muted"}>{sourceText}</p>
+		<p className={source ? "inline-flex rounded-full bg-surface px-3 py-1.5 text-xs font-semibold text-success" : "inline-flex rounded-full bg-surface px-3 py-1.5 text-xs font-medium text-fg-muted"}>{sourceText}</p>
 		<div className="flex flex-wrap gap-2">
 			<Input id={inputId} type="password" autoComplete="off" spellCheck={false} value={value} onChange={(event) => setValue(event.target.value)} disabled={disabled || saving} placeholder={source ? t("spamFilter.keyReplacePlaceholder") : t("spamFilter.keyPlaceholder")} className="max-w-md flex-1" />
 			<Button type="submit" disabled={disabled || saving || !value.trim()}>{saving ? t("common.saving") : t("spamFilter.saveKey")}</Button>

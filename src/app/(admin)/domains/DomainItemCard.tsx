@@ -82,9 +82,9 @@ export default function DomainItemCard({
   ];
 
   return (
-    <ListRow className="group relative flex-col items-stretch gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-5">
+    <ListRow className="group relative flex-col items-stretch gap-5 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
       <div className="flex items-start gap-3 sm:gap-4">
-        <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-accent-tint text-accent-strong">
+        <span className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-accent-tint text-accent-strong">
           <Globe2 className="h-5 w-5" />
           <img
             src={`https://${item.hostname}/favicon.ico`}
@@ -166,7 +166,7 @@ export default function DomainItemCard({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-subtle p-3 text-xs">
             {rowChecks.map((check) => (
               <Fragment key={check.id}>
                 <span className="flex items-center gap-1 rounded-md border border-line bg-surface-subtle px-2 py-1 text-fg-muted" title={check.title}>

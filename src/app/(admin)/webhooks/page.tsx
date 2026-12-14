@@ -127,10 +127,10 @@ export default function WebhooksPage() {
 	}
 
 	return (
-		<div className="space-y-5">
-			<div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
-				<div className="min-w-0 flex-1"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent-strong">MAIL · Event integrations</p>
-					<h1 className="text-2xl font-semibold">{t("webhooks.title")}</h1>
+		<div data-admin-workspace="webhooks" className="min-w-0 space-y-6 pb-6">
+			<div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8">
+				<div className="min-w-0 flex-1"><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Activity className="h-4 w-4" aria-hidden="true" />Event integrations</p>
+					<h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("webhooks.title")}</h1>
 					<p className="mt-1 text-sm text-fg-muted">
 						{t("webhooks.description")}
 					</p>
@@ -147,7 +147,7 @@ export default function WebhooksPage() {
 			</div>
 
 			<AdminWorkspaceOverview loading={webhooks.isLoading} unavailable={webhooks.isError} metrics={[{label:"Endpoints",value:overview.total,detail:"Configured webhooks",icon:Activity},{label:"Enabled",value:overview.enabled,detail:"Active endpoints",icon:ShieldCheck},{label:"Delivered",value:overview.delivered,detail:"Recorded deliveries",icon:Send},{label:"Failing",value:overview.failing,detail:overview.pending+" in flight",icon:AlertTriangle}]}/>
-			<div className="space-y-3 rounded-2xl border border-line bg-surface p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold text-fg">Endpoint directory</h2><p className="text-xs text-fg-muted">{webhooks.isError||webhooks.isLoading?"Webhook records":visible.length+" of "+overview.total+" endpoints"}</p></div><Button type="button" size="sm" variant="outline" disabled={webhooks.isFetching} onClick={()=>void webhooks.refetch()}><RefreshCw className={`h-4 w-4 ${webhooks.isFetching?"animate-spin":""}`}/>Refresh</Button></div><div className="flex flex-wrap gap-2"><Input className="min-w-[12rem] flex-1" aria-label="Search webhooks" placeholder="Search URL, description or event" value={query} onChange={e=>setQuery(e.target.value)}/><Select aria-label="Filter webhooks" value={filter} onChange={e=>setFilter(e.target.value as WebhookFilter)}><option value="all">All endpoints</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="failed">Failing deliveries</option></Select></div></div>
+			<div className="space-y-4 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold tracking-tight text-fg">Endpoint directory</h2><p className="text-xs text-fg-muted">{webhooks.isError||webhooks.isLoading?"Webhook records":visible.length+" of "+overview.total+" endpoints"}</p></div><Button type="button" size="sm" variant="outline" disabled={webhooks.isFetching} onClick={()=>void webhooks.refetch()}><RefreshCw className={`h-4 w-4 ${webhooks.isFetching?"animate-spin":""}`}/>Refresh</Button></div><div className="flex flex-wrap gap-2"><Input className="min-w-[12rem] flex-1" aria-label="Search webhooks" placeholder="Search URL, description or event" value={query} onChange={e=>setQuery(e.target.value)}/><Select aria-label="Filter webhooks" value={filter} onChange={e=>setFilter(e.target.value as WebhookFilter)}><option value="all">All endpoints</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="failed">Failing deliveries</option></Select></div></div>
 			{secret && (
 				<Card>
 					<CardContent className="pt-6 text-sm">
@@ -175,12 +175,12 @@ export default function WebhooksPage() {
 					</CardContent>
 				</Card>
 			) : visible.length===0 ? (<div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-fg-muted">No matching endpoints. <Button variant="outline" size="sm" onClick={()=>{setQuery("");setFilter("all");}}>Reset filters</Button></div>) : (
-				<section className="space-y-3">
+				<section className="space-y-4">
 					{visible.map((hook) => (
-						<div key={hook.id} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
+						<div key={hook.id} className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
 							<div className="flex flex-wrap items-start justify-between gap-4">
 								<div className="min-w-0 flex-1">
-									<h2 className="break-all text-base font-semibold text-fg">{hook.url}</h2>
+									<div className="mb-2 flex items-center gap-2"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><Activity className="h-5 w-5" aria-hidden="true" /></span><span className="text-xs font-medium text-fg-muted">Webhook endpoint</span></div><h2 className="break-all text-base font-semibold text-fg">{hook.url}</h2>
 									{hook.description && (
 										<p className="mt-1 text-sm text-fg-muted">{hook.description}</p>
 									)}
@@ -202,36 +202,36 @@ export default function WebhooksPage() {
 									/>
 								</div>
 							</div>
-							<div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-surface-subtle sm:grid-cols-5">
-								<div className="px-4 py-3">
+							<div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-surface-muted p-2 sm:grid-cols-5">
+								<div className="min-w-0 rounded-lg bg-surface px-3 py-3">
 									<span className="block text-lg font-semibold text-fg">{hook.stats.total}</span>
 									<span className="block text-xs text-fg-muted">{t("webhooks.stat.deliveries")}</span>
 								</div>
-								<div className="px-4 py-3">
+								<div className="min-w-0 rounded-lg bg-surface px-3 py-3">
 									<span className={`block text-lg font-semibold ${hook.stats.delivered ? "text-success" : "text-fg-muted"}`}>
 										{hook.stats.delivered}
 									</span>
 									<span className="block text-xs text-fg-muted">{t("webhooks.stat.delivered")}</span>
 								</div>
-								<div className="px-4 py-3">
+								<div className="min-w-0 rounded-lg bg-surface px-3 py-3">
 									<span className={`block text-lg font-semibold ${hook.stats.pending ? "text-amber-600" : "text-fg-muted"}`}>
 										{hook.stats.pending}
 									</span>
 									<span className="block text-xs text-fg-muted">{t("webhooks.stat.inFlight")}</span>
 								</div>
-								<div className="px-4 py-3">
+								<div className="min-w-0 rounded-lg bg-surface px-3 py-3">
 									<span className={`block text-lg font-semibold ${hook.stats.failing ? "text-danger-strong" : "text-fg-muted"}`}>
 										{hook.stats.failing}
 									</span>
 									<span className="block text-xs text-fg-muted">{t("webhooks.stat.failed")}</span>
 								</div>
-								<div className="px-4 py-3">
+								<div className="min-w-0 rounded-lg bg-surface px-3 py-3">
 									<span className="block text-lg font-semibold text-fg-muted">{hook.maxAttempts}</span>
 									<span className="block text-xs text-fg-muted">{t("webhooks.stat.maxAttempts")}</span>
 								</div>
 							</div>
 
-							<div className="mt-4 flex flex-wrap items-center gap-3">
+							<div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
 								<Button
 									variant="ghost"
 									size="sm"

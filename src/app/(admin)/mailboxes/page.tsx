@@ -158,9 +158,9 @@ export default function MailboxesPage() {
 	const visible = filterMailboxes(allMailboxes,search,filter,filterDomain,sort);
 	const filterDomains = [...new Map(allMailboxes.map(item=>[item.domainId,item.hostname])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
 	return (
-		<div className="space-y-5">
-			<div className={cn("flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6", headerClass)}>
-				<div className="min-w-0 flex-1"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent-strong">MAIL · Workspace administration</p><h1 className={settingsModal ? "text-xl font-semibold text-fg" : "text-2xl font-semibold text-fg md:text-3xl"}>{t("mailboxes.title")}</h1><p className="mt-1 text-sm text-fg-muted">Manage email identities, personal inboxes and shared team mailboxes.</p></div>
+		<div data-admin-workspace="mailboxes" className="min-w-0 space-y-6 pb-6">
+			<div className={cn("flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8", headerClass)}>
+				<div className="min-w-0 flex-1"><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Mail className="h-4 w-4" aria-hidden="true" />Workspace administration</p><h1 className={settingsModal ? "text-xl font-semibold text-fg" : "text-3xl font-semibold tracking-tight text-fg md:text-4xl"}>{t("mailboxes.title")}</h1><p className="mt-1 text-sm text-fg-muted">Manage email identities, personal inboxes and shared team mailboxes.</p></div>
 				<Dialog open={createOpen} onOpenChange={setCreateOpen}>
 					<DialogTrigger asChild>
 						<Button className={mobilePrimaryActionClass}>
@@ -211,7 +211,7 @@ export default function MailboxesPage() {
 								</Select>
 							</div>
 							) : (
-								<p className="rounded-2xl bg-blue-50 px-4 py-3 text-sm text-blue-800">
+								<p className="rounded-2xl bg-accent-tint px-4 py-3 text-sm text-accent-strong">
 									{t("mailboxes.sharedHint")}
 								</p>
 							)}
@@ -270,8 +270,8 @@ export default function MailboxesPage() {
 				{label:"Shared",value:stats.shared,detail:"Team inboxes",icon:Users},
 				{label:"Disabled",value:stats.disabled,detail:stats.pending ? stats.pending+" pending removal" : "Disabled identities",icon:Mail}
 			]}/>
-			<section className="space-y-3 rounded-2xl border border-line bg-surface p-3 sm:p-4">
-				<div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold text-fg">Mailbox directory</h2><p className="text-xs text-fg-muted">{mailboxes.isLoading||mailboxes.isError?"Mailbox records":visible.length+" of "+stats.total+" mailboxes"}</p></div><Button type="button" variant="outline" size="sm" disabled={mailboxes.isFetching} onClick={()=>void mailboxes.refetch()}><RefreshCw className={cn("h-4 w-4",mailboxes.isFetching&&"animate-spin")}/>Refresh</Button></div>
+			<section className="space-y-4 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+				<div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold tracking-tight text-fg">Mailbox directory</h2><p className="text-xs text-fg-muted">{mailboxes.isLoading||mailboxes.isError?"Mailbox records":visible.length+" of "+stats.total+" mailboxes"}</p></div><Button type="button" variant="outline" size="sm" disabled={mailboxes.isFetching} onClick={()=>void mailboxes.refetch()}><RefreshCw className={cn("h-4 w-4",mailboxes.isFetching&&"animate-spin")}/>Refresh</Button></div>
 				<div className="flex flex-wrap items-center gap-2">
 					<div className="relative min-w-[12rem] flex-1"><Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-fg-muted"/><Input aria-label="Search mailboxes" placeholder="Search name or email" className="ps-9" value={search} onChange={e=>setSearch(e.target.value)}/></div>
 					<Select aria-label="Mailbox status or type" value={filter} onChange={e=>setFilter(e.target.value as MailboxFilter)}><option value="all">All mailboxes</option><option value="active">Active</option><option value="disabled">Disabled</option><option value="pendingDeletion">Pending removal</option><option value="personal">Personal</option><option value="shared">Shared</option></Select>
@@ -279,8 +279,8 @@ export default function MailboxesPage() {
 					<Select aria-label="Sort mailboxes" value={sort} onChange={e=>setSort(e.target.value as MailboxSort)}><option value="name">Name A–Z</option><option value="email">Email A–Z</option><option value="activity">Recent sign-in</option></Select>
 				</div>
 				{mailboxes.isLoading ? <SectionRowSkeleton/> : mailboxes.isError ? <div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong">Unable to load mailboxes. <Button type="button" size="sm" variant="outline" onClick={()=>void mailboxes.refetch()}>Retry</Button></div> : visible.length===0 ? <div className="rounded-xl border border-dashed border-line p-8 text-center"><Mail className="mx-auto mb-3 h-8 w-8 text-fg-muted"/><p className="font-medium text-fg">{stats.total===0?t("mailboxes.none"):"No matching mailboxes"}</p><p className="mt-1 text-sm text-fg-muted">{stats.total===0?"Create an email identity to get started.":"Try a different search or reset your filters."}</p><Button type="button" variant="outline" className="mt-4" onClick={()=>{if(stats.total===0)setCreateOpen(true);else{setSearch("");setFilter("all");setFilterDomain("");setSort("name");}}}>{stats.total===0?t("mailboxes.new"):"Reset filters"}</Button></div>:null}
-				{!mailboxes.isLoading&&!mailboxes.isError&&visible.length>0&&<List className="gap-2">
-					<div className={`${COLUMNS} rounded-xl bg-surface-muted px-3 py-3 text-xs font-medium uppercase text-fg-muted sm:px-4`}>
+				{!mailboxes.isLoading&&!mailboxes.isError&&visible.length>0&&<List className="gap-0 overflow-hidden rounded-xl border border-line bg-surface">
+					<div className={`${COLUMNS} bg-surface-muted px-4 py-3 text-xs font-semibold uppercase tracking-wide text-fg-muted sm:px-5`}>
 						<span className="w-10" /><span>{t("common.name")}</span><span className="hidden md:block">{t("mailboxes.type")}</span><span className="hidden md:block">{t("accounts.colStatus")}</span><span className="hidden md:block">{t("accounts.colLastSignIn")}</span>
 					</div>
 					{visible.map((mailbox) => {
@@ -290,7 +290,7 @@ export default function MailboxesPage() {
 						};
 
 						return (
-							<ListRow key={mailbox.id} asChild className={`${COLUMNS} rounded-xl border border-line bg-surface px-3 py-4 sm:px-4`}>
+							<ListRow key={mailbox.id} asChild className={`${COLUMNS} rounded-none border-0 border-t border-line bg-surface px-4 py-4 sm:px-5`}>
 								<Link
 									href={`${base}/${mailbox.id}`}
 									className="group transition-colors hover:bg-surface-muted focus-visible:outline-focus"
