@@ -105,12 +105,16 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
 	event.notification.close();
-	const target = new URL(event.notification.data?.url || "/inbox", self.location.origin).href;
+	let target = new URL("/inbox", self.location.origin).href;
+	try {
+		const candidate = new URL(event.notification.data?.url || "/inbox", self.location.origin);
+		if (candidate.origin === self.location.origin) target = candidate.href;
+	} catch { /* malformed notification: open Inbox */ }
 	event.waitUntil(
 		(async () => {
 			const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 			for (const client of windows) {
-				if (client.url.startsWith(self.location.origin)) {
+				if (new URL(client.url).origin === self.location.origin) {
 					await client.focus();
 					await client.navigate(target);
 					return;

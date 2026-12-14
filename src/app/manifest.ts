@@ -9,6 +9,11 @@ export default function manifest(): MetadataRoute.Manifest {
 		scope: "/",
 		start_url: "/inbox",
 		display: "standalone",
+		shortcuts: [
+			{name:"Compose",url:"/compose",icons:[{src:"/icon-192.png",sizes:"192x192"}]},
+			{name:"Drive",url:"/drive",icons:[{src:"/icon-192.png",sizes:"192x192"}]},
+			{name:"Calendar",url:"/calendar",icons:[{src:"/icon-192.png",sizes:"192x192"}]},
+		],
 		background_color: "#ffffff",
 		theme_color: "#f6f8fc",
 		icons: [

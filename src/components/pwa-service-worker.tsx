@@ -13,7 +13,10 @@ export function PwaServiceWorker() {
 		let timer: ReturnType<typeof setInterval> | undefined;
 		const hadController = Boolean(navigator.serviceWorker.controller);
 
+		let lastUpdate = 0;
 		const checkForUpdate = (registration: ServiceWorkerRegistration) => {
+			if (Date.now() - lastUpdate < 60_000) return;
+			lastUpdate = Date.now();
 			registration.update().catch((error) => {
 				console.warn("[pwa] update check failed", error);
 			});
@@ -43,7 +46,9 @@ export function PwaServiceWorker() {
 			.then((registration) => {
 				if (cancelled) return;
 				console.log("[pwa] service worker registered");
-				registration.addEventListener("updatefound", () => watchInstalling(registration));
+				const onUpdateFound = () => watchInstalling(registration);
+				registration.addEventListener("updatefound", onUpdateFound);
+				cleanups.push(() => registration.removeEventListener("updatefound", onUpdateFound));
 				if (registration.waiting && navigator.serviceWorker.controller) {
 					registration.waiting.postMessage({ type: "SKIP_WAITING" });
 				}

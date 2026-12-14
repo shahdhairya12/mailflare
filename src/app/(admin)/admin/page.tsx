@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BadgeDollarSign, Bot, Globe2, KeyRound, Mail, Palette, Users } from "@/components/icons";
+import { BadgeDollarSign, Bot, Globe2, KeyRound, Mail, Palette, Users, Activity, DatabaseBackup, ShieldCheck, ShieldAlert, Settings, Route, Webhook } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import type { TranslationKey } from "@/lib/i18n/types";
 import { AdminUpdateCard } from "@/components/admin-update-card";
@@ -17,6 +17,13 @@ type AdminSection = {
 };
 
 const sections: AdminSection[] = [
+	{href:'/activity',titleKey:'admin.nav.activity',descriptionKey:'admin.nav.activity',icon:Activity,permission:'primary'},
+	{href:'/audit-logs',titleKey:'admin.nav.activity',descriptionKey:'admin.nav.administration',icon:ShieldCheck,permission:'primary'},
+	{href:'/deliverability',titleKey:'admin.nav.deliverability',descriptionKey:'admin.nav.deliverability',icon:ShieldAlert,permission:'domains'},
+	{href:'/backups',titleKey:'admin.nav.backups',descriptionKey:'admin.nav.backups',icon:DatabaseBackup,permission:'primary'},
+	{href:'/general',titleKey:'admin.nav.general',descriptionKey:'admin.nav.general',icon:Settings,permission:'primary'},
+	{href:'/routing',titleKey:'admin.nav.routing',descriptionKey:'admin.nav.routing',icon:Route,permission:'domains'},
+	{href:'/webhooks',titleKey:'admin.nav.webhooks',descriptionKey:'admin.nav.webhooks',icon:Webhook,permission:'primary'},
 	{
 		href: "/agent",
 		titleKey: "admin.nav.agent",
@@ -83,8 +90,8 @@ export default function AdminSettingsPage() {
 	const user = useCurrentUser();
 
 	function canSee(section: AdminSection): boolean {
-		if (!section.permission) return true;
 		if (!user) return false;
+		if (!section.permission) return true;
 		if (section.permission === "primary") return user.isPrimaryAdmin;
 		if (section.permission === "domains") return user.isPrimaryAdmin || user.canManageDomains;
 		return user.isPrimaryAdmin || user.canManageUsers;
@@ -92,27 +99,27 @@ export default function AdminSettingsPage() {
 
 	return (
 		<div>
-			<div className="mb-8">
-				<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("admin.title")}</h1>
-				<p className="mt-2 text-sm text-neutral-500">
+			<div className="mb-5 rounded-2xl border border-line bg-surface p-5"><p className="text-xs font-semibold uppercase tracking-wider text-accent-strong">MAIL · Administration</p>
+				<h1 className="mt-2 text-2xl md:text-3xl font-semibold text-fg">{t("admin.title")}</h1>
+				<p className="mt-2 text-sm text-fg-muted">
 					{t("admin.description")}
 				</p>
 			</div>
-			<div className="grid lg:grid-cols-2 gap-4">
+			<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
 				{sections.filter(canSee).map((section) => {
 					const Icon = section.icon;
 
 					return (
 						<Link key={section.href} href={section.href}>
-							<Card className="h-full rounded-3xl border-0 bg-white p-6 transition-colors hover:bg-blue-50/60">
+							<Card className="h-full rounded-2xl border border-line bg-surface p-4 transition-colors hover:bg-surface-muted">
 								<CardHeader className="flex-row items-center gap-4 space-y-0 py-0">
-									<div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-700">
+									<div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-tint text-accent-strong">
 										<Icon className="h-5 w-5" />
 									</div>
-									<h2 className="text-base font-semibold leading-none">{t(section.titleKey)}</h2>
+									<h2 className="text-base font-semibold leading-none">{section.href==="/audit-logs"?"Security audit logs":t(section.titleKey)}</h2>
 								</CardHeader>
 								<CardContent className="pt-4">
-									<p className="text-sm text-neutral-500">{t(section.descriptionKey)}</p>
+									<p className="text-sm text-fg-muted">{t(section.descriptionKey)}</p>
 								</CardContent>
 							</Card>
 						</Link>
