@@ -4,7 +4,10 @@ import { mobilePrimaryActionClass } from "@/components/page-header-utils";
 import { confirmDestructive, confirmDialog } from "@/components/ui/confirm-dialog";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Plus, RefreshCw, Send, Trash2 } from "@/components/icons";
+import { AdminWorkspaceOverview } from "@/components/admin-workspace-overview";
+import { webhookOverview, filterWebhooks, type WebhookFilter } from "@/lib/admin/operations-overview";
+import { Select } from "@/components/ui/select";
+import { Activity, Plus, RefreshCw, Send, Trash2, ShieldCheck, AlertTriangle } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,6 +54,10 @@ export default function WebhooksPage() {
 	const [testResult, setTestResult] = useState<Record<string, string>>({});
 
 	const webhooks = useQuery({ queryKey: ["webhooks"], queryFn: fetchWebhooks });
+	const [query,setQuery]=useState("");
+	const [filter,setFilter]=useState<WebhookFilter>("all");
+	const overview=webhookOverview(webhooks.data??[]);
+	const visible=filterWebhooks(webhooks.data??[],query,filter);
 	const invalidate = () => qc.invalidateQueries({ queryKey: ["webhooks"] });
 
 	const create = useMutation({
@@ -120,11 +127,11 @@ export default function WebhooksPage() {
 	}
 
 	return (
-		<div className="space-y-6">
-			<div className="flex flex-wrap items-end justify-between gap-4">
-				<div>
+		<div className="space-y-5">
+			<div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-4 sm:p-6">
+				<div className="min-w-0 flex-1"><p className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent-strong">MAIL · Event integrations</p>
 					<h1 className="text-2xl font-semibold">{t("webhooks.title")}</h1>
-					<p className="mt-1 text-sm text-neutral-500">
+					<p className="mt-1 text-sm text-fg-muted">
 						{t("webhooks.description")}
 					</p>
 				</div>
@@ -139,14 +146,16 @@ export default function WebhooksPage() {
 				</Button>
 			</div>
 
+			<AdminWorkspaceOverview loading={webhooks.isLoading} unavailable={webhooks.isError} metrics={[{label:"Endpoints",value:overview.total,detail:"Configured webhooks",icon:Activity},{label:"Enabled",value:overview.enabled,detail:"Active endpoints",icon:ShieldCheck},{label:"Delivered",value:overview.delivered,detail:"Recorded deliveries",icon:Send},{label:"Failing",value:overview.failing,detail:overview.pending+" in flight",icon:AlertTriangle}]}/>
+			<div className="space-y-3 rounded-2xl border border-line bg-surface p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold text-fg">Endpoint directory</h2><p className="text-xs text-fg-muted">{webhooks.isError||webhooks.isLoading?"Webhook records":visible.length+" of "+overview.total+" endpoints"}</p></div><Button type="button" size="sm" variant="outline" disabled={webhooks.isFetching} onClick={()=>void webhooks.refetch()}><RefreshCw className={`h-4 w-4 ${webhooks.isFetching?"animate-spin":""}`}/>Refresh</Button></div><div className="flex flex-wrap gap-2"><Input className="min-w-[12rem] flex-1" aria-label="Search webhooks" placeholder="Search URL, description or event" value={query} onChange={e=>setQuery(e.target.value)}/><Select aria-label="Filter webhooks" value={filter} onChange={e=>setFilter(e.target.value as WebhookFilter)}><option value="all">All endpoints</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="failed">Failing deliveries</option></Select></div></div>
 			{secret && (
 				<Card>
 					<CardContent className="pt-6 text-sm">
 						<p className="font-medium">{t("webhooks.secretTitle")}</p>
-						<p className="mt-1 text-neutral-500">
+						<p className="mt-1 text-fg-muted">
 							{t("webhooks.secretHint", { header: "\u0001" }).split("\u0001").flatMap((part, index) => index === 0 ? [part] : [<code key={index}>X-Email-Platform-Signature</code>, part])}
 						</p>
-						<code className="mt-2 block break-all rounded-lg bg-neutral-100 p-2 text-xs">
+						<code className="mt-2 block break-all rounded-lg bg-surface-muted p-2 text-xs">
 							{secret}
 						</code>
 						<Button variant="outline" size="sm" className="mt-3" onClick={() => setSecret(null)}>
@@ -155,25 +164,25 @@ export default function WebhooksPage() {
 					</CardContent>
 				</Card>
 			)}
-			{error && !dialogOpen && <p role="alert" className="text-sm text-red-600">{error}</p>}
+			{error && !dialogOpen && <p role="alert" className="text-sm text-danger-strong">{error}</p>}
 
 			{webhooks.isLoading ? (
 				<SectionRowSkeleton />
-			) : !webhooks.data?.length ? (
+			) : webhooks.isError ? (<div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong">{webhooks.error.message} <Button variant="outline" size="sm" onClick={()=>void webhooks.refetch()}>Retry</Button></div>) : !webhooks.data?.length ? (
 				<Card>
-					<CardContent className="pt-6 text-sm text-neutral-500">
-						{t("webhooks.none")}
+					<CardContent className="pt-6 text-sm text-fg-muted">
+						{t("webhooks.none")} <Button type="button" size="sm" variant="outline" className="ml-2" onClick={()=>{setError(null);setDialogOpen(true);}}>{t("webhooks.add")}</Button>
 					</CardContent>
 				</Card>
-			) : (
-				<section className="divide-y divide-neutral-100 overflow-hidden rounded-3xl bg-white">
-					{webhooks.data.map((hook) => (
-						<div key={hook.id} className="px-5 py-6 sm:px-6">
+			) : visible.length===0 ? (<div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-fg-muted">No matching endpoints. <Button variant="outline" size="sm" onClick={()=>{setQuery("");setFilter("all");}}>Reset filters</Button></div>) : (
+				<section className="space-y-3">
+					{visible.map((hook) => (
+						<div key={hook.id} className="rounded-2xl border border-line bg-surface p-4 sm:p-5">
 							<div className="flex flex-wrap items-start justify-between gap-4">
 								<div className="min-w-0 flex-1">
-									<h2 className="truncate text-base font-semibold text-neutral-900">{hook.url}</h2>
+									<h2 className="break-all text-base font-semibold text-fg">{hook.url}</h2>
 									{hook.description && (
-										<p className="mt-1 text-sm text-neutral-500">{hook.description}</p>
+										<p className="mt-1 text-sm text-fg-muted">{hook.description}</p>
 									)}
 									<div className="mt-3 flex flex-wrap gap-1.5">
 										{hook.events.map((event) => (
@@ -184,40 +193,41 @@ export default function WebhooksPage() {
 									</div>
 								</div>
 								<div className="flex items-center gap-2 rounded-full">
-									<span className="text-xs font-medium text-neutral-600">{hook.enabled ? t("webhooks.enabled") : t("webhooks.disabled")}</span>
+									<span className="text-xs font-medium text-fg-muted">{hook.enabled ? t("webhooks.enabled") : t("webhooks.disabled")}</span>
 									<Switch
 										checked={hook.enabled}
+										disabled={toggle.isPending}
 										onCheckedChange={() => toggle.mutate({ hook })}
 										aria-label={t(hook.enabled ? "webhooks.toggleLabel.disable" : "webhooks.toggleLabel.enable", { url: hook.url })}
 									/>
 								</div>
 							</div>
-							<div className="mt-5 grid grid-cols-2 overflow-hidden rounded-2xl bg-neutral-50 sm:grid-cols-5">
+							<div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-surface-subtle sm:grid-cols-5">
 								<div className="px-4 py-3">
-									<span className="block text-lg font-semibold text-neutral-900">{hook.stats.total}</span>
-									<span className="block text-xs text-neutral-500">{t("webhooks.stat.deliveries")}</span>
+									<span className="block text-lg font-semibold text-fg">{hook.stats.total}</span>
+									<span className="block text-xs text-fg-muted">{t("webhooks.stat.deliveries")}</span>
 								</div>
 								<div className="px-4 py-3">
-									<span className={`block text-lg font-semibold ${hook.stats.delivered ? "text-green-600" : "text-neutral-500"}`}>
+									<span className={`block text-lg font-semibold ${hook.stats.delivered ? "text-success" : "text-fg-muted"}`}>
 										{hook.stats.delivered}
 									</span>
-									<span className="block text-xs text-neutral-500">{t("webhooks.stat.delivered")}</span>
+									<span className="block text-xs text-fg-muted">{t("webhooks.stat.delivered")}</span>
 								</div>
 								<div className="px-4 py-3">
-									<span className={`block text-lg font-semibold ${hook.stats.pending ? "text-amber-600" : "text-neutral-500"}`}>
+									<span className={`block text-lg font-semibold ${hook.stats.pending ? "text-amber-600" : "text-fg-muted"}`}>
 										{hook.stats.pending}
 									</span>
-									<span className="block text-xs text-neutral-500">{t("webhooks.stat.inFlight")}</span>
+									<span className="block text-xs text-fg-muted">{t("webhooks.stat.inFlight")}</span>
 								</div>
 								<div className="px-4 py-3">
-									<span className={`block text-lg font-semibold ${hook.stats.failing ? "text-red-600" : "text-neutral-500"}`}>
+									<span className={`block text-lg font-semibold ${hook.stats.failing ? "text-danger-strong" : "text-fg-muted"}`}>
 										{hook.stats.failing}
 									</span>
-									<span className="block text-xs text-neutral-500">{t("webhooks.stat.failed")}</span>
+									<span className="block text-xs text-fg-muted">{t("webhooks.stat.failed")}</span>
 								</div>
 								<div className="px-4 py-3">
-									<span className="block text-lg font-semibold text-neutral-500">{hook.maxAttempts}</span>
-									<span className="block text-xs text-neutral-500">{t("webhooks.stat.maxAttempts")}</span>
+									<span className="block text-lg font-semibold text-fg-muted">{hook.maxAttempts}</span>
+									<span className="block text-xs text-fg-muted">{t("webhooks.stat.maxAttempts")}</span>
 								</div>
 							</div>
 
@@ -225,6 +235,7 @@ export default function WebhooksPage() {
 								<Button
 									variant="ghost"
 									size="sm"
+									aria-expanded={expanded===hook.id}
 									onClick={() => setExpanded(expanded === hook.id ? null : hook.id)}
 								>
 									<Activity className="h-4 w-4" />
@@ -232,7 +243,7 @@ export default function WebhooksPage() {
 								</Button>
 								<div className="ml-auto flex flex-wrap items-center gap-2">
 									{testResult[hook.id] && (
-										<p className="mr-1 text-sm text-neutral-600">
+										<p className="mr-1 text-sm text-fg-muted">
 											{t("webhooks.testDelivery", { result: testResult[hook.id] })}
 										</p>
 									)}
@@ -279,7 +290,7 @@ export default function WebhooksPage() {
 			)}
 
 			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-				<DialogContent className="max-h-[calc(100vh-4rem)] overflow-y-auto">
+				<DialogContent className="max-h-[90dvh] overflow-y-auto">
 					<DialogHeader>
 						<DialogTitle>{t("webhooks.add")}</DialogTitle>
 						<DialogDescription>
@@ -317,11 +328,11 @@ export default function WebhooksPage() {
 							{WEBHOOK_EVENTS.map((event) => (
 								<label
 									key={event.value}
-									className="flex cursor-pointer items-center justify-between rounded-lg border border-neutral-200 px-3 py-2"
+									className="flex cursor-pointer items-center justify-between rounded-lg border border-line px-3 py-2"
 								>
 									<span>
 										<span className="block text-sm font-medium">{t(event.labelKey)}</span>
-										<span className="block text-xs text-neutral-500">{t(event.hintKey)}</span>
+										<span className="block text-xs text-fg-muted">{t(event.hintKey)}</span>
 									</span>
 									<Checkbox
 										checked={events.includes(event.value)}
@@ -342,7 +353,7 @@ export default function WebhooksPage() {
 							/>
 						</div>
 
-						{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+						{error && <p role="alert" className="text-sm text-danger-strong">{error}</p>}
 
 						<div className="flex justify-end gap-2">
 							<Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
