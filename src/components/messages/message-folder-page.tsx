@@ -373,7 +373,7 @@ function MessageListRowComponent({
 
 	if (config.folder === "drafts") {
 		return (
-			<div role="listitem" className={className}>
+			<div data-mail-message-row="" role="listitem" className={className}>
 				<Checkbox
 					checked={selected}
 					onChange={(event) => onSelectedChange(message.id, event.target.checked)}
@@ -387,6 +387,7 @@ function MessageListRowComponent({
 
 	return (
 		<div
+			data-mail-message-row=""
 			role="listitem"
 			className={className}
 			draggable={draggable}
