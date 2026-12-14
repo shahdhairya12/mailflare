@@ -210,7 +210,7 @@ function MessageListRowComponent({
 		const compactRow = (
 			<div
 				role={swipeable ? undefined : "listitem"}
-				className={clsx("group relative grid grid-cols-[20px_minmax(0,1fr)] gap-2 border-s-2 px-3 py-3 bg-(--row-bg) transition-colors motion-reduce:transition-none", active || opening ? "border-accent [--row-bg:var(--color-accent-selected)]" : selected ? "border-accent [--row-bg:var(--color-accent-tint)]" : unread && premiumInbox ? "border-accent [--row-bg:var(--color-accent-tint)] hover:[--row-bg:var(--color-accent-selected)]" : "border-transparent [--row-bg:var(--color-surface)] hover:[--row-bg:var(--color-surface-subtle)] focus-within:[--row-bg:var(--color-surface-subtle)]",draggable && "cursor-grab active:cursor-grabbing")}
+				className={clsx("group relative grid grid-cols-[20px_minmax(0,1fr)] gap-2 border-s-2 px-3 py-3 bg-(--row-bg) transition-colors motion-reduce:transition-none", active || opening ? "border-accent [--row-bg:var(--color-accent-selected)]" : selected ? "border-accent [--row-bg:var(--color-accent-tint)]" : unread && premiumInbox ? "border-accent [--row-bg:var(--color-accent-tint)] hover:[--row-bg:var(--color-accent-selected)] focus-within:[--row-bg:var(--color-accent-selected)]" : "border-transparent [--row-bg:var(--color-surface)] hover:[--row-bg:var(--color-surface-subtle)] focus-within:[--row-bg:var(--color-surface-subtle)]",draggable && "cursor-grab active:cursor-grabbing")}
 				draggable={draggable}
 				onDragStart={(event) => {
 					if (!draggable) return;
@@ -430,7 +430,7 @@ export function MessageFolderPage({
 	const router = useRouter();
 	const isMobile = useIsMobile();
 	const hasHover = useHasHover();
-	const compactRowActions = compact && hasHover;
+	const compactRowActions = compact && hasHover && !isMobile;
 	// Row actions can resolve after the reader has moved. Compare against the
 	// message that is open now, not the one that was open when the request began.
 	const selectedMessageIdRef = useRef(selectedMessageId);

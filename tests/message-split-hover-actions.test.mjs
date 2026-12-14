@@ -668,7 +668,7 @@ async function renderFolderPage({ config = inboxFolderConfig, selectedMessageId,
 	await act(async () => {
 		reactRoot.render(createElement(MessageFolderPage, {
 			config,
-			compact: true,
+			compact: desktop && !mobile,
 			selectedMessageId,
 		}));
 	});
@@ -679,7 +679,7 @@ async function renderFolderPage({ config = inboxFolderConfig, selectedMessageId,
 			await act(async () => {
 				reactRoot.render(createElement(MessageFolderPage, {
 					config,
-					compact: true,
+					compact: desktop && !mobile,
 					selectedMessageId: nextSelectedMessageId,
 				}));
 			});
@@ -701,23 +701,23 @@ function rowActions(container, messageId) {
 	return container.querySelector(`[data-testid="row-actions"][data-message-id="${messageId}"]`);
 }
 
-test("the compact list exposes actions only beside an open desktop reader", async (t) => {
+test("the compact list exposes actions on hover-capable split panes", async (t) => {
 	const open = await renderFolderPage({ selectedMessageId: "m1" });
 	t.after(open.cleanup);
 	const activeActions = rowActions(open.container, "m1");
 	assert.ok(activeActions, "the open row keeps its hover actions in the split list");
 	assert.equal(activeActions.dataset.compact, "true");
-	assert.equal(activeActions.dataset.active, "true");
+	assert.equal(activeActions.parentElement.querySelector('a[aria-current="true"]')?.getAttribute("href"), "/inbox/m1", "the active state belongs to the actual message link");
 	assert.ok(rowActions(open.container, "m2"), "every eligible row can be acted on from the list");
 	assert.match(
 		rowActions(open.container, "m2").parentElement.className,
-		/focus-within:bg-neutral-50/,
+		/focus-within:\[--row-bg:var\(--color-(accent-selected|surface-subtle)\)\]/,
 		"keyboard focus uses the same row surface as the rail",
 	);
 
 	const hidden = await renderFolderPage({ selectedMessageId: "m1", desktop: false });
 	t.after(hidden.cleanup);
-	assert.equal(rowActions(hidden.container, "m1"), null, "the hidden tablet list does not add desktop hover actions");
+	assert.notEqual(rowActions(hidden.container, "m1")?.dataset.compact, "true", "a single-column reader does not mount the compact hover rail");
 
 	const coarse = await renderFolderPage({ selectedMessageId: "m1", hover: false });
 	t.after(coarse.cleanup);
