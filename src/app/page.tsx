@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: branding.appName === "Mail" ? "Mail | By Shah Dhairya" : branding.appName,
     description: "A self-hosted workspace for email, custom domains and team communication.",
-    icons: { icon: branding.hasCustomIcon ? "/api/branding/icon" : "/mail-brand-icon.webp" },
+    icons: { icon: branding.hasCustomIcon ? "/api/branding/icon?v=2" : "/mail-brand-icon.webp?v=2" },
   };
 }
 
@@ -38,7 +38,7 @@ export default async function HomePage() {
     role: sessionUser.role, hasAvatar: !!sessionUser.avatarKey,
     calendarEnabled: sessionUser.calendarEnabled, driveEnabled: sessionUser.driveEnabled,
   } : null;
-  const iconUrl = branding.hasCustomIcon ? "/api/branding/icon" : "/mail-brand-icon.webp";
+  const iconUrl = branding.hasCustomIcon ? "/api/branding/icon?v=2" : "/mail-brand-icon.webp?v=2";
   const features = [
     { icon: Inbox, title: "Email without the clutter", body: "Organize conversations, folders and accounts in one focused workspace." },
     { icon: Globe2, title: "Make your domain yours", body: "Connect your own domain and configure incoming and outgoing email." },
@@ -72,7 +72,7 @@ export default async function HomePage() {
                 </div>
               </div>
               <div id="workspace" className="min-w-0 scroll-mt-6">
-                <HomeMailOrbit appName={branding.appName} artworkUrl={branding.hasCustomIcon ? iconUrl : "/mail-brand-artwork.webp"} />
+                <HomeMailOrbit appName={branding.appName} artworkUrl={branding.hasCustomIcon ? iconUrl : "/mail-brand-artwork.webp?v=2"} />
               </div>
             </div>
           </section>

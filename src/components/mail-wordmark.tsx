@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Mail } from "@/components/icons";
 
-export function MailWordmark({ appName = "Mail", iconUrl = "/mail-brand-icon.webp", homeLabel }: { appName?: string; iconUrl?: string; homeLabel?: string }) {
+export function MailWordmark({ appName = "Mail", iconUrl = "/mail-brand-icon.webp?v=2", homeLabel }: { appName?: string; iconUrl?: string; homeLabel?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <Link href="/" aria-label={homeLabel ?? appName + " home"} className="inline-flex min-w-0 items-center gap-2.5 rounded-xl focus-visible:outline-2 focus-visible:outline-focus">

@@ -11,7 +11,7 @@ import type { AuthShellProps } from "./types";
 export function AuthShell({ icon: Icon, title, description, children, footer, steps }: AuthShellProps) {
   const branding = useBranding();
   const [failedIcon, setFailedIcon] = useState<string | null>(null);
-  const art = branding.hasCustomIcon ? branding.iconUrl : "/mail-brand-artwork.webp";
+  const art = branding.hasCustomIcon ? branding.iconUrl : "/mail-brand-wordmark.webp";
 
   return (
     <div className="safe-area flex min-h-dvh flex-col bg-canvas text-fg">
@@ -28,8 +28,8 @@ export function AuthShell({ icon: Icon, title, description, children, footer, st
             <p className="mt-3 max-w-sm text-sm leading-6 text-fg-secondary">One place to connect with the people and projects that matter.</p>
           </div>
           <div className="relative flex items-center justify-center py-10">
-            <div className="w-full max-w-72 rounded-3xl border border-line bg-surface p-3 shadow-xl">
-              {failedIcon === art ? <div className="flex aspect-square items-center justify-center rounded-2xl bg-accent-tint"><Mail className="h-16 w-16 text-accent" /></div> : <img src={art} alt={branding.appName + " by Shah Dhairya"} width={288} height={288} className="aspect-square w-full rounded-2xl object-contain" onError={() => setFailedIcon(art)} />}
+            <div className="w-full max-w-sm rounded-3xl border border-line bg-surface p-3 shadow-xl">
+              {failedIcon === art ? <div className="flex aspect-square items-center justify-center rounded-2xl bg-accent-tint"><Mail className="h-16 w-16 text-accent" /></div> : <img src={art} alt={branding.appName + " by Shah Dhairya"} width={branding.hasCustomIcon ? 288 : 384} height={branding.hasCustomIcon ? 288 : 165} className="h-auto w-full rounded-2xl object-contain" onError={() => setFailedIcon(art)} />}
             </div>
           </div>
           <div className="relative grid grid-cols-2 gap-3">

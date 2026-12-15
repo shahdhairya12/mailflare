@@ -32,7 +32,7 @@ export function BrandingProvider({ children, initialBranding }: { children: Reac
 	return (
 		<BrandingContext.Provider value={{
 			...branding,
-			iconUrl: branding.hasCustomIcon ? `/api/branding/icon?v=${iconVersion}` : "/mail-brand-icon.webp",
+			iconUrl: branding.hasCustomIcon ? `/api/branding/icon?v=${iconVersion}` : "/mail-brand-icon.webp?v=2",
 			refreshBranding,
 		}}>
 			{children}
@@ -43,7 +43,7 @@ export function BrandingProvider({ children, initialBranding }: { children: Reac
 export function useBranding() {
 	return useContext(BrandingContext) ?? {
 		...DEFAULT_BRANDING,
-		iconUrl: "/mail-brand-icon.webp",
+		iconUrl: "/mail-brand-icon.webp?v=2",
 		refreshBranding: async () => undefined,
 	};
 }

@@ -34,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 	return {
 		title: appName === "Mail" ? "Mail | By Shah Dhairya" : appName,
 		description: "Your email, your domain and your workspace.",
-		icons: { icon: "/api/branding/icon", apple: "/apple-touch-icon.png" },
+		icons: { icon: "/api/branding/icon?v=2", apple: "/apple-touch-icon.png" },
 		appleWebApp: {
 			capable: true,
 			title: appName,
@@ -66,7 +66,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 			<head>
 				<script dangerouslySetInnerHTML={{ __html: sidebarBootstrapScript }} />
 				<script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
-				<link rel="icon" href="/api/branding/icon"></link>
+				<link rel="icon" href="/api/branding/icon?v=2"></link>
 			</head>
 			<body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
 				<LanguageProvider initialLocale={locale} initialMessages={messages}><Providers initialBranding={branding}>{children}</Providers></LanguageProvider>
