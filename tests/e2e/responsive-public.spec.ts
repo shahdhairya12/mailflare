@@ -18,13 +18,13 @@ for (const width of [320, 390, 768, 1440]) {
     });
 
     test("home navigation and installation do not cover page controls", async ({ page }) => {
+      await page.addInitScript(() => sessionStorage.setItem("mail:install-popup-dismissed", "1"));
       await page.goto("/");
       const home = page.locator("[data-public-home]");
       await expect(home).toBeVisible();
       await expect(home.getByRole("link", { name: "Explore features" })).toBeVisible();
-      const install = home.getByRole("complementary", { name: "Install Mail app" });
-      await expect(install).toBeVisible();
-      expect(await install.evaluate(el => getComputedStyle(el).position)).not.toBe("fixed");
+      const popup = page.getByRole("dialog", { name: "Install Mail" });
+      if (await popup.isVisible()) await popup.getByRole("button", { name: "Not now" }).click();
       if (width < 1280) {
         const menu = page.locator("summary").filter({ hasText: "Explore Mail" });
         await expect(menu).toBeVisible();
@@ -39,3 +39,39 @@ for (const width of [320, 390, 768, 1440]) {
     });
   });
 }
+
+test("eligible browser receives a real install action and can dismiss it", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("dialog[aria-labelledby='mail-install-title']") !== null);
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.defineProperties(event, {
+      prompt: { value: () => { document.body.dataset.installInvoked = "yes"; return Promise.resolve(); } },
+      userChoice: { value: Promise.resolve({ outcome: "accepted" }) },
+    });
+    window.dispatchEvent(event);
+  });
+  const popup = page.getByRole("dialog", { name: "Install Mail" });
+  await expect(popup).toBeVisible();
+  await popup.getByRole("button", { name: "Install App" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-install-invoked", "yes");
+  await expect(popup).not.toBeVisible();
+});
+test("Not now dismisses the installation popup without installing", async ({ page }) => {
+  await page.goto("/");
+  await page.waitForFunction(() => document.querySelector("dialog[aria-labelledby='mail-install-title']") !== null);
+  await page.evaluate(() => {
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    Object.defineProperties(event, {
+      prompt: { value: () => { document.body.dataset.installInvoked = "yes"; return Promise.resolve(); } },
+      userChoice: { value: Promise.resolve({ outcome: "dismissed" }) },
+    });
+    window.dispatchEvent(event);
+  });
+  const popup = page.getByRole("dialog", { name: "Install Mail" });
+  await expect(popup).toBeVisible();
+  await popup.getByRole("button", { name: "Not now" }).click();
+  await expect(popup).not.toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute("data-install-invoked", "yes");
+  expect(await page.evaluate(() => sessionStorage.getItem("mail:install-popup-dismissed"))).toBe("1");
+});
