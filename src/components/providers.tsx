@@ -8,6 +8,7 @@ import { clearMailboxClientState } from "@/components/mailbox-provider-utils";
 import { BrandingProvider } from "@/components/branding-provider";
 import type { Branding } from "@/lib/branding/types";
 import { NewMessagePopup } from "@/components/new-message-popup";
+import { InstalledAppRuntime } from "@/components/installed-app-runtime";
 import { NotificationOnboarding } from "@/components/notification-onboarding";
 import { PwaServiceWorker } from "@/components/pwa-service-worker";
 import { ThemeSync } from "@/components/theme-sync";
@@ -56,6 +57,7 @@ export function Providers({ children, initialBranding }: { children: React.React
 		<QueryClientProvider client={client}>
 			<BrandingProvider initialBranding={initialBranding}>
 				<PwaServiceWorker />
+				<InstalledAppRuntime>
 				<InstallMailProvider>{children}</InstallMailProvider>
 				<NotificationOnboarding />
 				<ThemeSync />
@@ -68,6 +70,7 @@ export function Providers({ children, initialBranding }: { children: React.React
 						/>
 					)}
 				</div>
+				</InstalledAppRuntime>
 			</BrandingProvider>
 		</QueryClientProvider>
 	);
