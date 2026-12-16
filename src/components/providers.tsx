@@ -77,8 +77,9 @@ type InstallPromptEvent = Event & {
 };
 
 type InstallState = { available: boolean; open: () => void };
+type InstallWindow = Window & { __mailInstallPrompt?: InstallPromptEvent | null };
 const InstallMailContext = createContext<InstallState>({ available: false, open: () => {} });
-const INSTALL_DISMISS_KEY = "mail:install-popup-dismissed-v2";
+const INSTALL_DISMISS_KEY = "mail:install-popup-dismissed-v3";
 
 function InstallMailProvider({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
@@ -87,13 +88,18 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 	const [dismissed, setDismissed] = useState(true);
 	const [open, setOpen] = useState(false);
 	const [busy, setBusy] = useState(false);
+	const [ios, setIos] = useState(false);
+	const [fallback, setFallback] = useState(false);
 	const dialog = useRef<HTMLDialogElement>(null);
 	const inFlight = useRef(false);
 
 	useEffect(() => {
 		const display = window.matchMedia("(display-mode: standalone)");
 		const update = () => setInstalled(display.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
-		const capture = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPromptEvent); };
+		const capture = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPromptEvent); setFallback(false); };
+		const cached = (window as InstallWindow).__mailInstallPrompt;
+		if (cached) setPrompt(cached);
+		setIos(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 		const complete = () => { setInstalled(true); setPrompt(null); setOpen(false); };
 		try { setDismissed(sessionStorage.getItem(INSTALL_DISMISS_KEY) === "1"); } catch { setDismissed(false); }
 		update();
@@ -128,19 +134,21 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 		try { sessionStorage.setItem(INSTALL_DISMISS_KEY, "1"); } catch { /* storage unavailable */ }
 	};
 	const install = async () => {
-		if (!prompt || inFlight.current) return;
+		if (inFlight.current) return;
+		const nativePrompt = prompt ?? (window as InstallWindow).__mailInstallPrompt;
+		if (!nativePrompt) { setFallback(true); return; }
 		inFlight.current = true;
 		// Call the browser API directly from the click, preserving transient user activation.
 		try {
-			const pending = prompt.prompt();
+			const pending = nativePrompt.prompt();
 			setBusy(true);
 			setOpen(false);
 			await pending;
-			const choice = await prompt.userChoice;
+			const choice = await nativePrompt.userChoice;
 			if (choice.outcome === "accepted") setInstalled(true);
 			else dismiss();
 		} catch { dismiss(); }
-		finally { setPrompt(null); setBusy(false); inFlight.current = false; }
+		finally { (window as InstallWindow).__mailInstallPrompt = null; setPrompt(null); setBusy(false); inFlight.current = false; }
 	};
 
 	return <InstallMailContext.Provider value={{ available, open: () => setOpen(true) }}>
@@ -153,11 +161,11 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 				<div className="flex justify-end"><button type="button" aria-label="Close install pop-up" onClick={dismiss} className="grid h-11 w-11 place-items-center rounded-full text-xl text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus">×</button></div>
 				{/* eslint-disable-next-line @next/next/no-img-element */}
 				<img src="/icon-192.png" alt="" width={72} height={72} className="mx-auto h-[72px] w-[72px] rounded-2xl" />
-				<h2 id="mail-install-title" className="mt-5 text-center text-2xl font-semibold tracking-tight">Install Mail</h2>
+				<h2 id="mail-install-title" className="mt-5 text-center text-2xl font-semibold tracking-tight">Install Mail App</h2>
 				<p id="mail-install-description" className="mt-2 text-center text-sm leading-6 text-fg-secondary">Your inbox, one tap away. Enjoy quick access and optional new email alerts on your device.</p>
 				<div className="mt-6 grid gap-2">
-					<button type="button" onClick={() => void install()} disabled={!canInstall || busy} className="min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">Install App</button>
-					{!canInstall && <p role="status" className="text-center text-xs leading-5 text-fg-secondary">Direct installation is not available yet in this browser. If supported, the Install App button will activate automatically.</p>}
+					<button type="button" onClick={() => void install()} disabled={busy} className="min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">Install App</button>
+					{fallback && !canInstall && <p role="status" className="rounded-xl border border-line bg-surface-subtle p-3 text-center text-xs leading-5 text-fg-secondary">{ios ? "Safari requires Share → Add to Home Screen to install this app." : "Your browser has not offered direct installation. If supported, use its menu → Install app or Add to Home screen."}</p>}
 					<button type="button" onClick={dismiss} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus">Not now</button>
 				</div>
 			</div>
