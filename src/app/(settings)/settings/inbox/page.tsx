@@ -14,6 +14,7 @@ import { MailboxAutoReplyForm } from "@/components/settings/mailbox-auto-reply-f
 import { SpamFilterSettings } from "@/components/settings/spam-filter-settings";
 import { TrashRetentionSettings } from "@/components/settings/trash-retention-settings";
 import { PromotionsSettings } from "@/components/settings/promotions-settings";
+import { InstallMailApp } from "@/components/providers";
 import { PushNotificationSettings } from "@/components/settings/push-notification-settings";
 import { BrowserNotificationSettings } from "@/components/settings/browser-notification-settings";
 
@@ -44,6 +45,7 @@ export default function SettingsInboxPage() {
 						<InboxShortcutsSettings />
 					</PanelSection>
 					<PanelSection title={t("settingsPage.inbox.notifications")} description={t("settingsPage.inbox.notificationsDescription")}>
+						<InstallMailApp className="mb-4" />
 						<BrowserNotificationSettings />
 						<div className="mt-4">
 							<PushNotificationSettings />
