@@ -26,6 +26,8 @@ import { inboxWorkspaceCounts, senderMonogram } from "./inbox-workspace-utils";
 import type { MessageListPageData } from "./message-list-pages-types";
 import { getEmptyPageOffset } from "./page-offset";
 import { SwipeableRow } from "./swipeable-row";
+import { isInstalledApp, readAppPreferences } from "@/lib/pwa/app-preferences";
+import { refreshMessageViews } from "@/hooks/message-refresh";
 import { MessageListRowActions } from "./message-list-row-actions";
 import { dispatchMessageCountsDelta, toggleMessageStar } from "./message-list-row-actions-utils";
 import { useMessageNavigation } from "./message-navigation";
@@ -504,6 +506,30 @@ export function MessageFolderPage({
 		for (const page of Object.values(pages)) page.updateMessages(updater);
 	}, [updateFirstPage, pages]);
 	const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null);
+	const [pullStatus, setPullStatus] = useState("");
+	const pullPending = useRef(false);
+	useEffect(() => {
+		if (!scrollElement || !isInstalledApp()) return;
+		let origin: {x:number;y:number} | null = null;
+		let disposed = false;
+		const start = (event: TouchEvent) => {
+			origin = scrollElement.scrollTop <= 1 && event.touches.length === 1 && readAppPreferences().gestures ? {x:event.touches[0].clientX,y:event.touches[0].clientY} : null;
+		};
+		const end = (event: TouchEvent) => {
+			const touch = event.changedTouches[0];
+			const initial = origin; origin = null;
+			if (!initial || !touch || pullPending.current || scrollElement.scrollTop > 1 || touch.clientY-initial.y < 90 || Math.abs(touch.clientX-initial.x) > 45) return;
+			pullPending.current = true;
+			setPullStatus("Refreshing…");
+			if (readAppPreferences().haptics) navigator.vibrate?.(15);
+			void refreshMessageViews().then(()=>{if(!disposed)setPullStatus("");}).catch(()=>{if(!disposed)setPullStatus("Refresh failed. Check your connection and try again.");}).finally(()=>{pullPending.current=false;});
+		};
+		const cancel = () => { origin = null; };
+		scrollElement.addEventListener("touchstart", start, {passive:true});
+		scrollElement.addEventListener("touchend", end, {passive:true});
+		scrollElement.addEventListener("touchcancel", cancel, {passive:true});
+		return () => { disposed=true;scrollElement.removeEventListener("touchstart",start);scrollElement.removeEventListener("touchend",end);scrollElement.removeEventListener("touchcancel",cancel); };
+	}, [scrollElement]);
 	useEffect(() => {
 		scrollElement?.scrollTo({ top: 0, behavior: "instant" });
 	}, [viewKey, scrollElement]);
@@ -872,6 +898,7 @@ export function MessageFolderPage({
 			)}
 
 			<div ref={setScrollElement} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-gutter-stable bg-surface">
+				{pullStatus && <p role="status" className="px-4 py-2 text-center text-xs text-fg-secondary">{pullStatus}</p>}
 				{config.folder === "inbox" && !config.folderId && (lazy || offset === 0) && !mailboxesLoading && <DueFollowUps mailboxId={selectedMailbox?.id} />}
 				<div role="list" aria-label={title} className="divide-y divide-line-subtle">
 					{lazy ? (
