@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from "react";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { logoutClientSession } from "@/lib/auth/logout";
-import { stepUpWithPasskey, stepUpWithPassword } from "@/components/settings/passkey-settings-utils";
+import { addPasskey, loadSecurityStatus, stepUpWithPasskey, stepUpWithPassword } from "@/components/settings/passkey-settings-utils";
 import { sendTestPushNotification, enablePushNotifications, getPushState } from "@/lib/push/client";
 import { APP_PREF_EVENT, isInstalledApp, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
 
@@ -98,7 +98,7 @@ function AppFrame({ children }: { children: ReactNode }) {
 		return () => { clearInterval(timer); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("pointerdown", activity); window.removeEventListener("keydown", activity); };
 	}, [prefs.method, prefs.timeout, protectedPage]);
 
-	function unlocked() { activeAt.current = Date.now(); hiddenAt.current = null; setLocked(false); }
+	const unlocked = useCallback(() => { activeAt.current = Date.now(); hiddenAt.current = null; setLocked(false); }, []);
 	if (gate) return <LockScreen prefs={prefs} online={online} verifying={verifying} onUnlock={unlocked} />;
 	if (!protectedPage) return <>{children}</>;
 	return <AppSettingsContext.Provider value={() => setSettings(true)}><div className="mail-app-frame" data-app-user={user ? "true" : "false"}>
@@ -142,8 +142,9 @@ function LockScreen({ prefs, online, verifying, onUnlock }: { prefs: AppPreferen
 			{method==="password" && <VerifyFields password={password} code={code} setPassword={setPassword} setCode={setCode}/>}
 			{!online && method!=="pin" && <p className="text-sm text-fg-secondary">Connect to the internet to verify your account.</p>}
 			{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-			<button type="button" disabled={busy || (!online && method!=="pin")} onClick={()=>void unlock()} className={primary}>{busy?"Verifying…":method==="device"?"Unlock with device authentication":"Unlock Mail"}</button>
+			<button type="button" disabled={busy || (!online && method!=="pin")} onClick={()=>void unlock()} className={primary}>{busy?"Verifying…":method==="device"?"Unlock with fingerprint / screen lock":"Unlock Mail"}</button>
 			{method!=="device" && <button type="button" disabled={busy} className={button} onClick={()=>{setError("");setMethod("device");}}>Use passkey</button>}
+			{method==="device" && <p className="text-center text-xs text-fg-secondary">Use your enrolled passkey. Your device may ask for fingerprint, face recognition or its screen-lock PIN.</p>}
 			{method!=="password" && <button type="button" disabled={busy} className={button} onClick={()=>{setError("");setMethod("password");}}>Use account password</button>}
 			{prefs.method==="pin" && method!=="pin" && <button type="button" className={button} disabled={busy} onClick={()=>{setError("");setMethod("pin");}}>Use Mail PIN</button>}
 			<button type="button" disabled={busy} className={button} onClick={()=>{setBusy(true);void logoutClientSession().then(next=>{window.location.assign(next?"/inbox":"/login");}).catch(()=>{setBusy(false);setError("Could not sign out.");});}}>Sign out</button>
@@ -156,8 +157,26 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 	const [draft,setDraft]=useState(prefs);
 	const [pin,setPin]=useState("");const [confirm,setConfirm]=useState("");const [password,setPassword]=useState("");const [code,setCode]=useState("");
 	const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [updateReady,setUpdateReady]=useState(false);
+	const [deviceSupport,setDeviceSupport]=useState<boolean | null>(null);
+	const [hasPasskey,setHasPasskey]=useState<boolean | null>(null);
+	useEffect(()=>{
+		let active=true;
+		const capability=typeof PublicKeyCredential!=="undefined" && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable;
+		if(capability) void PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(value=>{if(active)setDeviceSupport(value);}).catch(()=>{if(active)setDeviceSupport(false);});
+		else setDeviceSupport(false);
+		void loadSecurityStatus().then(value=>{if(active)setHasPasskey(value.passkeys.length>0);}).catch(()=>{});
+		return ()=>{active=false;};
+	},[]);
 	useEffect(()=>{dialog.current?.showModal();},[]);
 	async function run(work:()=>Promise<void>) { if(verifying.current)return; verifying.current=true;setBusy(true);setStatus("");try{await work();}catch(e){setStatus(e instanceof Error?e.message:"Operation failed.");}finally{verifying.current=false;setBusy(false);} }
+	async function enrollDevice() {
+		await run(async()=>{
+			if(deviceSupport===false) throw new Error("This browser does not report a built-in device authenticator. Use Mail PIN or account password.");
+			const grant=hasPasskey && !password ? await stepUpWithPasskey("passkey.add") : await stepUpWithPassword(password,code.trim()||undefined,"passkey.add");
+			await addPasskey("Mail app device",grant);
+			setHasPasskey(true);setPassword("");setCode("");setStatus("Passkey added. Select Verify fingerprint / screen lock and save to enable app lock.");
+		});
+	}
 	async function save(method:"device"|"password") {
 		await run(async()=>{
 			const changing=draft.method!==prefs.method || (draft.method==="pin" && !!pin);
@@ -181,15 +200,15 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 		<p className="mt-2 text-sm text-fg-secondary">Installed Mail only. Device lock protects this app view, not the browser session.</p>
 		<div className="mt-5 grid gap-4">
 			<h3 className="font-semibold">App lock</h3>
-			<label className="text-sm font-medium">Unlock method<select className={field} value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value as LockMethod})}><option value="off">Off</option><option value="device">Device authentication (passkey)</option><option value="password">Account password</option><option value="pin">Custom Mail PIN</option></select></label>
+			<label className="text-sm font-medium">Unlock method<select className={field} value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value as LockMethod})}><option value="off">Off</option><option value="device">Fingerprint / device screen lock (passkey)</option><option value="password">Account password</option><option value="pin">Custom Mail PIN</option></select></label>
 			<label className="text-sm font-medium">Automatically lock<select className={field} value={draft.timeout} onChange={e=>setDraft({...draft,timeout:Number(e.target.value)})}>{[0,1,5,15,30].map(n=><option value={n} key={n}>{n===0?"Immediately on background":n+" minutes"}</option>)}</select></label>
-			{draft.method==="device" && <p className="text-xs text-fg-secondary">Requires an enrolled account passkey. Add one in account Security. Your OS chooses fingerprint, face or screen-lock verification.</p>}
+			{draft.method==="device" && <div className="grid gap-2 rounded-xl border border-line p-3"><p className="text-xs text-fg-secondary">{deviceSupport===false?"Built-in device authentication is not reported by this browser. An existing passkey may still work.":deviceSupport===true?"Built-in device authentication is available.":"Checking device authentication availability…"}</p><p className="text-xs text-fg-secondary">{hasPasskey===true?"An account passkey is enrolled.":hasPasskey===false?"No account passkey enrolled. Verify your account and register this device first.":"Checking enrolled passkeys…"}</p><p className="text-xs text-fg-secondary">Your operating system chooses fingerprint, face or screen-lock verification. Mail never receives biometric data.</p><button type="button" disabled={busy || deviceSupport===false || hasPasskey===null} className={button} onClick={()=>void enrollDevice()}>Register device passkey</button></div>}
 			{draft.method==="pin" && <div className="grid gap-2"><input aria-label="New Mail PIN" placeholder="New PIN (6–12 digits)" type="password" inputMode="numeric" maxLength={12} autoComplete="new-password" className={field} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/><input aria-label="Confirm Mail PIN" placeholder="Confirm PIN" type="password" inputMode="numeric" maxLength={12} autoComplete="new-password" className={field} value={confirm} onChange={e=>setConfirm(e.target.value.replace(/\D/g,""))}/></div>}
-			{changeLock && <VerifyFields password={password} code={code} setPassword={setPassword} setCode={setCode}/>}
+			{(changeLock || draft.method==="device") && <VerifyFields password={password} code={code} setPassword={setPassword} setCode={setCode}/>}
 			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.privateAlerts} onChange={e=>setDraft({...draft,privateAlerts:e.target.checked})}/>Hide sender and subject in system notifications</label>
 			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.gestures} onChange={e=>setDraft({...draft,gestures:e.target.checked})}/>Enable email swipe gestures</label>
 			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.haptics} onChange={e=>setDraft({...draft,haptics:e.target.checked})}/>Haptic feedback (supported devices)</label>
-			<button type="button" className={primary} disabled={busy} onClick={()=>void save(changeLock&&draft.method==="device"?"device":"password")}>{busy?"Working…":changeLock&&draft.method==="device"?"Verify passkey and save":"Save settings"}</button>
+			<button type="button" className={primary} disabled={busy || (changeLock && draft.method==="device" && hasPasskey===false)} onClick={()=>void save(changeLock&&draft.method==="device"?"device":"password")}>{busy?"Working…":changeLock&&draft.method==="device"?"Verify fingerprint / screen lock and save":"Save settings"}</button>
 			{changeLock && draft.method!=="device" && <button type="button" disabled={busy} className={button} onClick={()=>void save("device")}>Verify with passkey and save</button>}
 			{prefs.method!=="off" && <button type="button" disabled={busy} className={button} onClick={onLock}>Lock now</button>}
 			<div className="border-t border-line pt-4 grid gap-2"><h3 className="font-semibold">Notifications and diagnostics</h3>
