@@ -31,7 +31,7 @@ export function LicenseIndicator() {
 
 	return (
 		<Button variant="outline" size="sm" asChild>
-      <Link href="/licenses" aria-label="License / Upgrade">License / Upgrade</Link>
+      <Link href="/licenses" aria-label="License / Upgrade"><span className="sm:hidden">License</span><span className="hidden sm:inline">License / Upgrade</span></Link>
     </Button>
 	);
 }
