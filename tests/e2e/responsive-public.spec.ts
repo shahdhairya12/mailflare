@@ -18,12 +18,12 @@ for (const width of [320, 390, 768, 1440]) {
     });
 
     test("home navigation and installation do not cover page controls", async ({ page }) => {
-      await page.addInitScript(() => sessionStorage.setItem("mail:install-popup-dismissed-v2", "1"));
+      await page.addInitScript(() => sessionStorage.setItem("mail:install-popup-dismissed-v3", "1"));
       await page.goto("/");
       const home = page.locator("[data-public-home]");
       await expect(home).toBeVisible();
       await expect(home.getByRole("link", { name: "Explore features" })).toBeVisible();
-      const popup = page.getByRole("dialog", { name: "Install Mail" });
+      const popup = page.getByRole("dialog", { name: "Install Mail App" });
       if (await popup.isVisible()) await popup.getByRole("button", { name: "Not now" }).click();
       if (width < 1280) {
         const menu = page.locator("summary").filter({ hasText: "Explore Mail" });
@@ -51,7 +51,7 @@ test("eligible browser receives a real install action and can dismiss it", async
     });
     window.dispatchEvent(event);
   });
-  const popup = page.getByRole("dialog", { name: "Install Mail" });
+  const popup = page.getByRole("dialog", { name: "Install Mail App" });
   await expect(popup).toBeVisible();
   await popup.getByRole("button", { name: "Install App" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-install-invoked", "yes");
@@ -68,12 +68,12 @@ test("Not now dismisses the installation popup without installing", async ({ pag
     });
     window.dispatchEvent(event);
   });
-  const popup = page.getByRole("dialog", { name: "Install Mail" });
+  const popup = page.getByRole("dialog", { name: "Install Mail App" });
   await expect(popup).toBeVisible();
   await popup.getByRole("button", { name: "Not now" }).click();
   await expect(popup).not.toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute("data-install-invoked", "yes");
-  expect(await page.evaluate(() => sessionStorage.getItem("mail:install-popup-dismissed-v2"))).toBe("1");
+  expect(await page.evaluate(() => sessionStorage.getItem("mail:install-popup-dismissed-v3"))).toBe("1");
 });
 
 test("installation invitation appears on arrival without a native install event", async ({ page }) => {
@@ -82,9 +82,11 @@ test("installation invitation appears on arrival without a native install event"
     event.stopImmediatePropagation();
   }, true));
   await page.goto("/");
-  const popup = page.getByRole("dialog", { name: "Install Mail" });
+  const popup = page.getByRole("dialog", { name: "Install Mail App" });
   await expect(popup).toBeVisible();
-  await expect(popup.getByRole("button", { name: "Install App" })).toBeDisabled();
+  await expect(popup.getByRole("button", { name: "Install App" })).toBeEnabled();
+  await popup.getByRole("button", { name: "Install App" }).click();
+  await expect(popup.getByRole("status")).toContainText(/browser has not offered direct installation|Safari requires/);
   await popup.getByRole("button", { name: "Not now" }).click();
   await expect(popup).not.toBeVisible();
 });
