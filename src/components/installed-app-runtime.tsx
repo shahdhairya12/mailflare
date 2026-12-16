@@ -8,7 +8,7 @@ import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { logoutClientSession } from "@/lib/auth/logout";
 import { stepUpWithPasskey, stepUpWithPassword } from "@/components/settings/passkey-settings-utils";
 import { sendTestPushNotification, enablePushNotifications, getPushState } from "@/lib/push/client";
-import { APP_PREF_EVENT, DEFAULT_APP_PREFS, isInstalledApp, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
+import { APP_PREF_EVENT, isInstalledApp, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
 
 export function InstalledAppRuntime({ children }: { children: ReactNode }) {
 	const [ready, setReady] = useState(false);
@@ -40,6 +40,19 @@ function AppFrame({ children }: { children: ReactNode }) {
 	const verifying = useRef(false);
 	const protectedPage = !publicRoute(pathname);
 	const gate = protectedPage && prefs.method !== "off" && locked;
+
+	useEffect(() => {
+		if (!protectedPage || !user || gate || prefs.method !== "off") return;
+		try { if (localStorage.getItem("mail:app-lock-invited") === "1") return; } catch { return; }
+		const timer = window.setInterval(() => {
+			if (document.visibilityState !== "visible" || document.querySelector("dialog[open], [role=dialog][data-state=open]")) return;
+			// Let notification enrollment finish first; never stack native dialogs.
+			try { localStorage.setItem("mail:app-lock-invited", "1"); } catch { /* storage unavailable */ }
+			clearInterval(timer);
+			setSettings(true);
+		}, 3500);
+		return () => clearInterval(timer);
+	}, [protectedPage, user, gate, prefs.method]);
 
 	useEffect(() => {
 		function refresh() { setPrefs(readAppPreferences()); }
