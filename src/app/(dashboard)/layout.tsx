@@ -72,7 +72,7 @@ export default function DashboardLayout({
                     <SidebarResizeBoundary />
                   </SidebarAside>
                   <div className="flex min-h-0 min-w-0 flex-col">
-                    <header className="flex h-16 w-full shrink-0 items-center gap-1 border-b border-line bg-surface px-2 text-sm sm:gap-2 md:gap-3 md:px-4">
+                    <header data-mail-dashboard-header className="flex h-16 w-full shrink-0 items-center gap-1 border-b border-line bg-surface px-2 text-sm sm:gap-2 md:gap-3 md:px-4">
                       <MobileMenuButton className="ml-0 sm:ml-2" />
                       <MailSearchInput mobileEnd />
                       {/* <Link
