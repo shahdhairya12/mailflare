@@ -173,3 +173,18 @@ export async function hasActivePushSubscription(): Promise<boolean> {
 	const subscription = await registration?.pushManager.getSubscription();
 	return !!subscription && matchesApplicationKey(subscription, config.publicKey);
 }
+
+
+/** Test the encrypted server-to-device path, not just a local browser notification. */
+export async function sendTestPushNotification(): Promise<void> {
+	if (!browserSupportsPush() || Notification.permission !== "granted") throw new Error("Enable notifications first.");
+	const registration = await activeRegistration();
+	const subscription = await registration.pushManager.getSubscription();
+	if (!subscription) throw new Error("This device is not registered. Enable notifications first.");
+	const response = await authFetch("/api/push/test", {
+		method: "POST", headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ endpoint: subscription.endpoint }), redirectOnUnauthorized: false,
+	});
+	const result = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+	if (!response.ok || !result?.ok) throw new Error(result?.error || "Test notification failed.");
+}
