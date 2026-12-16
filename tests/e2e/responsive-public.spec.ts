@@ -86,7 +86,7 @@ test("installation invitation appears on arrival without a native install event"
   await expect(popup).toBeVisible();
   await expect(popup.getByRole("button", { name: "Install App" })).toBeEnabled();
   await popup.getByRole("button", { name: "Install App" }).click();
-  await expect(popup.getByRole("status")).toContainText(/browser has not offered direct installation|Safari requires/);
+  await expect(popup.getByRole("status")).toContainText(/Open Mail in regular Chrome or Edge|Safari requires/);
   await popup.getByRole("button", { name: "Not now" }).click();
   await expect(popup).not.toBeVisible();
 });
