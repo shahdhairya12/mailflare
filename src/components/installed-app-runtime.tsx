@@ -1,0 +1,186 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
+import { logoutClientSession } from "@/lib/auth/logout";
+import { stepUpWithPasskey, stepUpWithPassword } from "@/components/settings/passkey-settings-utils";
+import { sendTestPushNotification, enablePushNotifications, getPushState } from "@/lib/push/client";
+import { APP_PREF_EVENT, DEFAULT_APP_PREFS, isInstalledApp, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
+
+export function InstalledAppRuntime({ children }: { children: ReactNode }) {
+	const [ready, setReady] = useState(false);
+	const [installed, setInstalled] = useState(false);
+	useEffect(() => {
+		const media = window.matchMedia("(display-mode: standalone)");
+		const check = () => { setInstalled(isInstalledApp()); setReady(true); };
+		check();
+		media.addEventListener("change", check);
+		return () => media.removeEventListener("change", check);
+	}, []);
+	return <div className="mail-app-bootstrap" data-ready={ready ? "true" : "false"}>{installed ? <AppFrame>{children}</AppFrame> : children}</div>;
+}
+
+const button = "min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-fg hover:bg-surface-muted disabled:opacity-50";
+const primary = "min-h-11 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill disabled:opacity-50";
+const field = "min-h-11 w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-fg";
+function publicRoute(path: string) { return ["/", "/login", "/forgot-password", "/reset-password", "/reset_password", "/about", "/legal", "/setup"].some(p => path === p || (p !== "/" && path.startsWith(p + "/"))); }
+
+function AppFrame({ children }: { children: ReactNode }) {
+	const pathname = usePathname() || "/";
+	const user = useCurrentUser();
+	const [prefs, setPrefs] = useState(readAppPreferences);
+	const [locked, setLocked] = useState(() => readAppPreferences().method !== "off");
+	const [online, setOnline] = useState(true);
+	const [settings, setSettings] = useState(false);
+	const hiddenAt = useRef<number | null>(null);
+	const activeAt = useRef(Date.now());
+	const verifying = useRef(false);
+	const protectedPage = !publicRoute(pathname);
+	const gate = protectedPage && prefs.method !== "off" && locked;
+
+	useEffect(() => {
+		function refresh() { setPrefs(readAppPreferences()); }
+		function network() { setOnline(navigator.onLine); }
+		function changedSession() { setLocked(readAppPreferences().method !== "off"); setSettings(false); }
+		window.addEventListener(APP_PREF_EVENT, refresh);
+		window.addEventListener("storage", refresh);
+		window.addEventListener("online", network);
+		window.addEventListener("offline", network);
+		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, changedSession);
+		network();
+		return () => { window.removeEventListener(APP_PREF_EVENT, refresh); window.removeEventListener("storage", refresh); window.removeEventListener("online", network); window.removeEventListener("offline", network); window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, changedSession); };
+	}, []);
+	useEffect(() => {
+		if (prefs.method === "off" || !protectedPage) return;
+		const activity = () => { activeAt.current = Date.now(); };
+		const lock = () => { setLocked(true); setSettings(false); };
+		const visibility = () => {
+			if (document.visibilityState === "hidden") {
+				hiddenAt.current = Date.now();
+				if (prefs.timeout === 0 && !verifying.current) lock();
+			} else {
+				if (hiddenAt.current !== null && Date.now() - hiddenAt.current >= prefs.timeout * 60000 && !verifying.current) lock();
+				hiddenAt.current = null;
+				activity();
+			}
+		};
+		const timer = window.setInterval(() => {
+			if (!verifying.current && prefs.timeout > 0 && Date.now() - activeAt.current >= prefs.timeout * 60000) lock();
+		}, 1000);
+		document.addEventListener("visibilitychange", visibility);
+		window.addEventListener("pointerdown", activity);
+		window.addEventListener("keydown", activity);
+		return () => { clearInterval(timer); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("pointerdown", activity); window.removeEventListener("keydown", activity); };
+	}, [prefs.method, prefs.timeout, protectedPage]);
+
+	function unlocked() { activeAt.current = Date.now(); hiddenAt.current = null; setLocked(false); }
+	if (gate) return <LockScreen prefs={prefs} online={online} verifying={verifying} onUnlock={unlocked} />;
+	if (!protectedPage || !user) return <>{children}</>;
+	return <div className="mail-app-frame">
+		{!online && <div role="status" className="shrink-0 bg-surface-strong px-3 py-1 text-center text-xs text-fg">Offline — reconnect to access your mailbox</div>}
+		<div className="mail-app-content">{children}</div>
+		<nav aria-label="Installed app navigation" className="mail-app-nav grid auto-cols-fr grid-flow-col items-center gap-1 border-t border-line bg-surface px-2 pt-2 text-center text-xs text-fg-secondary">
+			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
+			<button type="button" className="min-h-11 rounded-xl px-1 py-3 font-semibold text-accent-strong" onClick={()=>setSettings(true)}>App settings</button>
+		</nav>
+		{settings && <AppSettings prefs={prefs} onClose={()=>setSettings(false)} onSave={next=>{setPrefs(next);unlocked();}} onLock={()=>{setSettings(false);setLocked(true);}} verifying={verifying} />}
+	</div>;
+}
+
+async function verifyAccount(method: "device" | "password", password: string, code: string) {
+	if (method === "device") await stepUpWithPasskey("app.unlock");
+	else await stepUpWithPassword(password, code.trim() || undefined, "app.unlock");
+}
+function VerifyFields({ password, code, setPassword, setCode }: { password: string; code: string; setPassword: (s:string)=>void; setCode: (s:string)=>void }) {
+	return <div className="grid gap-2"><label className="text-sm font-medium">Account password<input className={field} type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} /></label><label className="text-sm font-medium">Verification code (if required)<input className={field} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e=>setCode(e.target.value)} /></label></div>;
+}
+function LockScreen({ prefs, online, verifying, onUnlock }: { prefs: AppPreferences; online: boolean; verifying: { current:boolean }; onUnlock:()=>void }) {
+	const [method, setMethod] = useState<LockMethod>(prefs.method);
+	const [pin,setPin] = useState(""); const [password,setPassword] = useState(""); const [code,setCode] = useState("");
+	const [busy,setBusy] = useState(false); const [error,setError] = useState("");
+	async function unlock() {
+		if (verifying.current) return;
+		verifying.current = true; setBusy(true); setError("");
+		try {
+			if (method === "pin") await verifyAppPin(pin, prefs);
+			else if (method === "device" || method === "password") { await verifyAccount(method,password,code); clearAppPinAttempts(); }
+			else throw new Error("Choose an unlock method.");
+			setPin("");setPassword("");setCode("");onUnlock();
+		} catch(e) { setError(e instanceof Error ? e.message : "Unable to unlock Mail."); }
+		finally { verifying.current=false;setBusy(false); }
+	}
+	return <main className="safe-area grid min-h-dvh place-items-center bg-canvas p-5 text-fg" data-mail-app-locked="true">
+		<div className="grid w-full max-w-sm gap-4 rounded-3xl border border-line bg-surface p-6 shadow-xl">
+			<img src="/icon-192.png" alt="" width={64} height={64} className="mx-auto rounded-2xl"/>
+			<h1 className="text-center text-2xl font-semibold">Mail is locked</h1><p className="text-center text-sm text-fg-secondary">Verify your identity to open your workspace.</p>
+			{method==="pin" && <label className="text-sm font-medium">Mail PIN<input type="password" inputMode="numeric" autoComplete="off" maxLength={12} className={field} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></label>}
+			{method==="password" && <VerifyFields password={password} code={code} setPassword={setPassword} setCode={setCode}/>}
+			{!online && method!=="pin" && <p className="text-sm text-fg-secondary">Connect to the internet to verify your account.</p>}
+			{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+			<button type="button" disabled={busy || (!online && method!=="pin")} onClick={()=>void unlock()} className={primary}>{busy?"Verifying…":method==="device"?"Unlock with device authentication":"Unlock Mail"}</button>
+			{method!=="device" && <button type="button" disabled={busy} className={button} onClick={()=>{setError("");setMethod("device");}}>Use passkey</button>}
+			{method!=="password" && <button type="button" disabled={busy} className={button} onClick={()=>{setError("");setMethod("password");}}>Use account password</button>}
+			{prefs.method==="pin" && method!=="pin" && <button type="button" className={button} disabled={busy} onClick={()=>{setError("");setMethod("pin");}}>Use Mail PIN</button>}
+			<button type="button" disabled={busy} className={button} onClick={()=>{setBusy(true);void logoutClientSession().then(next=>{window.location.assign(next?"/inbox":"/login");}).catch(()=>{setBusy(false);setError("Could not sign out.");});}}>Sign out</button>
+		</div>
+	</main>;
+}
+
+function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferences;onClose:()=>void;onSave:(p:AppPreferences)=>void;onLock:()=>void;verifying:{current:boolean}}) {
+	const dialog=useRef<HTMLDialogElement>(null);
+	const [draft,setDraft]=useState(prefs);
+	const [pin,setPin]=useState("");const [confirm,setConfirm]=useState("");const [password,setPassword]=useState("");const [code,setCode]=useState("");
+	const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [updateReady,setUpdateReady]=useState(false);
+	useEffect(()=>{dialog.current?.showModal();},[]);
+	async function run(work:()=>Promise<void>) { if(verifying.current)return; verifying.current=true;setBusy(true);setStatus("");try{await work();}catch(e){setStatus(e instanceof Error?e.message:"Operation failed.");}finally{verifying.current=false;setBusy(false);} }
+	async function save(method:"device"|"password") {
+		await run(async()=>{
+			const changing=draft.method!==prefs.method || (draft.method==="pin" && !!pin);
+			let next={...draft};
+			if(changing) {
+				if(draft.method==="device" && method!=="device") throw new Error("Verify using an enrolled passkey to enable device lock.");
+				if(draft.method==="pin" && pin!==confirm) throw new Error("PINs do not match.");
+				await verifyAccount(method,password,code);
+				if(draft.method==="pin") next={...next,...await createAppPin(pin)};
+				else {delete next.pinSalt;delete next.pinHash;}
+				clearAppPinAttempts();
+				if(prefs.method==="off" && next.method!=="off") next.privateAlerts=true;
+			}
+			await saveNotificationPrivacy(next.privateAlerts);
+			saveAppPreferences(next);onSave(next);setDraft(next);setPin("");setConfirm("");setPassword("");setCode("");setStatus("App settings saved.");
+		});
+	}
+	const changeLock=draft.method!==prefs.method || (draft.method==="pin" && !!pin);
+	return <dialog ref={dialog} aria-label="App settings" onCancel={e=>{e.preventDefault();if(!busy)onClose();}} className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-3xl border border-line bg-surface p-5 text-fg shadow-2xl backdrop:bg-black/50">
+		<div className="flex items-center justify-between gap-3"><h2 className="text-2xl font-semibold">App settings</h2><button className={button} type="button" disabled={busy} onClick={onClose}>Close</button></div>
+		<p className="mt-2 text-sm text-fg-secondary">Installed Mail only. Device lock protects this app view, not the browser session.</p>
+		<div className="mt-5 grid gap-4">
+			<h3 className="font-semibold">App lock</h3>
+			<label className="text-sm font-medium">Unlock method<select className={field} value={draft.method} onChange={e=>setDraft({...draft,method:e.target.value as LockMethod})}><option value="off">Off</option><option value="device">Device authentication (passkey)</option><option value="password">Account password</option><option value="pin">Custom Mail PIN</option></select></label>
+			<label className="text-sm font-medium">Automatically lock<select className={field} value={draft.timeout} onChange={e=>setDraft({...draft,timeout:Number(e.target.value)})}>{[0,1,5,15,30].map(n=><option value={n} key={n}>{n===0?"Immediately on background":n+" minutes"}</option>)}</select></label>
+			{draft.method==="device" && <p className="text-xs text-fg-secondary">Requires an enrolled account passkey. Add one in account Security. Your OS chooses fingerprint, face or screen-lock verification.</p>}
+			{draft.method==="pin" && <div className="grid gap-2"><input aria-label="New Mail PIN" placeholder="New PIN (6–12 digits)" type="password" inputMode="numeric" maxLength={12} autoComplete="new-password" className={field} value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/><input aria-label="Confirm Mail PIN" placeholder="Confirm PIN" type="password" inputMode="numeric" maxLength={12} autoComplete="new-password" className={field} value={confirm} onChange={e=>setConfirm(e.target.value.replace(/\D/g,""))}/></div>}
+			{changeLock && <VerifyFields password={password} code={code} setPassword={setPassword} setCode={setCode}/>}
+			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.privateAlerts} onChange={e=>setDraft({...draft,privateAlerts:e.target.checked})}/>Hide sender and subject in system notifications</label>
+			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.gestures} onChange={e=>setDraft({...draft,gestures:e.target.checked})}/>Enable email swipe gestures</label>
+			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.haptics} onChange={e=>setDraft({...draft,haptics:e.target.checked})}/>Haptic feedback (supported devices)</label>
+			<button type="button" className={primary} disabled={busy} onClick={()=>void save(changeLock&&draft.method==="device"?"device":"password")}>{busy?"Working…":changeLock&&draft.method==="device"?"Verify passkey and save":"Save settings"}</button>
+			{changeLock && draft.method!=="device" && <button type="button" disabled={busy} className={button} onClick={()=>void save("device")}>Verify with passkey and save</button>}
+			{prefs.method!=="off" && <button type="button" disabled={busy} className={button} onClick={onLock}>Lock now</button>}
+			<div className="border-t border-line pt-4 grid gap-2"><h3 className="font-semibold">Notifications and diagnostics</h3>
+				<button type="button" disabled={busy} className={button} onClick={()=>void run(async()=>{await enablePushNotifications();setStatus("Device registered for notifications.");})}>Enable notifications</button>
+				<button type="button" disabled={busy} className={button} onClick={()=>void run(async()=>{await sendTestPushNotification();setStatus("Push provider accepted the test. Check your notification tray.");})}>Send test notification</button>
+				<button type="button" disabled={busy} className={button} onClick={()=>void run(async()=>{const p=await getPushState();setStatus("Network: "+(navigator.onLine?"online":"offline")+" · Push: "+(p.subscribed?"registered":p.permission)+" · Server: "+(p.configured?"configured":"unavailable"));})}>Run diagnostics</button>
+			</div>
+			<div className="border-t border-line pt-4 grid gap-2"><h3 className="font-semibold">App updates</h3><p className="text-xs text-fg-secondary">Check the installed service worker. Save unsent drafts before reloading.</p>
+				<button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const reg=await navigator.serviceWorker.getRegistration("/");if(!reg)throw new Error("Service worker unavailable.");await reg.update();setUpdateReady(true);setStatus("Update check requested. Reload to use the latest deployed interface.");})}>Check for updates</button>
+				{updateReady && <button type="button" className={button} onClick={()=>{if(window.confirm("Reload Mail? Save any unsent drafts first."))window.location.reload();}}>Reload Mail</button>}
+			</div>
+			<div className="border-t border-line pt-4 text-xs text-fg-secondary">Mail by Shah Dhairya · Installed web app · App settings v1</div>
+			{status && <p role="status" className="rounded-xl bg-surface-subtle p-3 text-sm text-fg">{status}</p>}
+		</div>
+	</dialog>;
+}
