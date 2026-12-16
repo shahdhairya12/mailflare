@@ -18,7 +18,7 @@ for (const width of [320, 390, 768, 1440]) {
     });
 
     test("home navigation and installation do not cover page controls", async ({ page }) => {
-      await page.addInitScript(() => sessionStorage.setItem("mail:install-popup-dismissed", "1"));
+      await page.addInitScript(() => sessionStorage.setItem("mail:install-popup-dismissed-v2", "1"));
       await page.goto("/");
       const home = page.locator("[data-public-home]");
       await expect(home).toBeVisible();
@@ -73,5 +73,18 @@ test("Not now dismisses the installation popup without installing", async ({ pag
   await popup.getByRole("button", { name: "Not now" }).click();
   await expect(popup).not.toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute("data-install-invoked", "yes");
-  expect(await page.evaluate(() => sessionStorage.getItem("mail:install-popup-dismissed"))).toBe("1");
+  expect(await page.evaluate(() => sessionStorage.getItem("mail:install-popup-dismissed-v2"))).toBe("1");
+});
+
+test("installation invitation appears on arrival without a native install event", async ({ page }) => {
+  await page.addInitScript(() => window.addEventListener("beforeinstallprompt", event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true));
+  await page.goto("/");
+  const popup = page.getByRole("dialog", { name: "Install Mail" });
+  await expect(popup).toBeVisible();
+  await expect(popup.getByRole("button", { name: "Install App" })).toBeDisabled();
+  await popup.getByRole("button", { name: "Not now" }).click();
+  await expect(popup).not.toBeVisible();
 });
