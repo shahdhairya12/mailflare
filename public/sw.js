@@ -88,6 +88,8 @@ self.addEventListener("push", (event) => {
 				// Keep the generic notification if a provider delivers an empty or malformed payload.
 			}
 
+			const privateAlerts = await caches.open("mail-device-preferences-v1").then(cache => cache.match("/__mail_device_preferences__/private-notifications")).then(Boolean).catch(() => true);
+			if (privateAlerts) payload = { ...payload, title: "Mail", body: "You have a new notification", url: "/inbox" };
 			await Promise.all([
 				self.registration.showNotification(payload.title, {
 					body: payload.body,
