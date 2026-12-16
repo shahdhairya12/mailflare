@@ -550,5 +550,6 @@ button {
 @media (max-width:767px) {
   .mail-app-frame [data-mail-compose-fab] { bottom:calc(var(--mail-app-nav-height) + 1rem); }
   .mail-app-frame [data-site-footer="compact"] { display:none; }
-  .mail-app-frame [data-mail-workspace-shell] header { min-width:0; }
+  .mail-app-frame [data-mail-dashboard-header] { height:auto; min-height:4rem; flex-wrap:wrap; padding-block:0.25rem; min-width:0; }
+  .mail-app-nav > * { min-width:0; overflow-wrap:anywhere; }
 }
