@@ -79,9 +79,8 @@ async function syncAppBadge() {
 self.addEventListener("push", (event) => {
 	event.waitUntil(
 		(async () => {
-			const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-			if (windows.some((client) => client.visibilityState === "visible")) return;
-
+			// Push subscriptions use userVisibleOnly. Always display a system notification,
+			// including when a Mail tab is visible; the in-app popup is separate.
 			let payload = DEFAULT_NOTIFICATION;
 			try {
 				payload = { ...DEFAULT_NOTIFICATION, ...(event.data?.json() ?? {}) };
