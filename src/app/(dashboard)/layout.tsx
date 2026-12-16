@@ -31,6 +31,7 @@ import { useAppBadge } from "@/hooks/use-app-badge";
 import { UndoToasts } from "@/components/messages/undo-toasts";
 import { Toaster } from "react-hot-toast";
 import { PromotionToast } from "@/components/messages/promotion-toast";
+import { InstalledAppSettingsButton } from "@/components/installed-app-runtime";
 import { SettingsModal } from "@/components/settings/settings-modal";
 
 export default function DashboardLayout({
@@ -62,7 +63,7 @@ export default function DashboardLayout({
             <MailSearchProvider>
               <ShortcutsProvider>
                 <RouteTitle />
-                <div className="safe-area grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden bg-canvas transition-[grid-template-columns] motion-reduce:transition-none md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
+                <div data-mail-workspace-shell className="safe-area grid h-dvh grid-cols-[minmax(0,1fr)] overflow-hidden bg-canvas transition-[grid-template-columns] motion-reduce:transition-none md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)]" style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
                   <SkipToContent />
                   <SidebarAside>
                     <div className="h-full">
@@ -83,6 +84,7 @@ export default function DashboardLayout({
                       </Link> */}
                       <LicenseIndicator />
                       <Suspense fallback={null}><SettingsModal /></Suspense>
+                      <InstalledAppSettingsButton />
                       {assistantEnabled && <Button type="button" variant="ghost" size="sm" className={assistantOpen ? "bg-accent-tint text-accent-strong" : "text-fg-secondary"} onClick={() => { setAssistantOpen((current) => !current); setAssistantFullSize(false); }} aria-label={assistantOpen ? t("agent.assistant.close") : t("agent.assistant.open")} aria-expanded={assistantOpen} aria-controls="email-assistant-panel"><Sparkles className="h-5 w-5" /></Button>}
                       <MailboxSelector />
                     </header>
