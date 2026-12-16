@@ -165,7 +165,7 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 				<p id="mail-install-description" className="mt-2 text-center text-sm leading-6 text-fg-secondary">Your inbox, one tap away. Enjoy quick access and optional new email alerts on your device.</p>
 				<div className="mt-6 grid gap-2">
 					<button type="button" onClick={() => void install()} disabled={busy} className="min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">Install App</button>
-					{fallback && !canInstall && <p role="status" className="rounded-xl border border-line bg-surface-subtle p-3 text-center text-xs leading-5 text-fg-secondary">{ios ? "Safari requires Share → Add to Home Screen to install this app." : "Your browser has not offered direct installation. If supported, use its menu → Install app or Add to Home screen."}</p>}
+					{fallback && !canInstall && <p role="status" className="rounded-xl border border-line bg-surface-subtle p-3 text-center text-xs leading-5 text-fg-secondary">{ios ? "Safari requires Share → Add to Home Screen to install this app." : "Open Mail in regular Chrome or Edge, then use the browser’s Install app option (not Create shortcut). Launch Mail from the installed app icon to open without the browser bar."}</p>}
 					<button type="button" onClick={dismiss} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus">Not now</button>
 				</div>
 			</div>
