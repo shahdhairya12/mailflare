@@ -5,6 +5,7 @@ import { Globe2, KeyRound, Mail, ShieldCheck } from "@/components/icons";
 import { useBranding } from "@/components/branding-provider";
 import { LanguageSelector } from "@/components/language-selector";
 import { SiteFooter } from "@/components/site-footer";
+import { InstallMailApp } from "@/components/providers";
 import { PublicHeader } from "@/components/public-header";
 import type { AuthShellProps } from "./types";
 
@@ -34,6 +35,7 @@ export function SignInShell({ icon: Icon, title, description, children, footer, 
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-fg-secondary"><span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4 text-accent"/>Account protection</span><span className="inline-flex items-center gap-1.5"><Globe2 className="h-4 w-4 text-accent"/>Self-hosted</span></div>
+          <InstallMailApp className="mt-4" />
           <p className="mt-4 text-center text-xs leading-5 text-fg-muted">Need assistance? Contact your workspace administrator. <Link href="/legal" className="font-medium text-accent-strong hover:underline">Privacy &amp; legal</Link></p>
         </section>
       </main>
