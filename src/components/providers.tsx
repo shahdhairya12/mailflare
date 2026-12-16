@@ -78,7 +78,7 @@ type InstallPromptEvent = Event & {
 
 type InstallState = { available: boolean; open: () => void };
 const InstallMailContext = createContext<InstallState>({ available: false, open: () => {} });
-const INSTALL_DISMISS_KEY = "mail:install-popup-dismissed";
+const INSTALL_DISMISS_KEY = "mail:install-popup-dismissed-v2";
 
 function InstallMailProvider({ children }: { children: ReactNode }) {
 	const pathname = usePathname();
@@ -107,10 +107,11 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 		};
 	}, []);
 
-	const available = !installed && !!prompt;
+	const available = !installed;
+	const canInstall = available && !!prompt;
 	useEffect(() => {
-		if (!available || dismissed || !["/", "/inbox"].includes(pathname ?? "")) return;
-		const timer = window.setTimeout(() => setOpen(true), 1200);
+		if (!available || dismissed || !["/", "/login", "/inbox"].includes(pathname ?? "")) return;
+		const timer = window.setTimeout(() => setOpen(true), 400);
 		return () => window.clearTimeout(timer);
 	}, [available, dismissed, pathname]);
 
@@ -155,7 +156,8 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 				<h2 id="mail-install-title" className="mt-5 text-center text-2xl font-semibold tracking-tight">Install Mail</h2>
 				<p id="mail-install-description" className="mt-2 text-center text-sm leading-6 text-fg-secondary">Your inbox, one tap away. Enjoy quick access and optional new email alerts on your device.</p>
 				<div className="mt-6 grid gap-2">
-					<button type="button" onClick={() => void install()} disabled={!available || busy} className="min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">Install App</button>
+					<button type="button" onClick={() => void install()} disabled={!canInstall || busy} className="min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">Install App</button>
+					{!canInstall && <p role="status" className="text-center text-xs leading-5 text-fg-secondary">Direct installation is not available yet in this browser. If supported, the Install App button will activate automatically.</p>}
 					<button type="button" onClick={dismiss} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus">Not now</button>
 				</div>
 			</div>
@@ -163,7 +165,7 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 	</InstallMailContext.Provider>;
 }
 
-/** Reopen the real installation prompt; no instructions or fake install actions on unsupported browsers. */
+/** Reopen the installation invitation without pretending unsupported browsers can install directly. */
 export function InstallMailApp({ className = "" }: { className?: string }) {
 	const { available, open } = useContext(InstallMailContext);
 	if (!available) return null;
