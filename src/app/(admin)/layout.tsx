@@ -1,5 +1,6 @@
 "use client";
 
+import { InstalledAppSettingsButton } from "@/components/installed-app-runtime";
 import { SiteFooter } from "@/components/site-footer";
 import { SkipToContent } from "@/components/skip-to-content";
 import Link from "next/link";
@@ -58,7 +59,7 @@ export default function DashboardLayout({
           <MailSearchProvider>
           <ShortcutsProvider>
             <RouteTitle />
-          <div className="safe-area grid h-dvh grid-cols-[minmax(0,1fr)] md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)] overflow-hidden bg-canvas transition-[grid-template-columns] motion-reduce:transition-none" style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
+          <div data-mail-workspace-shell className="safe-area grid h-dvh grid-cols-[minmax(0,1fr)] md:grid-cols-[var(--sidebar-width)_minmax(0,1fr)] overflow-hidden bg-canvas transition-[grid-template-columns] motion-reduce:transition-none" style={{ transitionDuration: "var(--sidebar-transition-duration)" }}>
             <SkipToContent />
             <SidebarAside>
               <div className="h-full">
@@ -69,7 +70,7 @@ export default function DashboardLayout({
             <div className="flex min-h-0 min-w-0 flex-col">
               <header className="relative z-40 flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-line bg-surface px-2 md:justify-end md:px-4 md:py-2">
                 <MobileTopBar title={mobileTitle} />
-                <div className="ms-auto flex shrink-0 items-center gap-2"><LicenseIndicator /><MailboxSelector /></div>
+                <div className="ms-auto flex shrink-0 items-center gap-2"><LicenseIndicator /><InstalledAppSettingsButton /><MailboxSelector /></div>
               </header>
               <main id="main-content" tabIndex={-1} className={clsx("focus:outline-none page-flush min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain rounded-tl-3xl max-md:rounded-t-3xl max-md:bg-surface max-md:pb-24 px-3 py-8 scrollbar-gutter-stable sm:px-6 lg:px-10", mobileTitle && "max-md:[&_h1]:sr-only")}>
                 <div className="w-full max-w-6xl">{children}</div>
