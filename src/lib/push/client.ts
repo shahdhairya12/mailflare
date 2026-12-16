@@ -95,7 +95,9 @@ export async function enablePushNotifications(): Promise<void> {
 	const config = await loadPushConfig();
 	if (!config.enabled || !config.publicKey) throw new Error("Push notifications are not configured on this server");
 
-	const registration = await registerMailflareServiceWorker();
+	await registerMailflareServiceWorker();
+	// First installation may still be activating when the user enables alerts.
+	const registration = await navigator.serviceWorker.ready;
 	let subscription = await registration.pushManager.getSubscription();
 	if (!subscription) {
 		subscription = await registration.pushManager.subscribe({
@@ -129,7 +131,7 @@ export async function disablePushNotifications(): Promise<void> {
 }
 
 export async function hasActivePushSubscription(): Promise<boolean> {
-	if (!("serviceWorker" in navigator) || Notification.permission !== "granted") return false;
+	if (!browserSupportsPush() || Notification.permission !== "granted") return false;
 	const [registration, config] = await Promise.all([
 		navigator.serviceWorker.getRegistration("/"),
 		loadPushConfig(),
