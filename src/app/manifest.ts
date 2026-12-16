@@ -7,8 +7,10 @@ export default function manifest(): MetadataRoute.Manifest {
 		description: "Mail by Shah Dhairya — your independent email workspace.",
 		id: "/",
 		scope: "/",
-		start_url: "/inbox",
+		// Launch at the public same-origin entry point; signed-in users are routed to Inbox.
+		start_url: "/",
 		display: "standalone",
+		prefer_related_applications: false,
 		shortcuts: [
 			{name:"Compose",url:"/compose",icons:[{src:"/icon-192.png",sizes:"192x192"}]},
 			{name:"Drive",url:"/drive",icons:[{src:"/icon-192.png",sizes:"192x192"}]},
