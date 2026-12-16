@@ -122,13 +122,14 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 
 	return (
 		<PageLoadingContext.Provider value={loadingContext}>
-			<div className="relative min-h-dvh bg-[#f6f8fc]">
+			<div data-mail-loading-shell className="relative min-h-dvh bg-[#f6f8fc]">
 				<style dangerouslySetInnerHTML={{ __html: SPLASH_GUARD_STYLE }} />
 				<script dangerouslySetInnerHTML={{ __html: SPLASH_GUARD_SCRIPT }} suppressHydrationWarning />
 				{showTopLoadingBar && <RouteLoadingBar />}
 				{!ready && !showInitialLoader && <div aria-hidden="true"><RouteSkeleton /></div>}
 				{ready && (
 					<div
+						data-mail-loading-content
 						className={`min-h-dvh transition-opacity duration-300 ${contentVisible ? "opacity-100" : "opacity-0"}`}
 					>
 						{children}
