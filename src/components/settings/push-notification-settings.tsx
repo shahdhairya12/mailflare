@@ -8,6 +8,7 @@ import {
 	disablePushNotifications,
 	enablePushNotifications,
 	getPushState,
+	sendTestPushNotification,
 } from "@/lib/push/client";
 
 type State = {
@@ -31,6 +32,8 @@ const initialState: State = {
 export function PushNotificationSettings() {
 	const { t } = useLanguage();
 	const [state, setState] = useState<State>(initialState);
+	const [testing, setTesting] = useState(false);
+	const [testResult, setTestResult] = useState<string | null>(null);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -91,6 +94,7 @@ export function PushNotificationSettings() {
 					aria-label={t("settings.push.toggleLabel")}
 				/>}
 			</label>
+			{state.subscribed && <div className="mt-3 px-4"><button type="button" disabled={testing || state.loading} onClick={() => { setTesting(true); setTestResult(null); void sendTestPushNotification().then(() => setTestResult("Push provider accepted the test. Check your phone notification tray.")).catch(error => setTestResult(error instanceof Error ? error.message : "Test failed.")).finally(() => setTesting(false)); }} className="min-h-11 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent-strong disabled:opacity-60">{testing ? "Sending…" : "Send test notification"}</button>{testResult && <p role="status" className="mt-2 text-sm text-fg-secondary">{testResult}</p>}</div>}
 			{state.error && <p role="alert" className="mt-2 px-4 text-sm text-red-600">{state.error}</p>}
 		</div>
 	);
