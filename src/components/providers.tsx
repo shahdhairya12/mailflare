@@ -2,7 +2,8 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConfirmDialogHost } from "@/components/ui/confirm-dialog";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { clearMailboxClientState } from "@/components/mailbox-provider-utils";
 import { BrandingProvider } from "@/components/branding-provider";
 import type { Branding } from "@/lib/branding/types";
@@ -75,19 +76,26 @@ type InstallPromptEvent = Event & {
 	userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-type InstallState = { prompt: InstallPromptEvent | null; installed: boolean; ios: boolean; clearPrompt: () => void };
-const InstallMailContext = createContext<InstallState>({ prompt: null, installed: true, ios: false, clearPrompt: () => {} });
+type InstallState = { available: boolean; open: () => void };
+const InstallMailContext = createContext<InstallState>({ available: false, open: () => {} });
+const INSTALL_DISMISS_KEY = "mail:install-popup-dismissed";
 
 function InstallMailProvider({ children }: { children: ReactNode }) {
+	const pathname = usePathname();
 	const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
 	const [installed, setInstalled] = useState(true);
-	const [ios, setIos] = useState(false);
+	const [dismissed, setDismissed] = useState(true);
+	const [open, setOpen] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const dialog = useRef<HTMLDialogElement>(null);
+	const inFlight = useRef(false);
+
 	useEffect(() => {
 		const display = window.matchMedia("(display-mode: standalone)");
 		const update = () => setInstalled(display.matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 		const capture = (event: Event) => { event.preventDefault(); setPrompt(event as InstallPromptEvent); };
-		const complete = () => { setInstalled(true); setPrompt(null); };
-		setIos(/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+		const complete = () => { setInstalled(true); setPrompt(null); setOpen(false); };
+		try { setDismissed(sessionStorage.getItem(INSTALL_DISMISS_KEY) === "1"); } catch { setDismissed(false); }
 		update();
 		window.addEventListener("beforeinstallprompt", capture);
 		window.addEventListener("appinstalled", complete);
@@ -98,37 +106,66 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 			display.removeEventListener("change", update);
 		};
 	}, []);
-	return <InstallMailContext.Provider value={{ prompt, installed, ios, clearPrompt: () => setPrompt(null) }}>{children}</InstallMailContext.Provider>;
+
+	const available = !installed && !!prompt;
+	useEffect(() => {
+		if (!available || dismissed || !["/", "/inbox"].includes(pathname ?? "")) return;
+		const timer = window.setTimeout(() => setOpen(true), 1200);
+		return () => window.clearTimeout(timer);
+	}, [available, dismissed, pathname]);
+
+	useEffect(() => {
+		const el = dialog.current;
+		if (!el) return;
+		if (open && available && !busy && !el.open) el.showModal();
+		else if ((!open || !available || busy) && el.open) el.close();
+	}, [open, available, busy]);
+
+	const dismiss = () => {
+		setOpen(false);
+		setDismissed(true);
+		try { sessionStorage.setItem(INSTALL_DISMISS_KEY, "1"); } catch { /* storage unavailable */ }
+	};
+	const install = async () => {
+		if (!prompt || inFlight.current) return;
+		inFlight.current = true;
+		// Call the browser API directly from the click, preserving transient user activation.
+		try {
+			const pending = prompt.prompt();
+			setBusy(true);
+			setOpen(false);
+			await pending;
+			const choice = await prompt.userChoice;
+			if (choice.outcome === "accepted") setInstalled(true);
+			else dismiss();
+		} catch { dismiss(); }
+		finally { setPrompt(null); setBusy(false); inFlight.current = false; }
+	};
+
+	return <InstallMailContext.Provider value={{ available, open: () => setOpen(true) }}>
+		{children}
+		<dialog ref={dialog} aria-labelledby="mail-install-title" aria-describedby="mail-install-description"
+			onCancel={event => { event.preventDefault(); dismiss(); }}
+			onClick={event => { if (event.target === event.currentTarget) dismiss(); }}
+			className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/45">
+			<div className="p-5 sm:p-6">
+				<div className="flex justify-end"><button type="button" aria-label="Close install pop-up" onClick={dismiss} className="grid h-11 w-11 place-items-center rounded-full text-xl text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus">×</button></div>
+				{/* eslint-disable-next-line @next/next/no-img-element */}
+				<img src="/icon-192.png" alt="" width={72} height={72} className="mx-auto h-[72px] w-[72px] rounded-2xl" />
+				<h2 id="mail-install-title" className="mt-5 text-center text-2xl font-semibold tracking-tight">Install Mail</h2>
+				<p id="mail-install-description" className="mt-2 text-center text-sm leading-6 text-fg-secondary">Your inbox, one tap away. Enjoy quick access and optional new email alerts on your device.</p>
+				<div className="mt-6 grid gap-2">
+					<button type="button" onClick={() => void install()} disabled={!available || busy} className="min-h-12 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-on-fill hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">Install App</button>
+					<button type="button" onClick={dismiss} className="min-h-11 rounded-xl px-4 py-2 text-sm font-medium text-fg-secondary hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus">Not now</button>
+				</div>
+			</div>
+		</dialog>
+	</InstallMailContext.Provider>;
 }
 
-/** An inline, non-modal installation action. It never covers navigation, forms or the keyboard. */
+/** Reopen the real installation prompt; no instructions or fake install actions on unsupported browsers. */
 export function InstallMailApp({ className = "" }: { className?: string }) {
-	const { prompt, installed, ios, clearPrompt } = useContext(InstallMailContext);
-	const [expanded, setExpanded] = useState(false);
-	const [busy, setBusy] = useState(false);
-	if (installed) return null;
-	const onInstall = async () => {
-		if (!prompt) { setExpanded(value => !value); return; }
-		setBusy(true);
-		try {
-			await prompt.prompt();
-			const choice = await prompt.userChoice;
-			setExpanded(choice.outcome === "dismissed");
-		} catch { setExpanded(true); }
-		finally { clearPrompt(); setBusy(false); }
-	};
-	return (
-		<aside aria-label="Install Mail app" className={`min-w-0 max-w-full rounded-2xl border border-line bg-surface p-3 text-fg ${className}`}>
-			<div className="flex flex-wrap items-center gap-3">
-				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img src="/icon-192.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl" />
-				<div className="min-w-0 flex-1"><p className="text-sm font-semibold">Install Mail</p><p className="text-xs text-fg-secondary">Quick access and phone alerts</p></div>
-				<button type="button" disabled={busy} onClick={() => void onInstall()} aria-expanded={expanded} className="min-h-11 shrink-0 rounded-lg border border-line px-4 py-2 text-sm font-semibold text-accent-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-60">{busy ? "Opening…" : expanded ? "Close" : prompt ? "Install" : "How to install"}</button>
-			</div>
-			{expanded && <div className="mt-3 border-t border-line pt-3 text-sm leading-6 text-fg-secondary">
-				<p>{ios ? "Open this site in Safari, tap Share, then Add to Home Screen and Add (enable Open as Web App if shown)." : "In Chrome or Edge, open the browser menu and choose Install app or Add to Home screen. If unavailable, try a supported browser."}</p>
-				<p className="mt-2">Open the installed app, sign in and enable Push notifications under Settings → Inbox → Notifications. Allow notifications when asked.</p>
-			</div>}
-		</aside>
-	);
+	const { available, open } = useContext(InstallMailContext);
+	if (!available) return null;
+	return <button type="button" onClick={open} className={`min-h-11 rounded-xl border border-line px-4 py-2 text-sm font-semibold text-accent-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-focus ${className}`}>Install App</button>;
 }
