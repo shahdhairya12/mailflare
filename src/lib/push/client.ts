@@ -1,6 +1,32 @@
 "use client";
 
-import { authFetch } from "@/lib/auth/client";
+import { authFetch, getClientSessionToken } from "@/lib/auth/client";
+
+export const PUSH_PREFERENCE_CHANGED_EVENT = "mail:push-preference-changed";
+const PUSH_DISABLED_KEY = "mail:push-disabled";
+export function isPushExplicitlyDisabled(): boolean {
+	try { return localStorage.getItem(PUSH_DISABLED_KEY) === "1"; } catch { return false; }
+}
+function setPushDisabled(disabled: boolean): void {
+	try { if (disabled) localStorage.setItem(PUSH_DISABLED_KEY, "1"); else localStorage.removeItem(PUSH_DISABLED_KEY); } catch { /* storage unavailable */ }
+	window.dispatchEvent(new Event(PUSH_PREFERENCE_CHANGED_EVENT));
+}
+
+function matchesApplicationKey(subscription: PushSubscription, key: string): boolean {
+	const existing = subscription.options.applicationServerKey;
+	if (!existing) return false;
+	const actual = new Uint8Array(existing);
+	const expected = decodeBase64Url(key);
+	return actual.length === expected.length && actual.every((byte, index) => byte === expected[index]);
+}
+
+async function activeRegistration(): Promise<ServiceWorkerRegistration> {
+	await registerMailflareServiceWorker();
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([navigator.serviceWorker.ready, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Notification service is not ready. Reopen Mail and try again.")), 15000); })]);
+	} finally { if (timer !== undefined) clearTimeout(timer); }
+}
 
 type PushConfigResponse = {
 	enabled: boolean;
@@ -71,34 +97,38 @@ export async function getPushState(): Promise<{
 	if (!browserSupportsPush()) {
 		return { supported: false, configured: false, permission: "unsupported", subscribed: false };
 	}
-	const [config, registration] = await Promise.all([
-		loadPushConfig(),
-		registerMailflareServiceWorker(),
-	]);
+	const token = getClientSessionToken();
+	const [config, registration] = await Promise.all([loadPushConfig(), activeRegistration()]);
 	const subscription = await registration.pushManager.getSubscription();
-	if (subscription && config.enabled && Notification.permission === "granted") {
+	const valid = !!subscription && config.enabled && !!config.publicKey && matchesApplicationKey(subscription, config.publicKey) && Notification.permission === "granted" && !isPushExplicitlyDisabled();
+	if (valid && subscription) {
+		if (token !== getClientSessionToken()) throw new Error("Account changed. Please try again.");
 		await saveSubscription(subscription);
 	}
 	return {
 		supported: true,
 		configured: config.enabled && !!config.publicKey,
 		permission: Notification.permission,
-		subscribed: !!subscription && Notification.permission === "granted",
+		subscribed: valid,
 	};
 }
 
 export async function enablePushNotifications(): Promise<void> {
 	if (!browserSupportsPush()) throw new Error("Push notifications are not supported by this browser");
-	const permission = await Notification.requestPermission();
+	const token = getClientSessionToken();
+	const permission = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
 	if (permission !== "granted") throw new Error("Notification permission was not granted");
 
 	const config = await loadPushConfig();
 	if (!config.enabled || !config.publicKey) throw new Error("Push notifications are not configured on this server");
 
-	await registerMailflareServiceWorker();
-	// First installation may still be activating when the user enables alerts.
-	const registration = await navigator.serviceWorker.ready;
+	const registration = await activeRegistration();
 	let subscription = await registration.pushManager.getSubscription();
+	if (subscription && !matchesApplicationKey(subscription, config.publicKey)) {
+		await subscription.unsubscribe();
+		subscription = null;
+	}
+	const newlyCreated = !subscription;
 	if (!subscription) {
 		subscription = await registration.pushManager.subscribe({
 			userVisibleOnly: true,
@@ -107,9 +137,11 @@ export async function enablePushNotifications(): Promise<void> {
 	}
 
 	try {
+		if (token !== getClientSessionToken()) throw new Error("Account changed. Please try again.");
 		await saveSubscription(subscription);
+		setPushDisabled(false);
 	} catch (error) {
-		await subscription.unsubscribe().catch(() => false);
+		if (newlyCreated) await subscription.unsubscribe().catch(() => false);
 		throw error;
 	}
 }
@@ -118,7 +150,7 @@ export async function disablePushNotifications(): Promise<void> {
 	if (!("serviceWorker" in navigator)) return;
 	const registration = await navigator.serviceWorker.getRegistration("/");
 	const subscription = await registration?.pushManager.getSubscription();
-	if (!subscription) return;
+	if (!subscription) { setPushDisabled(true); return; }
 
 	const response = await authFetch("/api/push/subscriptions", {
 		method: "DELETE",
@@ -128,14 +160,16 @@ export async function disablePushNotifications(): Promise<void> {
 	});
 	if (!response.ok) throw new Error("Failed to disable push notifications");
 	await subscription.unsubscribe();
+	setPushDisabled(true);
 }
 
 export async function hasActivePushSubscription(): Promise<boolean> {
-	if (!browserSupportsPush() || Notification.permission !== "granted") return false;
+	if (!browserSupportsPush() || Notification.permission !== "granted" || isPushExplicitlyDisabled()) return false;
 	const [registration, config] = await Promise.all([
 		navigator.serviceWorker.getRegistration("/"),
 		loadPushConfig(),
 	]);
-	if (!config.enabled) return false;
-	return !!(await registration?.pushManager.getSubscription());
+	if (!config.enabled || !config.publicKey) return false;
+	const subscription = await registration?.pushManager.getSubscription();
+	return !!subscription && matchesApplicationKey(subscription, config.publicKey);
 }
