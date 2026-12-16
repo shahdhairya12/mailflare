@@ -528,3 +528,13 @@ button {
 	padding-bottom: env(safe-area-inset-bottom);
 	padding-left: env(safe-area-inset-left);
 }
+
+/* The installed shell reserves space for its own navigation; ordinary browser layout is unchanged. */
+.mail-app-bootstrap { display: contents; }
+@media (display-mode: standalone) {
+  .mail-app-bootstrap[data-ready="false"] { display: none; }
+}
+.mail-app-frame { display:flex; flex-direction:column; height:100dvh; overflow:hidden; }
+.mail-app-content { flex:1; min-height:0; min-width:0; overflow:auto; }
+.mail-app-frame .safe-area.h-dvh { height:100%; padding-bottom:0; }
+.mail-app-nav { flex-shrink:0; padding-bottom:max(0.5rem, env(safe-area-inset-bottom)); }
