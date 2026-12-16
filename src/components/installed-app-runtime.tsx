@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { logoutClientSession } from "@/lib/auth/logout";
@@ -21,6 +21,15 @@ export function InstalledAppRuntime({ children }: { children: ReactNode }) {
 		return () => media.removeEventListener("change", check);
 	}, []);
 	return <div className="mail-app-bootstrap" data-ready={ready ? "true" : "false"}>{installed ? <AppFrame>{children}</AppFrame> : children}</div>;
+}
+
+const AppSettingsContext = createContext<(() => void) | null>(null);
+
+/** Available inside authenticated workspace headers in installed mode only. */
+export function InstalledAppSettingsButton() {
+	const open = useContext(AppSettingsContext);
+	if (!open) return null;
+	return <button type="button" onClick={open} aria-label="Open app settings" title="App settings" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-fg-secondary hover:bg-surface-strong focus-visible:outline-2 focus-visible:outline-focus"><svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 5h4M11 19h2"/><path d="M9.5 11.5l1.7 1.7 3.3-3.3"/></svg></button>;
 }
 
 const button = "min-h-11 rounded-xl border border-line bg-surface px-3 py-2 text-sm font-semibold text-fg hover:bg-surface-muted disabled:opacity-50";
@@ -91,16 +100,16 @@ function AppFrame({ children }: { children: ReactNode }) {
 
 	function unlocked() { activeAt.current = Date.now(); hiddenAt.current = null; setLocked(false); }
 	if (gate) return <LockScreen prefs={prefs} online={online} verifying={verifying} onUnlock={unlocked} />;
-	if (!protectedPage || !user) return <>{children}</>;
-	return <div className="mail-app-frame">
+	if (!protectedPage) return <>{children}</>;
+	return <AppSettingsContext.Provider value={() => setSettings(true)}><div className="mail-app-frame" data-app-user={user ? "true" : "false"}>
 		{!online && <div role="status" className="shrink-0 bg-surface-strong px-3 py-1 text-center text-xs text-fg">Offline — reconnect to access your mailbox</div>}
 		<div className="mail-app-content">{children}</div>
 		<nav aria-label="Installed app navigation" className="mail-app-nav grid auto-cols-fr grid-flow-col items-center gap-1 border-t border-line bg-surface px-2 pt-2 text-center text-xs text-fg-secondary">
-			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
+			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user?.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user?.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
 			<button type="button" className="min-h-11 rounded-xl px-1 py-3 font-semibold text-accent-strong" onClick={()=>setSettings(true)}>App settings</button>
 		</nav>
 		{settings && <AppSettings prefs={prefs} onClose={()=>setSettings(false)} onSave={next=>{setPrefs(next);unlocked();}} onLock={()=>{setSettings(false);setLocked(true);}} verifying={verifying} />}
-	</div>;
+	</div></AppSettingsContext.Provider>;
 }
 
 async function verifyAccount(method: "device" | "password", password: string, code: string) {
