@@ -147,7 +147,7 @@ function InstallMailProvider({ children }: { children: ReactNode }) {
 			const choice = await nativePrompt.userChoice;
 			if (choice.outcome === "accepted") setInstalled(true);
 			else dismiss();
-		} catch { dismiss(); }
+		} catch { setFallback(true); setOpen(true); }
 		finally { (window as InstallWindow).__mailInstallPrompt = null; setPrompt(null); setBusy(false); inFlight.current = false; }
 	};
 
