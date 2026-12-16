@@ -144,6 +144,7 @@ export const passkeyMfaVerifySchema = passkeyCeremonySchema.extend({
 });
 
 export const stepUpActionSchema = z.enum([
+	"app.unlock",
 	"passkey.add",
 	"passkey.remove",
 	"password.set",
