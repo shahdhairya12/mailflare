@@ -34,6 +34,8 @@ Designed, customized and maintained by
 [Features](#core-features) •
 [Architecture](#system-architecture) •
 [Security](#security-and-privacy) •
+[Screenshots](#product-screenshots) •
+[Documentation](#documentation) •
 [Developer](#developer)
 
 <br/>
