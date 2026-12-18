@@ -63,3 +63,31 @@ test("campaign queue wakes on creation and resume, with scheduled recovery",()=>
   assert.match(service,/if\(next\) await wakeCampaign\(env,c\.id\)/);
   assert.match(worker,/await processCampaignQueue\(env,/);
 });
+
+test("premium attendee email includes personalized entry CTA and accessible ticket details",()=>{
+  const [recipient]=mod.parseCampaignCsv("name,email,pass_url,event_name,event_date,event_time,venue,organizer_name\nDhairya,dhairya@example.com,https://entrygo.live/p/abc123,Demo Hackathon,2026-12-30,10:00 AM,Anand Hall,Event Team").recipients;
+  const html=mod.campaignHtml(mod.DEFAULT_BODY,recipient);
+  assert.match(html,/<html lang="en">/);
+  assert.match(html,/ENTRY<span style="color:#2563eb">GO/);
+  assert.match(html,/Demo Hackathon/);
+  assert.match(html,/Anand Hall/);
+  assert.match(html,/2026-12-30/);
+  assert.match(html,/View my entry pass/);
+  assert.match(html,/href="https:\/\/entrygo\.live\/p\/abc123"/);
+  assert.equal(html.split('href="https://entrygo.live/p/abc123"').length-1,1);
+  assert.match(html,/Managed by shahdhairyah\.in/);
+  assert.match(html,/role="presentation"/);
+  assert.doesNotMatch(html,/<script|<img/i);
+});
+test("email HTML escapes custom fields and preserves custom copy without duplicating the private link",()=>{
+  const [recipient]=mod.parseCampaignCsv('name,email,pass_url,event_name,venue,organizer_name\n"<Guest>",guest@example.com,https://entrygo.live/pass/a?x=1&y=2,"Event <Beta>","<Hall>","Team & Co"').recipients;
+  const html=mod.campaignHtml("Hello {{name}} <script>alert(1)</script>\nPass: {{pass_url}}",recipient);
+  assert.match(html,/&lt;Guest&gt;/);
+  assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html,/Event &lt;Beta&gt;/);
+  assert.match(html,/Team &amp; Co/);
+  assert.match(html,/&lt;Hall&gt;/);
+  assert.match(html,/href="https:\/\/entrygo\.live\/pass\/a\?x=1&amp;y=2"/);
+  assert.equal(html.split("https://entrygo.live/pass/a").length-1,1);
+  assert.doesNotMatch(html,/<script>/);
+});
