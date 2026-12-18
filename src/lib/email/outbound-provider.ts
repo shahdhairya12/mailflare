@@ -122,12 +122,8 @@ export async function sendThroughProvider(
 	if (config.provider === "resend") return sendWithResend(env, resendClient(env, config.apiKey), message, idempotencyKey);
 	if (config.provider === "ses") return sendSesEmail(config.config, message);
 	if (config.provider === "zoho") {
-		if(message.attachments?.length) throw new Error("Zoho direct attachments are not supported yet; share files by secure download link instead");
-		const all=[...message.to,...(message.cc??[]),...(message.bcc??[])];
-		if(!all.length) throw new Error("Recipient is required");
-		let result:{messageId:string}|null=null;
-		for(const [index,to] of all.entries()) result=await sendZohoTransactional({region:config.region,token:config.token,from:getEmailAddress(message.from),to:getEmailAddress(to),subject:message.subject,text:message.text??"",html:message.html??"",reference:(idempotencyKey??crypto.randomUUID())+"-"+index});
-		return result!;
+		if(message.attachments?.length) throw new Error("Zoho attachments must use secure download links");
+		return sendZohoTransactional({region:config.region,token:config.token,from:getEmailAddress(message.from),to:message.to.map(getEmailAddress),cc:message.cc?.map(getEmailAddress),bcc:message.bcc?.map(getEmailAddress),subject:message.subject,text:message.text??"",html:message.html??"",reference:idempotencyKey??crypto.randomUUID()});
 	}
 	const response = await env.EMAIL.send({
 		from: message.from,
