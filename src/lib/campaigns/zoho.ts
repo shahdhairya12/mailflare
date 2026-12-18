@@ -17,6 +17,10 @@ async function key(env:CloudflareEnv) {
 }
 const b64=(value:Uint8Array)=>btoa(Array.from(value,x=>String.fromCharCode(x)).join(""));
 const unb64=(value:string)=>Uint8Array.from(atob(value),x=>x.charCodeAt(0));
+export async function getZohoDomainStatus(env:CloudflareEnv,hostname:string) {
+  const records=await db(env).prepare("SELECT sender,region,validated_at FROM campaign_zoho_credentials WHERE substr(sender,instr(sender,'@')+1)=? ORDER BY validated_at DESC LIMIT 20").bind(hostname.toLowerCase()).all<{sender:string;region:string;validated_at:number}>();
+  return {configured:records.results.length>0,senders:records.results.map(row=>({sender:row.sender,region:row.region,validatedAt:row.validated_at}))};
+}
 export async function getZohoStatus(env:CloudflareEnv,sender:string) {
   const row=await db(env).prepare("SELECT sender,region,validated_at FROM campaign_zoho_credentials WHERE sender=?").bind(sender.toLowerCase()).first<Pick<Credential,"sender"|"region"|"validated_at">>();
   return {configured:!!row,region:row?.region??null,validatedAt:row?.validated_at??null,encryptionReady:zohoEncryptionReady(env)};
