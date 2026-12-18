@@ -56,10 +56,17 @@ export function browserSupportsPush(): boolean {
 	);
 }
 
+let registrationRequest: Promise<ServiceWorkerRegistration> | null = null;
 export async function registerMailflareServiceWorker(): Promise<ServiceWorkerRegistration> {
 	if (!("serviceWorker" in navigator)) throw new Error("Service workers are not supported by this browser");
-	const registration = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
-	return registration;
+	if (registrationRequest) return registrationRequest;
+	const request = navigator.serviceWorker.getRegistration("/").then(existing => {
+		const worker = existing?.active ?? existing?.waiting ?? existing?.installing;
+		if (existing && worker && new URL(worker.scriptURL).pathname === "/sw.js" && existing.updateViaCache === "none") return existing;
+		return navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" });
+	}).finally(() => { if (registrationRequest === request) registrationRequest = null; });
+	registrationRequest = request;
+	return request;
 }
 
 async function loadPushConfig(): Promise<PushConfigResponse> {
