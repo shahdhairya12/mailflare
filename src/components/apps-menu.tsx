@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useRef, useState } from "react";
 import { CalendarDays, HardDrive, Inbox, More01, UsersRound } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
@@ -9,6 +10,7 @@ import type { AppsMenuProps } from "./mailbox-selector-types";
 
 export function AppsMenu({ user }: AppsMenuProps) {
 	const { t } = useLanguage();
+	const currentUser = useCurrentUser();
 	const [open, setOpen] = useState(false);
 	const ref = useRef<HTMLDivElement>(null);
 	useDismissible(open, () => setOpen(false), ref);
@@ -18,6 +20,7 @@ export function AppsMenu({ user }: AppsMenuProps) {
 		{ href: "/calendar", label: t("account.calendar"), icon: CalendarDays, show: user?.calendarEnabled !== false },
 		{ href: "/drive", label: t("account.drive"), icon: HardDrive, show: user?.driveEnabled !== false },
 		{ href: "/contacts", label: t("navigation.contacts"), icon: UsersRound, show: true },
+		{ href: "/campaigns", label: "Bulk email", icon: Inbox, show: currentUser?.role === "admin" },
 	].filter((item) => item.show);
 
 	return (
