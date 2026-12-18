@@ -6,8 +6,9 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback, ty
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { logoutClientSession } from "@/lib/auth/logout";
+import { APP_UPDATE_EVENT, checkAppRelease, hasAppUpdate } from "@/lib/pwa/update-client";
 import { sendTestPushNotification, enablePushNotifications, getPushState } from "@/lib/push/client";
-import { APP_PREF_EVENT, isInstalledApp, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
+import { APP_PREF_EVENT, isInstalledApp, isLowDataMode, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
 
 export function InstalledAppRuntime({ children }: { children: ReactNode }) {
 	const [ready, setReady] = useState(false);
@@ -43,6 +44,13 @@ function AppFrame({ children }: { children: ReactNode }) {
 	const [locked, setLocked] = useState(() => readAppPreferences().method !== "off");
 	const [online, setOnline] = useState(true);
 	const [settings, setSettings] = useState(false);
+	const [releaseAvailable, setReleaseAvailable] = useState(hasAppUpdate);
+	useEffect(() => {
+		const changed = () => setReleaseAvailable(hasAppUpdate());
+		window.addEventListener(APP_UPDATE_EVENT, changed);
+		changed();
+		return () => window.removeEventListener(APP_UPDATE_EVENT, changed);
+	}, []);
 	const hiddenAt = useRef<number | null>(null);
 	const activeAt = useRef(Date.now());
 	const verifying = useRef(false);
@@ -102,9 +110,10 @@ function AppFrame({ children }: { children: ReactNode }) {
 	if (!protectedPage) return <>{children}</>;
 	return <AppSettingsContext.Provider value={() => setSettings(true)}><div className="mail-app-frame" data-app-user={user ? "true" : "false"}>
 		{!online && <div role="status" className="shrink-0 bg-surface-strong px-3 py-1 text-center text-xs text-fg">Offline — reconnect to access your mailbox</div>}
+		{releaseAvailable && <div role="status" className="flex shrink-0 items-center justify-between gap-2 border-b border-line bg-surface px-3 py-1.5 text-xs text-fg"><span>Mail update available</span><button type="button" className="min-h-9 rounded-lg px-3 font-semibold text-accent-strong" onClick={()=>{if(window.confirm("Reload to update Mail? Save unsent drafts first."))window.location.reload();}}>Update now</button></div>}
 		<div className="mail-app-content">{children}</div>
 		<nav aria-label="Installed app navigation" className="mail-app-nav grid auto-cols-fr grid-flow-col items-center gap-1 border-t border-line bg-surface px-2 pt-2 text-center text-xs text-fg-secondary">
-			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user?.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user?.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} prefetch={!prefs.lowData} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
+			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user?.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user?.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} prefetch={!isLowDataMode()} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
 			<button type="button" className="min-h-11 rounded-xl px-1 py-3 font-semibold text-accent-strong" onClick={()=>setSettings(true)}>App settings</button>
 		</nav>
 		{settings && <AppSettings prefs={prefs} onClose={()=>setSettings(false)} onSave={next=>{setPrefs(next);unlocked();}} onLock={()=>{setSettings(false);setLocked(true);}} verifying={verifying} />}
@@ -156,7 +165,8 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 	const dialog=useRef<HTMLDialogElement>(null);
 	const [draft,setDraft]=useState(prefs);
 	const [pin,setPin]=useState("");const [confirm,setConfirm]=useState("");const [password,setPassword]=useState("");const [code,setCode]=useState("");
-	const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [updateReady,setUpdateReady]=useState(false);
+	const [busy,setBusy]=useState(false);const [status,setStatus]=useState("");const [updateReady,setUpdateReady]=useState(hasAppUpdate);
+	useEffect(()=>{const changed=()=>setUpdateReady(hasAppUpdate());window.addEventListener(APP_UPDATE_EVENT,changed);changed();return()=>window.removeEventListener(APP_UPDATE_EVENT,changed);},[]);
 	const [deviceSupport,setDeviceSupport]=useState<boolean | null>(null);
 	const [hasPasskey,setHasPasskey]=useState<boolean | null>(null);
 	useEffect(()=>{
@@ -191,7 +201,7 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 				clearAppPinAttempts();
 				if(prefs.method==="off" && next.method!=="off") next.privateAlerts=true;
 			}
-			await saveNotificationPrivacy(next.privateAlerts);
+			if(next.privateAlerts !== prefs.privateAlerts) await saveNotificationPrivacy(next.privateAlerts);
 			saveAppPreferences(next);onSave(next);setDraft(next);setPin("");setConfirm("");setPassword("");setCode("");setStatus("App settings saved.");
 		});
 	}
@@ -219,10 +229,10 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 				<button type="button" disabled={busy} className={button} onClick={()=>void run(async()=>{const p=await getPushState();setStatus("Network: "+(navigator.onLine?"online":"offline")+" · Push: "+(p.subscribed?"registered":p.permission)+" · Server: "+(p.configured?"configured":"unavailable"));})}>Run diagnostics</button>
 			</div>
 			<div className="border-t border-line pt-4 grid gap-2"><h3 className="font-semibold">App updates</h3><p className="text-xs text-fg-secondary">Check the installed service worker. Save unsent drafts before reloading.</p>
-				<button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const reg=await navigator.serviceWorker.getRegistration("/");if(!reg)throw new Error("Service worker unavailable.");await reg.update();setUpdateReady(true);setStatus("Update check requested. Reload to use the latest deployed interface.");})}>Check for updates</button>
+				<button type="button" className={button} disabled={busy} onClick={()=>void run(async()=>{const reg=await navigator.serviceWorker.getRegistration("/");if(!reg)throw new Error("Service worker unavailable.");if(navigator.onLine===false)throw new Error("Reconnect to check for updates.");await reg.update();const changed=await checkAppRelease();setUpdateReady(changed || hasAppUpdate());setStatus(changed || hasAppUpdate()?"New Mail update available. Save unsent drafts before reloading.":"No newer app release detected.");})}>Check for updates</button>
 				{updateReady && <button type="button" className={button} onClick={()=>{if(window.confirm("Reload Mail? Save any unsent drafts first."))window.location.reload();}}>Reload Mail</button>}
 			</div>
-			<div className="border-t border-line pt-4 text-xs text-fg-secondary">Mail by Shah Dhairya · Installed web app · App settings v1</div>
+			<div className="border-t border-line pt-4 text-xs text-fg-secondary">Mail by Shah Dhairya · Installed web app · App settings v2</div>
 			{status && <p role="status" className="rounded-xl bg-surface-subtle p-3 text-sm text-fg">{status}</p>}
 		</div>
 	</dialog>;
