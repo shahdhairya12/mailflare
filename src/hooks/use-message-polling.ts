@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { APP_PREF_EVENT, isInstalledApp, isLowDataMode } from "@/lib/pwa/app-preferences";
 import {
 	AUTH_SESSION_CHANGED_EVENT,
 	getClientSessionToken,
@@ -40,6 +41,8 @@ export function useMessagePolling(): MessageRealtimeState {
 		let leader = false;
 		let sessionToken = getClientSessionToken();
 		let stopped = false;
+		let leadershipGeneration = 0;
+		let online = navigator.onLine !== false;
 
 		function dispatchMessagesChanged(detail?: Record<string, unknown>) {
 			window.dispatchEvent(new CustomEvent("mailflare:messages-changed", { detail: { ...detail, realtime: true } }));
@@ -52,18 +55,23 @@ export function useMessagePolling(): MessageRealtimeState {
 			heartbeatTimer = null;
 		}
 
+		function stopFallbackRefresh() {
+			if (fallbackTimer !== null) window.clearInterval(fallbackTimer);
+			fallbackTimer = null;
+		}
+
 		function startFallbackRefresh() {
-			if (fallbackTimer) return;
+			if (fallbackTimer !== null || stopped || connected || !online || !getClientSessionToken() || document.visibilityState !== "visible") return;
+			const interval = isRealtimeSocketAvailable() ? REALTIME_FALLBACK_INTERVAL_MS : REALTIME_POLL_INTERVAL_MS;
 			fallbackTimer = window.setInterval(() => {
-				if (!connected && document.visibilityState === "visible") dispatchMessagesChanged();
-			}, isRealtimeSocketAvailable() ? REALTIME_FALLBACK_INTERVAL_MS : REALTIME_POLL_INTERVAL_MS);
+				if (!connected && online && document.visibilityState === "visible" && getClientSessionToken()) dispatchMessagesChanged();
+			}, isLowDataMode() ? Math.max(interval, 120_000) : interval);
 		}
 
 		function setConnected(value: boolean) {
 			connected = value;
 			if (value) {
-				if (fallbackTimer) window.clearInterval(fallbackTimer);
-				fallbackTimer = null;
+				stopFallbackRefresh();
 			} else {
 				startFallbackRefresh();
 			}
@@ -106,18 +114,21 @@ export function useMessagePolling(): MessageRealtimeState {
 
 		function scheduleReconnect() {
 			setConnected(false);
-			if (stopped || !leader || !getClientSessionToken()) return;
+			if (stopped || !leader || !online || !getClientSessionToken() || reconnectTimer !== null) return;
 			const delay = getReconnectDelay(reconnectAttempt);
 			reconnectAttempt += 1;
-			reconnectTimer = window.setTimeout(connect, delay);
+			reconnectTimer = window.setTimeout(() => { reconnectTimer = null; connect(); }, delay);
 		}
 
 		function connect() {
+			if (stopped || !leader || !online || !getClientSessionToken()) return;
+			if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) return;
 			clearConnectionTimers();
-			if (stopped || !leader || !getClientSessionToken()) return;
-
-			socket = new WebSocket(getRealtimeWebSocketUrl());
-			socket.onopen = () => {
+			let current: WebSocket;
+			try { current = new WebSocket(getRealtimeWebSocketUrl()); } catch { scheduleReconnect(); return; }
+			socket = current;
+			current.onopen = () => {
+				if (socket !== current || stopped || !online) { current.close(); return; }
 				reconnectAttempt = 0;
 				revision = null;
 				const reconnected = hadConnection;
@@ -127,39 +138,43 @@ export function useMessagePolling(): MessageRealtimeState {
 				sendHeartbeat();
 				heartbeatTimer = window.setInterval(sendHeartbeat, REALTIME_HEARTBEAT_INTERVAL_MS);
 			};
-			socket.onmessage = (message) => {
-				if (message.data === "pong" || typeof message.data !== "string") return;
+			current.onmessage = (message) => {
+				if (socket !== current || stopped || message.data === "pong" || typeof message.data !== "string") return;
 				handleNotification(message.data, true);
 			};
-			socket.onerror = () => socket?.close();
-			socket.onclose = () => {
+			current.onerror = () => current.close();
+			current.onclose = () => {
+				if (socket !== current) return;
+				socket = null;
 				clearConnectionTimers();
 				scheduleReconnect();
 			};
 		}
 
 		function requestLeadership() {
-			if (stopped || !getClientSessionToken() || !isRealtimeSocketAvailable()) return;
+			if (stopped || !online || leader || lockAbort || !getClientSessionToken() || !isRealtimeSocketAvailable()) return;
 			if (!channel || !navigator.locks) {
 				leader = true;
 				connect();
 				return;
 			}
-			lockAbort = new AbortController();
-			void navigator.locks.request("mailflare:realtime", { signal: lockAbort.signal }, async () => {
-				if (stopped || !getClientSessionToken()) return;
+			const generation = ++leadershipGeneration;
+			const abort = new AbortController();
+			lockAbort = abort;
+			void navigator.locks.request("mailflare:realtime", { signal: abort.signal }, async () => {
+				if (stopped || generation !== leadershipGeneration || !online || !getClientSessionToken()) return;
 				await new Promise<void>((resolve) => {
 					releaseLeader = resolve;
 					leader = true;
 					connect();
 				});
-				leader = false;
-				releaseLeader = null;
-			}).catch(() => {});
+				if (generation === leadershipGeneration) { leader = false; releaseLeader = null; }
+			}).catch(() => {}).finally(() => { if (lockAbort === abort) lockAbort = null; });
 		}
 
 		function restartForSessionChange() {
 			sessionToken = getClientSessionToken();
+			leadershipGeneration += 1;
 			if (socket) {
 				socket.onclose = null;
 				socket.close(1000, "Session changed");
@@ -167,8 +182,11 @@ export function useMessagePolling(): MessageRealtimeState {
 			}
 			clearConnectionTimers();
 			setConnected(false);
+			if (!sessionToken) stopFallbackRefresh();
 			lockAbort?.abort();
+			lockAbort = null;
 			releaseLeader?.();
+			releaseLeader = null;
 			leader = false;
 			reconnectAttempt = 0;
 			revision = null;
@@ -200,7 +218,7 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function refreshOnForeground(force: boolean) {
-			if (document.visibilityState !== "visible") return;
+			if (!online || !getClientSessionToken() || document.visibilityState !== "visible") return;
 			const now = Date.now();
 			if (connected && !force) return;
 			if (now - lastForegroundRefreshAt < 1_000) return;
@@ -209,8 +227,42 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function onVisibilityChange() {
-			if (document.visibilityState !== "visible") return;
+			if (document.visibilityState !== "visible") { stopFallbackRefresh(); return; }
+			if (!online) return;
+			if (!connected) startFallbackRefresh();
+			// The live socket already receives revisions; low-data mode avoids a redundant refresh.
+			refreshOnForeground(!isLowDataMode());
+			if (leader && !socket && reconnectTimer === null) connect();
+			else if (!leader && !lockAbort) requestLeadership();
+		}
+
+		function onOffline() {
+			online = false;
+			clearConnectionTimers();
+			stopFallbackRefresh();
+			if (socket) {
+				const current = socket;
+				socket = null;
+				current.onclose = null;
+				current.close(1000, "Network offline");
+			}
+			setConnected(false);
+			if (!leader && lockAbort) { leadershipGeneration += 1; lockAbort.abort(); lockAbort = null; }
+		}
+
+		function onOnline() {
+			online = true;
+			reconnectAttempt = 0;
+			startFallbackRefresh();
 			refreshOnForeground(true);
+			if (leader) connect();
+			else requestLeadership();
+		}
+
+		function onPreferencesChanged() {
+			if (!isInstalledApp()) return;
+			stopFallbackRefresh();
+			startFallbackRefresh();
 		}
 
 		function onFocus() {
@@ -231,6 +283,9 @@ export function useMessagePolling(): MessageRealtimeState {
 		window.addEventListener("mailflare:messages-changed", onLocalMessagesChanged);
 		document.addEventListener("visibilitychange", onVisibilityChange);
 		window.addEventListener("focus", onFocus);
+		window.addEventListener("offline", onOffline);
+		window.addEventListener("online", onOnline);
+		window.addEventListener(APP_PREF_EVENT, onPreferencesChanged);
 		startFallbackRefresh();
 		requestLeadership();
 
@@ -241,11 +296,14 @@ export function useMessagePolling(): MessageRealtimeState {
 			window.removeEventListener("mailflare:messages-changed", onLocalMessagesChanged);
 			document.removeEventListener("visibilitychange", onVisibilityChange);
 			window.removeEventListener("focus", onFocus);
+			window.removeEventListener("offline", onOffline);
+			window.removeEventListener("online", onOnline);
+			window.removeEventListener(APP_PREF_EVENT, onPreferencesChanged);
 			if (leader) channel?.postMessage({ type: "status", connected: false } satisfies RealtimeChannelMessage);
 			lockAbort?.abort();
 			releaseLeader?.();
 			clearConnectionTimers();
-			if (fallbackTimer) window.clearInterval(fallbackTimer);
+			stopFallbackRefresh();
 			channel?.close();
 			if (socket) {
 				socket.onclose = null;
