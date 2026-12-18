@@ -7,6 +7,7 @@ import {
 	type InboundQueueMessage,
 } from "./src/lib/email/inbound";
 import { processOutboundQueue, type OutboundQueueMessage } from "./src/lib/email/send";
+import { processCampaignQueue } from "./src/lib/campaigns/service";
 import {
 	isImportJobMessage,
 	isInboundQueueMessage,
@@ -150,6 +151,8 @@ export default {
 					await processWebhookRetry(env, msg.body as WebhookRetryMessage);
 				} else if (isImportJobMessage(msg.body)) {
 					await processImportJob(env, { ...msg.body, attempt: msg.attempts });
+				} else if (typeof msg.body === "object" && msg.body !== null && (msg.body as { kind?: unknown }).kind === "campaign.send" && typeof (msg.body as { campaignId?: unknown }).campaignId === "string") {
+					await processCampaignQueue(env, (msg.body as { campaignId: string }).campaignId);
 				} else if (typeof msg.body === "object" && msg.body !== null && (msg.body as { kind?: unknown }).kind === "email.scheduled") {
 					await processOutboundQueue(env, msg.body as OutboundQueueMessage);
 				} else {
