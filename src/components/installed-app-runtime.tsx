@@ -6,7 +6,6 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback, ty
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { AUTH_SESSION_CHANGED_EVENT } from "@/lib/auth/client";
 import { logoutClientSession } from "@/lib/auth/logout";
-import { addPasskey, loadSecurityStatus, stepUpWithPasskey, stepUpWithPassword } from "@/components/settings/passkey-settings-utils";
 import { sendTestPushNotification, enablePushNotifications, getPushState } from "@/lib/push/client";
 import { APP_PREF_EVENT, isInstalledApp, readAppPreferences, saveAppPreferences, saveNotificationPrivacy, createAppPin, verifyAppPin, clearAppPinAttempts, type AppPreferences, type LockMethod } from "@/lib/pwa/app-preferences";
 
@@ -89,14 +88,14 @@ function AppFrame({ children }: { children: ReactNode }) {
 				activity();
 			}
 		};
-		const timer = window.setInterval(() => {
+		const timer = prefs.timeout > 0 && !locked ? window.setInterval(() => {
 			if (!verifying.current && prefs.timeout > 0 && Date.now() - activeAt.current >= prefs.timeout * 60000) lock();
-		}, 1000);
+		}, 1000) : undefined;
 		document.addEventListener("visibilitychange", visibility);
 		window.addEventListener("pointerdown", activity);
 		window.addEventListener("keydown", activity);
-		return () => { clearInterval(timer); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("pointerdown", activity); window.removeEventListener("keydown", activity); };
-	}, [prefs.method, prefs.timeout, protectedPage]);
+		return () => { if (timer !== undefined) clearInterval(timer); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("pointerdown", activity); window.removeEventListener("keydown", activity); };
+	}, [prefs.method, prefs.timeout, protectedPage, locked]);
 
 	const unlocked = useCallback(() => { activeAt.current = Date.now(); hiddenAt.current = null; setLocked(false); }, []);
 	if (gate) return <LockScreen prefs={prefs} online={online} verifying={verifying} onUnlock={unlocked} />;
@@ -105,7 +104,7 @@ function AppFrame({ children }: { children: ReactNode }) {
 		{!online && <div role="status" className="shrink-0 bg-surface-strong px-3 py-1 text-center text-xs text-fg">Offline — reconnect to access your mailbox</div>}
 		<div className="mail-app-content">{children}</div>
 		<nav aria-label="Installed app navigation" className="mail-app-nav grid auto-cols-fr grid-flow-col items-center gap-1 border-t border-line bg-surface px-2 pt-2 text-center text-xs text-fg-secondary">
-			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user?.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user?.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
+			{[{href:"/inbox",label:"Inbox"},{href:"/contacts",label:"Contacts"},...(user?.calendarEnabled?[{href:"/calendar",label:"Calendar"}]:[]),...(user?.driveEnabled?[{href:"/drive",label:"Drive"}]:[])].map(item=><Link key={item.href} href={item.href} prefetch={!prefs.lowData} aria-current={pathname.startsWith(item.href) ? "page" : undefined} className={`min-h-11 min-w-0 rounded-xl px-1 py-3 font-medium ${pathname.startsWith(item.href) ? "bg-accent-tint text-accent-strong" : "hover:bg-surface-muted"}`}>{item.label}</Link>)}
 			<button type="button" className="min-h-11 rounded-xl px-1 py-3 font-semibold text-accent-strong" onClick={()=>setSettings(true)}>App settings</button>
 		</nav>
 		{settings && <AppSettings prefs={prefs} onClose={()=>setSettings(false)} onSave={next=>{setPrefs(next);unlocked();}} onLock={()=>{setSettings(false);setLocked(true);}} verifying={verifying} />}
@@ -113,6 +112,7 @@ function AppFrame({ children }: { children: ReactNode }) {
 }
 
 async function verifyAccount(method: "device" | "password", password: string, code: string) {
+	const { stepUpWithPasskey, stepUpWithPassword } = await import("@/components/settings/passkey-settings-utils");
 	if (method === "device") await stepUpWithPasskey("app.unlock");
 	else await stepUpWithPassword(password, code.trim() || undefined, "app.unlock");
 }
@@ -164,7 +164,7 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 		const capability=typeof PublicKeyCredential!=="undefined" && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable;
 		if(capability) void PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(value=>{if(active)setDeviceSupport(value);}).catch(()=>{if(active)setDeviceSupport(false);});
 		else setDeviceSupport(false);
-		void loadSecurityStatus().then(value=>{if(active)setHasPasskey(value.passkeys.length>0);}).catch(()=>{});
+		void import("@/components/settings/passkey-settings-utils").then(module=>module.loadSecurityStatus()).then(value=>{if(active)setHasPasskey(value.passkeys.length>0);}).catch(()=>{});
 		return ()=>{active=false;};
 	},[]);
 	useEffect(()=>{dialog.current?.showModal();},[]);
@@ -172,6 +172,7 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 	async function enrollDevice() {
 		await run(async()=>{
 			if(deviceSupport===false) throw new Error("This browser does not report a built-in device authenticator. Use Mail PIN or account password.");
+			const { addPasskey, stepUpWithPasskey, stepUpWithPassword } = await import("@/components/settings/passkey-settings-utils");
 			const grant=hasPasskey && !password ? await stepUpWithPasskey("passkey.add") : await stepUpWithPassword(password,code.trim()||undefined,"passkey.add");
 			await addPasskey("Mail app device",grant);
 			setHasPasskey(true);setPassword("");setCode("");setStatus("Passkey added. Select Verify fingerprint / screen lock and save to enable app lock.");
@@ -208,6 +209,7 @@ function AppSettings({prefs,onClose,onSave,onLock,verifying}:{prefs:AppPreferenc
 			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.privateAlerts} onChange={e=>setDraft({...draft,privateAlerts:e.target.checked})}/>Hide sender and subject in system notifications</label>
 			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.gestures} onChange={e=>setDraft({...draft,gestures:e.target.checked})}/>Enable email swipe gestures</label>
 			<label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.haptics} onChange={e=>setDraft({...draft,haptics:e.target.checked})}/>Haptic feedback (supported devices)</label>
+			<div className="rounded-xl border border-line p-3"><h3 className="font-semibold">Performance & data</h3><label className="mt-2 flex items-center gap-3 text-sm"><input type="checkbox" checked={draft.lowData} onChange={e=>setDraft({...draft,lowData:e.target.checked})}/>Low-data mode</label><p className="mt-2 text-xs text-fg-secondary">Reduce speculative email downloads and fallback refresh frequency. Incoming push notifications and manual refresh remain available.</p></div>
 			<button type="button" className={primary} disabled={busy || (changeLock && draft.method==="device" && hasPasskey===false)} onClick={()=>void save(changeLock&&draft.method==="device"?"device":"password")}>{busy?"Working…":changeLock&&draft.method==="device"?"Verify fingerprint / screen lock and save":"Save settings"}</button>
 			{changeLock && draft.method!=="device" && <button type="button" disabled={busy} className={button} onClick={()=>void save("device")}>Verify with passkey and save</button>}
 			{prefs.method!=="off" && <button type="button" disabled={busy} className={button} onClick={onLock}>Lock now</button>}
