@@ -6,6 +6,8 @@ import { isOffWorkers } from "@/lib/runtime";
 import { sendEmail } from "@/lib/email/send";
 import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getOutboundProviderConfig } from "@/lib/email/outbound-provider";
+import { loadZoho,sendZohoTransactional } from "./zoho";
+import { assertNoSuppressedRecipients } from "@/lib/deliverability/suppression";
 import { CAMPAIGN_DAILY_LIMIT, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, campaignHtml, type CampaignRecipient } from "./csv";
 
 export function campaignDatabase(env: CloudflareEnv): D1Database {
@@ -18,7 +20,7 @@ type Row = { id: string; campaign_id: string; email: string; fields: string; sta
 const COUNT_SQL = "COUNT(r.id) AS total, SUM(CASE WHEN r.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN r.status='sending' THEN 1 ELSE 0 END) AS sending, SUM(CASE WHEN r.status='accepted' THEN 1 ELSE 0 END) AS accepted, SUM(CASE WHEN r.status='review' THEN 1 ELSE 0 END) AS review, SUM(CASE WHEN r.status='cancelled' THEN 1 ELSE 0 END) AS cancelled";
 export async function listCampaigns(env: CloudflareEnv, userId: string) {
   const db = campaignDatabase(env);
-  const campaigns = await db.prepare("SELECT c.id,c.name,c.sender,c.status,c.created_at," + COUNT_SQL + " FROM mail_campaigns c LEFT JOIN mail_campaign_recipients r ON r.campaign_id=c.id WHERE c.user_id=? GROUP BY c.id ORDER BY c.created_at DESC LIMIT 50").bind(userId).all<Pick<Campaign,"id"|"name"|"sender"|"status"|"created_at"> & Counts>();
+  const campaigns = await db.prepare("SELECT c.id,c.name,c.sender,c.status,c.created_at,COALESCE((SELECT provider FROM campaign_delivery_providers WHERE campaign_id=c.id),'cloudflare') AS provider," + COUNT_SQL + " FROM mail_campaigns c LEFT JOIN mail_campaign_recipients r ON r.campaign_id=c.id WHERE c.user_id=? GROUP BY c.id ORDER BY c.created_at DESC LIMIT 50").bind(userId).all<Pick<Campaign,"id"|"name"|"sender"|"status"|"created_at"> & Counts>();
   const usage = await db.prepare("SELECT COUNT(*) AS used FROM mail_campaign_recipients WHERE attempted_at>=?").bind(Date.now()-86400000).first<{used:number}>();
   return { campaigns: campaigns.results, dailyLimit: CAMPAIGN_DAILY_LIMIT, attemptsLast24Hours: usage?.used ?? 0 };
 }
@@ -29,7 +31,7 @@ export async function campaignDetails(env: CloudflareEnv, userId: string, id: st
   const rows = await db.prepare("SELECT email,status,attempted_at,message_id,error FROM mail_campaign_recipients WHERE campaign_id=? ORDER BY id LIMIT 100 OFFSET ?").bind(id,page*100).all<Pick<Row,"email"|"status"|"attempted_at"|"message_id"|"error">>();
   return { campaign:c, recipients:rows.results, page };
 }
-export async function createCampaign(env: CloudflareEnv, userId: string, input: {id:string;name:string;mailboxId:string;from:string;csv:string;subject:string;body:string;consent:boolean}) {
+export async function createCampaign(env: CloudflareEnv, userId: string, input: {id:string;name:string;mailboxId:string;from:string;csv:string;subject:string;body:string;consent:boolean;provider?:"cloudflare"|"zoho"}) {
   const db = campaignDatabase(env);
   if (!input.consent) throw new Error("Confirm the recipients registered for this event and expect these emails");
   if (!/^[a-f0-9-]{36}$/i.test(input.id) || !input.name.trim() || input.name.length>120) throw new Error("Invalid campaign ID or name");
@@ -38,13 +40,14 @@ export async function createCampaign(env: CloudflareEnv, userId: string, input: 
   const { recipients, duplicates } = parseCampaignCsv(input.csv);
   validateCampaignTemplates(input.subject,input.body,recipients);
   const sender = await getAuthorizedSenderAddress(env,{userId,from:input.from,mailboxId:input.mailboxId});
-  const provider = await getOutboundProviderConfig(env,sender.fromAddr);
-  if (provider.provider !== "cloudflare") throw new Error("Select a domain configured for Cloudflare Email Sending");
+  if(input.provider==="zoho") await loadZoho(env,input.from);
+  else if((await getOutboundProviderConfig(env,sender.fromAddr)).provider!=="cloudflare") throw new Error("Select a domain configured for Cloudflare Email Sending, or choose Zoho");
   const payload = JSON.stringify(recipients);
   if (new TextEncoder().encode(payload).byteLength > 1800000) throw new Error("Expanded recipient data is too large; split the CSV into smaller files");
   await db.batch([
     db.prepare("INSERT INTO mail_campaigns(id,user_id,mailbox_id,sender,name,subject,body,status,created_at) VALUES(?,?,?,?,?,?,?,'active',?)").bind(input.id,userId,sender.mailboxId,input.from.trim(),input.name.trim(),input.subject,input.body,Date.now()),
     db.prepare("INSERT INTO mail_campaign_recipients(id,campaign_id,email,fields) SELECT ? || ':' || printf('%06d',CAST(key AS INTEGER)),?,json_extract(value,'$.email'),value FROM json_each(?)").bind(input.id,input.id,payload)
+    ,...(input.provider==="zoho"?[db.prepare("INSERT INTO campaign_delivery_providers(campaign_id,provider) VALUES(?,'zoho')").bind(input.id)]:[])
   ]);
   await wakeCampaign(env, input.id);
   return {id:input.id,total:recipients.length,duplicates};
@@ -94,9 +97,18 @@ export async function processCampaignQueue(env:CloudflareEnv,campaignId:string) 
       const [owner]=await getDb(env).select({role:users.role,disabled:users.disabled,deletedAt:users.deletedAt}).from(users).where(eq(users.id,c.user_id)).limit(1);
       if(!owner || owner.role!=="admin" || owner.disabled || owner.deletedAt) throw new Error("Campaign owner is no longer an active administrator");
       const sender=await getAuthorizedSenderAddress(env,{userId:c.user_id,mailboxId:c.mailbox_id,from:c.sender});
-      if((await getOutboundProviderConfig(env,sender.fromAddr)).provider!=="cloudflare") throw new Error("Sender is no longer configured for Cloudflare");
       const recipient=JSON.parse(row.fields) as CampaignRecipient;
-      const result=await sendEmail(env,{userId:c.user_id,mailboxId:c.mailbox_id,from:c.sender,to:recipient.email,subject:renderCampaignTemplate(c.subject,recipient),text:renderCampaignTemplate(c.body,recipient),html:campaignHtml(c.body,recipient),automatic:true});
+      const provider=await db.prepare("SELECT provider FROM campaign_delivery_providers WHERE campaign_id=?").bind(c.id).first<{provider:string}>();
+      const content={subject:renderCampaignTemplate(c.subject,recipient),text:renderCampaignTemplate(c.body,recipient),html:campaignHtml(c.body,recipient)};
+      let result:{messageId:string};
+      if(provider?.provider==="zoho"){
+        await assertNoSuppressedRecipients(env,sender.fromAddr,[recipient.email]);
+        const credentials=await loadZoho(env,c.sender);
+        result=await sendZohoTransactional({...credentials,from:c.sender,to:recipient.email,...content,reference:row.id});
+      } else {
+        if((await getOutboundProviderConfig(env,sender.fromAddr)).provider!=="cloudflare") throw new Error("Sender is no longer configured for Cloudflare");
+        result=await sendEmail(env,{userId:c.user_id,mailboxId:c.mailbox_id,from:c.sender,to:recipient.email,...content,automatic:true});
+      }
       await db.prepare("UPDATE mail_campaign_recipients SET status='accepted',message_id=?,error=NULL WHERE id=? AND status='sending'").bind(result.messageId,row.id).run();
     }catch(error){
       // Never guess whether a provider received an interrupted attempt. Stop this campaign
