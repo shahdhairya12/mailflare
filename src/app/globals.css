@@ -528,3 +528,28 @@ button {
 	padding-bottom: env(safe-area-inset-bottom);
 	padding-left: env(safe-area-inset-left);
 }
+
+/* The installed shell reserves space for its own navigation; ordinary browser layout is unchanged. */
+.mail-app-bootstrap { display: contents; }
+@media (display-mode: standalone) {
+  .mail-app-bootstrap[data-ready="false"] { display: none; }
+}
+.mail-app-frame { display:flex; flex-direction:column; height:100dvh; min-height:0; overflow:hidden; --mail-app-nav-height:calc(4rem + env(safe-area-inset-bottom, 0px)); }
+.mail-app-content { flex:1 1 0%; min-height:0; min-width:0; overflow:auto; }
+/* Every intermediary needs a definite height for the inner flex/grid scrolling region. */
+.mail-app-content > [data-mail-loading-shell],
+.mail-app-content [data-mail-loading-shell],
+.mail-app-content [data-mail-loading-content] { height:100%; min-height:0; }
+.mail-app-content [data-mail-workspace-shell],
+.mail-app-content .safe-area.h-dvh { height:100%; min-height:0; grid-template-rows:minmax(0,1fr); padding-bottom:0; }
+.mail-app-content [data-mail-workspace-shell] > .flex { min-height:0; }
+.mail-app-content [data-mail-workspace-shell] main { min-height:0; -webkit-overflow-scrolling:touch; }
+.mail-app-nav { position:relative; z-index:35; flex:0 0 auto; min-height:var(--mail-app-nav-height); padding-bottom:max(0.5rem, env(safe-area-inset-bottom)); }
+/* Authenticated layout can mount before the independent user-info hook resolves. */
+.mail-app-frame[data-app-user="false"]:not(:has([data-mail-workspace-shell])) .mail-app-nav { display:none; }
+@media (max-width:767px) {
+  .mail-app-frame [data-mail-compose-fab] { bottom:calc(var(--mail-app-nav-height) + 1rem); }
+  .mail-app-frame [data-site-footer="compact"] { display:none; }
+  .mail-app-frame [data-mail-dashboard-header] { height:auto; min-height:4rem; flex-wrap:wrap; padding-block:0.25rem; min-width:0; }
+  .mail-app-nav > * { min-width:0; overflow-wrap:anywhere; }
+}

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { AdminWorkspaceOverview } from "@/components/admin-workspace-overview";
 import { useLanguage } from "@/components/language-provider";
+import { Mail, HardDrive, Settings } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -72,35 +74,38 @@ export default function GeneralSettingsPage() {
 		} finally { setDavSaving(false); }
 	}
 
-	return <div className="space-y-6">
-		<div><h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("general.title")}</h1><p className="mt-2 text-sm text-neutral-500">{t("general.description")}</p></div>
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle>{t("general.attachments")}</CardTitle></CardHeader>
+	return <div data-admin-workspace="general" className="min-w-0 space-y-6 pb-6">
+		<header className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8"><div><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Settings className="h-4 w-4" aria-hidden="true" />Workspace configuration</p><h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("general.title")}</h1><p className="mt-2 text-sm text-fg-muted">{t("general.description")}</p></div></header>
+		<AdminWorkspaceOverview loading={!loaded} unavailable={!loaded} metrics={[{label:"Attachment limit",value:`${maxMb} MB`,detail:"Current form value",icon:Mail},{label:"Drive limit",value:unlimited ? "Unlimited" : `${limitGb} GB`,detail:"Current form value",icon:HardDrive},{label:"DAV access",value:davEnabled ? "Enabled" : "Disabled",detail:"Current form value",icon:Settings}]}/>
+		<div className="grid min-w-0 gap-4 xl:grid-cols-2 xl:items-start">
+		<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6 xl:row-span-2">
+			<CardHeader className="py-0"><CardTitle className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><Mail className="h-5 w-5" /></span>{t("general.attachments")}</CardTitle></CardHeader>
 			<CardContent className="pt-6"><form onSubmit={save} className="space-y-4">
-				<div className="space-y-2"><Label htmlFor="attachment-limit">{t("general.maxAttachments")}</Label><Input id="attachment-limit" type="number" min="1" max={ceilingMb} step="1" value={maxMb} onChange={(event) => setMaxMb(Number(event.target.value))} disabled={!loaded || saving} className="max-w-40" required /><p className="text-sm text-neutral-500">{t("general.appliesToMax", { max: ceilingMb })}</p></div>
-				<div className="space-y-2 rounded-xl bg-neutral-50 p-4 text-sm text-neutral-700"><p>{t("general.cloudflareLimit")}</p><p>{t("general.largeFiles")}</p><p>{t("general.largeFilesOthers")}</p></div>
-				{status && <p role="status" className="text-sm text-neutral-700">{status}</p>}
+				<div className="space-y-2"><Label htmlFor="attachment-limit">{t("general.maxAttachments")}</Label><Input id="attachment-limit" type="number" min="1" max={ceilingMb} step="1" value={maxMb} onChange={(event) => setMaxMb(Number(event.target.value))} disabled={!loaded || saving} className="max-w-40" required /><p className="text-sm text-fg-muted">{t("general.appliesToMax", { max: ceilingMb })}</p></div>
+				<div className="space-y-2 rounded-xl bg-surface-subtle p-4 text-sm text-fg-body"><p>{t("general.cloudflareLimit")}</p><p>{t("general.largeFiles")}</p><p>{t("general.largeFilesOthers")}</p></div>
+				{status && <p role="status" className="text-sm text-fg-body">{status}</p>}
 				<Button type="submit" disabled={!loaded || saving || !Number.isInteger(maxMb) || maxMb < 1 || maxMb > ceilingMb}>{saving ? t("common.saving") : t("general.save")}</Button>
 			</form></CardContent>
 		</Card>
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle>{t("general.drive")}</CardTitle></CardHeader>
+		<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
+			<CardHeader className="py-0"><CardTitle className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><HardDrive className="h-5 w-5" /></span>{t("general.drive")}</CardTitle></CardHeader>
 			<CardContent className="pt-6"><form onSubmit={saveDrive} className="space-y-4">
-				<div className="flex items-center gap-3"><Switch id="drive-unlimited" checked={unlimited} onCheckedChange={setUnlimited} disabled={!loaded || driveSaving} /><Label htmlFor="drive-unlimited">{t("general.driveUnlimited")}</Label></div>
+				<div className="flex items-center gap-3 rounded-xl border border-line bg-surface-subtle p-4"><Switch id="drive-unlimited" checked={unlimited} onCheckedChange={setUnlimited} disabled={!loaded || driveSaving} /><Label htmlFor="drive-unlimited">{t("general.driveUnlimited")}</Label></div>
 				{!unlimited && <div className="space-y-2"><Label htmlFor="drive-limit">{t("general.driveLimit")}</Label><Input id="drive-limit" type="number" min="0.01" max="1000000" step="any" value={limitGb} onChange={(event) => setLimitGb(Number(event.target.value))} disabled={!loaded || driveSaving} className="max-w-40" required /></div>}
-				<p className="text-sm text-neutral-500">{t("general.driveHint")}</p>
-				{driveStatus && <p role="status" className="text-sm text-neutral-700">{driveStatus}</p>}
+				<p className="text-sm text-fg-muted">{t("general.driveHint")}</p>
+				{driveStatus && <p role="status" className="text-sm text-fg-body">{driveStatus}</p>}
 				<Button type="submit" disabled={!loaded || driveSaving || (!unlimited && !(limitGb > 0))}>{driveSaving ? t("common.saving") : t("general.save")}</Button>
 			</form></CardContent>
 		</Card>
-		<Card className="rounded-3xl border-0 bg-white p-6">
-			<CardHeader className="py-0"><CardTitle>{t("general.dav")}</CardTitle></CardHeader>
+		<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
+			<CardHeader className="py-0"><CardTitle className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-tint text-accent-strong"><Settings className="h-5 w-5" /></span>{t("general.dav")}</CardTitle></CardHeader>
 			<CardContent className="pt-6"><form onSubmit={saveDav} className="space-y-4">
-				<div className="flex items-center gap-3"><Switch id="dav-enabled" checked={davEnabled} onCheckedChange={setDavEnabled} disabled={!loaded || davSaving} /><Label htmlFor="dav-enabled">{t("general.davEnabled")}</Label></div>
-				<p className="text-sm text-neutral-500">{t("general.davHint")}</p>
-				{davStatus && <p role="status" className="text-sm text-neutral-700">{davStatus}</p>}
+				<div className="flex items-center gap-3 rounded-xl border border-line bg-surface-subtle p-4"><Switch id="dav-enabled" checked={davEnabled} onCheckedChange={setDavEnabled} disabled={!loaded || davSaving} /><Label htmlFor="dav-enabled">{t("general.davEnabled")}</Label></div>
+				<p className="text-sm text-fg-muted">{t("general.davHint")}</p>
+				{davStatus && <p role="status" className="text-sm text-fg-body">{davStatus}</p>}
 				<Button type="submit" disabled={!loaded || davSaving}>{davSaving ? t("common.saving") : t("general.save")}</Button>
 			</form></CardContent>
 		</Card>
+		</div>
 	</div>;
 }

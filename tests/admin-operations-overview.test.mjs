@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {build} from "esbuild";
+import {fileURLToPath} from "node:url";
+const compiled=await build({entryPoints:[fileURLToPath(new URL("../src/lib/admin/operations-overview.ts",import.meta.url))],bundle:true,write:false,format:"esm",platform:"node",logLevel:"silent"});
+const {webhookOverview,filterWebhooks,routingOverview,dmarcOverview,tlsOverview}=await import("data:text/javascript;base64,"+Buffer.from(compiled.outputFiles[0].text).toString("base64"));
+test("webhook metrics and filters use returned endpoints and delivery counters",()=>{const hooks=[{id:"a",url:"https://a.test",description:"Events",events:["message.inbound"],enabled:true,stats:{delivered:5,failing:2,pending:1}},{id:"b",url:"https://b.test",description:null,events:["message.outbound"],enabled:false,stats:{delivered:3,failing:0,pending:0}}];assert.deepEqual(webhookOverview(hooks),{total:2,enabled:1,delivered:8,failing:2,pending:1});assert.deepEqual(filterWebhooks(hooks,"INBOUND","failed").map(h=>h.id),["a"]);assert.equal(filterWebhooks(hooks,"inbound","disabled").length,0);assert.equal(hooks.length,2);});
+test("routing summary distinguishes enabled rules from configured action counts",()=>{assert.deepEqual(routingOverview([{enabled:true,action:"reject"},{enabled:false,action:"forward"},{enabled:true,action:"store"}]),{total:3,enabled:2,blocked:1,forwarding:1});});
+test("DMARC and TLS aggregate reported counts without fabricated rates",()=>{assert.deepEqual(dmarcOverview([{pass:4,failDelivered:2,quarantined:1,rejected:3}]),{total:10,pass:4,quarantined:1,rejected:3,failedDelivered:2});assert.deepEqual(tlsOverview([{success:10,failure:3},{success:2,failure:1}]),{total:16,success:12,failure:4});assert.equal(dmarcOverview([]).total,0);assert.equal(tlsOverview([]).total,0);});

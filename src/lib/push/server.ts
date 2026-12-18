@@ -277,7 +277,7 @@ export async function sendPushContent(
 	const uniqueUserIds = [...new Set(userIds)];
 	if (!config || uniqueUserIds.length === 0) return;
 
-	const db = getDb(env);
+	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
 	const subscriptions = await db
 		.select({
 			id: pushSubscriptions.id,
@@ -318,4 +318,36 @@ export async function sendPushContent(
 			}
 		}),
 	);
+}
+
+
+/** Sends a fixed diagnostic message to one subscription belonging to the current session. */
+export async function sendDeviceTestPush(env: CloudflareEnv, userId: string, sessionId: string, endpoint: string): Promise<{ ok: boolean; error?: string }> {
+	const config = parseVapidConfig(env);
+	if (!config) return { ok: false, error: "Push notifications are not configured" };
+	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
+	const [subscription] = await db.select({
+		id: pushSubscriptions.id, endpoint: pushSubscriptions.endpoint,
+		p256dh: pushSubscriptions.p256dh, auth: pushSubscriptions.auth,
+	}).from(pushSubscriptions).where(and(
+		eq(pushSubscriptions.userId, userId),
+		eq(pushSubscriptions.sessionId, sessionId),
+		eq(pushSubscriptions.endpoint, endpoint),
+	)).limit(1);
+	if (!subscription || !isSupportedPushEndpoint(subscription.endpoint)) return { ok: false, error: "This device is not registered. Enable notifications again." };
+	try {
+		const response = await sendSubscriptionPush(config, subscription, JSON.stringify({
+			title: "Mail test notification",
+			body: "Your device received a test from Mail.",
+			tag: "mail-device-test", url: "/inbox", icon: "/icon-192.png", badge: "/icon-96.png",
+		}));
+		if (response.status === 404 || response.status === 410) {
+			await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, subscription.id));
+			return { ok: false, error: "This device subscription has expired. Enable notifications again." };
+		}
+		if (!response.ok) return { ok: false, error: "Push provider rejected the test (" + response.status + ")." };
+		return { ok: true };
+	} catch {
+		return { ok: false, error: "Could not reach the push provider. Try again." };
+	}
 }

@@ -58,12 +58,15 @@ export function ComposeForm({
 	initialTo?: string[] | null;
 	onClose?: () => void;
 }) {
-	const { t } = useLanguage();
+	const { t, locale } = useLanguage();
+	const labels = locale === "gu" ? { recipients:"પ્રાપ્તકર્તા", files:"ફાઇલો", size:"કુલ કદ", unsaved:"ફેરફારો હજી સાચવાયા નથી", failed:"ડ્રાફ્ટ સાચવી શકાયો નથી", retry:"ફરી પ્રયાસ કરો" } : locale === "hi" ? { recipients:"प्राप्तकर्ता", files:"फ़ाइलें", size:"कुल आकार", unsaved:"बदलाव अभी सहेजे नहीं गए", failed:"ड्राफ़्ट सहेजा नहीं गया", retry:"फिर कोशिश करें" } : { recipients:"Recipients", files:"Attachments", size:"Total size", unsaved:"Changes not yet confirmed", failed:"Draft not saved", retry:"Retry save" };
 	const router = useRouter();
 	const { showNotice, openDraftComposer, isCurrentNotice } = useCompose();
 	const { selectedMailbox, setSelectedMailbox, mailboxes } = useSelectedMailbox();
 	const [draftId, setDraftId] = useState<string | null>(null);
 	const [saveFailed, setSaveFailed] = useState(false);
+	const [savedSnapshot,setSavedSnapshot] = useState<string|null>(null);
+	const [saveAttempt,setSaveAttempt] = useState(0);
 	const [agentRevision, setAgentRevision] = useState<number | null>(null);
 	const [agentReview, setAgentReview] = useState<{ approvalId: string; snapshot: ReviewSnapshot } | null>(null);
 	// Recipients handed in by the caller (Contacts "Send email", etc.) seed a fresh composer.
@@ -182,6 +185,11 @@ export function ComposeForm({
 		? formatEmailAddress(selectedFrom, selectedMailbox.displayName)
 		: "";
 
+	const draftSnapshot = JSON.stringify([selectedMailbox?.id,fromAddr,to,cc,bcc,subject,html,quotedHtml,threading]);
+	const attachedBytes = attachments.reduce((sum,item)=>sum+item.file.size,0)+storedAttachments.reduce((sum,item)=>sum+item.size,0);
+	const attachmentCount = attachments.length+storedAttachments.length;
+	const draftConfirmed = !!draftId && savedSnapshot === draftSnapshot && !saveFailed && attachments.length===0;
+
 	useEffect(() => {
 		if (!toast) return;
 		const timer = setTimeout(() => setToast(null), 3200);
@@ -278,7 +286,7 @@ export function ComposeForm({
 		const signatureOnly = bodyContent === signatureContent;
 		const hasContent =
 			to.length > 0 || cc.length > 0 || bcc.length > 0 || subject.trim() || quotedHtml || attachments.length > 0 || (bodyContent && !signatureOnly);
-		if (!fromAddr || !hasContent || loadingDraft || reviewInProgressRef.current) return;
+		if (!fromAddr || (!hasContent && !draftIdRef.current) || loadingDraft || reviewInProgressRef.current) return;
 		if (saveTimer.current) clearTimeout(saveTimer.current);
 
 		const generation = draftGeneration.current;
@@ -313,6 +321,7 @@ export function ComposeForm({
 				}
 				draftIdRef.current = data.draft.id;
 				setDraftId(data.draft.id);
+				setSavedSnapshot(draftSnapshot);
 				const pending = attachments.filter((attachment) => !uploadedFiles.current.has(attachment.file) && !rejectedFiles.current.has(attachment.file));
 				if (agentRevisionRef.current !== null || pending.length === 0) return;
 				const form = new FormData();
@@ -341,7 +350,7 @@ export function ComposeForm({
 		return () => {
 			if (saveTimer.current) clearTimeout(saveTimer.current);
 		};
-	}, [attachments, bcc, cc, fromAddr, html, loadingDraft, quotedHtml, selectedMailbox?.id, selectedMailbox?.signature, subject, threading, to]);
+	}, [attachments, bcc, cc, fromAddr, html, loadingDraft, quotedHtml, selectedMailbox?.id, selectedMailbox?.signature, subject, threading, to, draftSnapshot, saveAttempt]);
 
 	useEffect(() => {
 		if (!draftIdToLoad || loadingDraft) return;
@@ -744,21 +753,22 @@ export function ComposeForm({
 	}
 
 	const attachmentContent = (attachments.length > 0 || storedAttachments.length > 0) && (
-		<div>
+		<div className="shrink-0 border-t border-line bg-surface-subtle">
+		<div className="flex items-center justify-between gap-2 px-3 pt-2 text-xs text-fg-muted"><span className="font-semibold text-fg">{labels.files} · {attachmentCount}</span><span>{labels.size}: {formatAttachmentSize(attachedBytes)}</span></div>
 		<div className="flex min-w-0 flex-nowrap gap-2 overflow-x-auto overflow-y-hidden px-3 py-2">
 			{storedAttachments.map((attachment) => (
 				<div
 					key={attachment.id}
-					className="flex max-w-full shrink-0 items-center gap-2 rounded-lg bg-neutral-100 px-2 py-1 text-xs"
+					className="flex max-w-full shrink-0 items-center gap-2 rounded-lg bg-surface-muted px-2 py-1 text-xs"
 					title={t("compose.carriedOver")}
 				>
-					<FileText className="h-4 w-4 shrink-0 text-neutral-500" />
+					<FileText className="h-4 w-4 shrink-0 text-fg-muted" />
 					<span className="max-w-48 truncate">{attachment.filename}</span>
-					<span className="text-xs text-neutral-500">{formatAttachmentSize(attachment.size)}</span>
+					<span className="text-xs text-fg-muted">{formatAttachmentSize(attachment.size)}</span>
 					<button
 						type="button"
 						onClick={() => void removeStoredAttachment(attachment.id)}
-						className="rounded-full p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-700"
+						className="rounded-full p-1 text-fg-muted hover:bg-surface-muted hover:text-fg-body"
 					>
 						<X className="h-3.5 w-3.5" />
 						<span className="sr-only">{t("compose.removeAttachment")}</span>
@@ -768,11 +778,11 @@ export function ComposeForm({
 			{attachments.map((attachment) => (
 				<div
 					key={attachment.id}
-					className="flex max-w-full shrink-0 items-center gap-2 rounded-lg bg-neutral-100 px-2 py-1 text-xs"
+					className="flex max-w-full shrink-0 items-center gap-2 rounded-lg bg-surface-muted px-2 py-1 text-xs"
 				>
-					<FileText className="h-4 w-4 shrink-0 text-neutral-500" />
+					<FileText className="h-4 w-4 shrink-0 text-fg-muted" />
 					<span className="max-w-48 truncate font-medium">{attachment.file.name}</span>
-					<span className="text-xs text-neutral-500">
+					<span className="text-xs text-fg-muted">
 						{formatAttachmentSize(attachment.file.size)}
 					</span>
 					<button
@@ -782,7 +792,7 @@ export function ComposeForm({
 								current.filter((item) => item.id !== attachment.id),
 							)
 						}
-						className="rounded-full p-1 text-neutral-500 hover:bg-neutral-200 hover:text-neutral-700"
+						className="rounded-full p-1 text-fg-muted hover:bg-surface-muted hover:text-fg-body"
 					>
 						<X className="h-3.5 w-3.5" />
 						<span className="sr-only">{t("compose.removeAttachment")}</span>
@@ -799,11 +809,11 @@ export function ComposeForm({
 	const frameClass =
 		mode === "popup"
 			? minimized
-				? cn("fixed bottom-0 right-8 z-40 flex h-9 w-[min(260px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-lg border border-neutral-200 bg-white shadow-2xl", sheetClass)
+				? cn("fixed bottom-0 right-8 z-40 flex h-9 w-[min(260px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl", sheetClass)
 				: modalMode
-				? cn("fixed left-1/2 top-1/2 z-50 flex h-[86vh] w-[min(860px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg bg-white shadow-2xl", sheetClass)
-				: cn("fixed bottom-0 right-8 z-40 flex h-[min(520px,calc(100vh-88px))] w-[min(560px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-lg border border-neutral-200 bg-white shadow-2xl", sheetClass)
-			: "relative flex h-full min-h-[720px] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-neutral-200 bg-white shadow-sm";
+				? cn("fixed left-1/2 top-1/2 z-50 flex h-[90dvh] w-[min(1050px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl", sheetClass)
+				: cn("fixed bottom-0 right-8 z-40 flex h-[min(680px,calc(100vh-88px))] w-[min(700px,calc(100vw-32px))] flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-2xl", sheetClass)
+			: "relative flex h-full min-h-[600px] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-sm";
 
 	return (
 		<>
@@ -827,37 +837,38 @@ export function ComposeForm({
 						{t("compose.dropFiles")}
 					</div>
 				)}
-				<div {...sheetDrag} className="flex h-9 shrink-0 items-center justify-between max-md:h-12 max-md:touch-none bg-neutral-800 text-white dark:bg-neutral-100 px-4 text-sm font-medium">
-					<span className="flex min-w-0 items-center gap-2 truncate  dark:text-neutral-900">
-						{threading?.inReplyTo && <Reply className="h-3.5 w-3.5 text-neutral-300" />}
-						{!threading?.inReplyTo && /^fwd?:/i.test(subject) && <Forward className="h-3.5 w-3.5 text-neutral-300" />}
+				<div {...sheetDrag} className={cn("flex shrink-0 items-center justify-between border-b border-line bg-surface-subtle px-4 text-sm font-semibold text-fg max-md:touch-none",minimized?"h-9":"h-12")}>
+					<span className="flex min-w-0 items-center gap-2 truncate  dark:text-fg">
+						{threading?.inReplyTo && <Reply className="h-3.5 w-3.5 text-fg-muted" />}
+						{!threading?.inReplyTo && /^fwd?:/i.test(subject) && <Forward className="h-3.5 w-3.5 text-fg-muted" />}
 						{loadingDraft
 							? t("compose.title.loading")
 							: threading?.inReplyTo
 								? t("compose.title.reply")
 								: /^fwd?:/i.test(subject)
 									? t("compose.title.forward")
-									: draftId && !saveFailed
+									: draftConfirmed
 										? t("compose.title.saved")
 										: t("compose.title.new")}
 					</span>
 					{mode === "popup" && (
-						<div className="flex shrink-0 items-center gap-3 text-neutral-300">
-							<button type="button" onClick={() => { setMinimized((current) => !current); setDraggingFiles(false); }} aria-label={minimized ? t("compose.restore") : t("compose.minimize")} title={minimized ? t("compose.restore") : t("compose.minimize")} className="max-md:hidden rounded p-1 hover:bg-neutral-700 dark:hover:bg-neutral-200 hover:text-white">
+						<div className="flex shrink-0 items-center gap-3 text-fg-muted">
+							<button type="button" onClick={() => { setMinimized((current) => !current); setDraggingFiles(false); }} aria-label={minimized ? t("compose.restore") : t("compose.minimize")} title={minimized ? t("compose.restore") : t("compose.minimize")} className="max-md:hidden rounded p-1 hover:bg-surface-muted dark:hover:bg-surface-muted hover:text-fg">
 								{minimized ? <ChevronUp className="h-4 w-4" /> : <Minus className="h-4 w-4" />}
 							</button>
-							<button type="button" onClick={() => { if (minimized) setMinimized(false); setModalMode((current) => !current); }} aria-label={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} title={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} className="max-md:hidden rounded p-1 dark:hover:bg-neutral-200 hover:bg-neutral-700 hover:text-white">
+							<button type="button" onClick={() => { if (minimized) setMinimized(false); setModalMode((current) => !current); }} aria-label={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} title={modalMode ? t("compose.restoreFloating") : t("compose.openModal")} className="max-md:hidden rounded p-1 dark:hover:bg-surface-muted hover:bg-surface-muted hover:text-fg">
 								{modalMode ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
 							</button>
-							<button type="button" onClick={dismiss} aria-label={t("compose.close")} className="rounded p-1 max-md:-m-2 max-md:p-3 hover:bg-neutral-700 dark:hover:bg-neutral-200 hover:text-white">
+							<button type="button" onClick={dismiss} aria-label={t("compose.close")} className="rounded p-1 max-md:-m-2 max-md:p-3 hover:bg-surface-muted dark:hover:bg-surface-muted hover:text-fg">
 								<X className="h-4 w-4" />
 							</button>
 						</div>
 					)}
 				</div>
 				<div className={cn("flex min-h-0 flex-1 flex-col", minimized && "hidden")}>
-				<div className="border-b border-neutral-100 px-4 py-1 flex flex-row items-center">
-					<Label htmlFor={`${mode}-from`} className="text-sm text-neutral-500">{t("compose.from")}</Label>
+				<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-surface px-4 py-2 text-xs text-fg-muted"><span>{labels.recipients}: <strong className="text-fg tabular-nums">{to.length+cc.length+bcc.length}</strong></span><span role="status" className={saveFailed?"text-danger-strong":"text-fg-muted"}>{saveFailed?labels.failed:draftConfirmed?t("compose.title.saved"):draftId||to.length||subject.trim()?labels.unsaved:""}</span>{saveFailed&&<Button size="sm" type="button" variant="outline" disabled={loading||loadingDraft} onClick={()=>setSaveAttempt(n=>n+1)}>{labels.retry}</Button>}</div>
+				<div className="border-b border-line px-4 py-2 flex flex-row items-center gap-3">
+					<Label htmlFor={`${mode}-from`} className="text-sm text-fg-muted">{t("compose.from")}</Label>
 					<Select
 						id={`${mode}-from`}
 						value={selectedMailbox && selectedFrom ? `${selectedMailbox.id}|${selectedFrom}` : ""}
@@ -887,12 +898,12 @@ export function ComposeForm({
 					trailing={
 						<>
 							{!showCc && (
-								<button type="button" className="rounded px-1 hover:text-neutral-800" onClick={() => setShowCc(true)}>
+								<button type="button" className="rounded px-1 hover:text-fg" onClick={() => setShowCc(true)}>
 									{t("compose.cc")}
 								</button>
 							)}
 							{!showBcc && (
-								<button type="button" className="rounded px-1 hover:text-neutral-800" onClick={() => setShowBcc(true)}>
+								<button type="button" className="rounded px-1 hover:text-fg" onClick={() => setShowBcc(true)}>
 									{t("compose.bcc")}
 								</button>
 							)}
@@ -923,7 +934,7 @@ export function ComposeForm({
 						autoFocus={!loadingDraft && bcc.length === 0}
 					/>
 				)}
-				<div className="border-b border-neutral-100 px-4 py-1">
+				<div className="border-b border-line-subtle px-4 py-1">
 					<Label htmlFor={`${mode}-subject`} className="sr-only">{t("compose.subject")}</Label>
 					<Input
 						id={`${mode}-subject`}
@@ -932,9 +943,10 @@ export function ComposeForm({
 						placeholder={t("compose.subject")}
 						required
 						disabled={loadingDraft}
-						className="h-8 border-0 px-0 py-1 shadow-none focus-visible:ring-0"
+						className="h-10 border-0 px-0 py-1 text-base font-semibold text-fg shadow-none focus-visible:ring-0"
 					/>
 				</div>
+				{scheduledAt&&<div className="flex items-center justify-between gap-2 border-b border-line bg-accent-tint px-4 py-2 text-xs text-accent-strong"><span>{t("schedule.sendScheduledFor",{when:formatScheduledSendTime(scheduledAt,t)})}</span><Button size="sm" variant="ghost" type="button" disabled={loading||loadingDraft} onClick={()=>setScheduledAt(null)}>{t("schedule.clear")}</Button></div>}
 				<Label htmlFor={`${mode}-text`} className="sr-only">{t("compose.body")}</Label>
 				<RichTextEditor
 					id={`${mode}-text`}
@@ -944,6 +956,8 @@ export function ComposeForm({
 					disabled={loadingDraft}
 					placeholder={t("compose.bodyPlaceholder")}
 					footerContent={attachmentContent}
+					editableClassName="px-4 sm:px-6 py-4 leading-6"
+					toolbarClassName="bg-surface-subtle"
 					toolbarStart={
 						<div className="flex items-center max-md:contents">
 							<Button type="button" variant="secondary" size="sm" onClick={dismiss} className="md:hidden max-md:h-10 max-md:px-3.5 max-md:text-[15px]">
@@ -988,7 +1002,7 @@ export function ComposeForm({
 									aria-label={t("compose.attachFiles")}
 									onClick={() => attachmentInput.current?.click()}
 									disabled={loading || loadingDraft}
-									className="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
+									className="rounded-md p-1.5 text-fg-muted hover:bg-surface-muted hover:text-fg disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
 								>
 									<Paperclip className="h-4 w-4" />
 								</button>
@@ -1001,8 +1015,8 @@ export function ComposeForm({
 									onClick={() => setTrackOpens(!trackOpens)}
 									disabled={loading || loadingDraft}
 									className={cn(
-										"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
-										trackOpens ? "text-blue-600 hover:text-blue-700" : "text-neutral-500 hover:text-neutral-900",
+										"rounded-md p-1.5 hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
+										trackOpens ? "text-blue-600 hover:text-blue-700" : "text-fg-muted hover:text-fg",
 									)}
 								>
 									{trackOpens ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
@@ -1018,8 +1032,8 @@ export function ComposeForm({
 											type="button"
 											aria-label={t("followUp.remindMe")}
 											className={cn(
-												"rounded-md p-1.5 hover:bg-neutral-100 disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
-												followUpDays ? "text-amber-600 hover:text-amber-700" : "text-neutral-500 hover:text-neutral-900",
+												"rounded-md p-1.5 hover:bg-surface-muted disabled:pointer-events-none disabled:opacity-50 max-md:px-2",
+												followUpDays ? "text-amber-600 hover:text-amber-700" : "text-fg-muted hover:text-fg",
 											)}
 										>
 											<BellRing className="h-4 w-4" />
@@ -1034,7 +1048,7 @@ export function ComposeForm({
 									aria-label={t("compose.deleteDraft")}
 									onClick={() => void deleteDraftAndClose()}
 									disabled={loading || loadingDraft || deletingDraft}
-									className="rounded-md p-1.5 text-neutral-500 hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
+									className="rounded-md p-1.5 text-fg-muted hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-50 max-md:px-2"
 								>
 									<Trash2 className="h-4 w-4" />
 								</button>

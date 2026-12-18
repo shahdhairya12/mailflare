@@ -200,7 +200,7 @@ export function RichTextEditor({
 
 	return (
 		<div className={cn("flex min-h-0 flex-1 flex-col", className)}>
-			<div className={cn("sticky top-0 z-10 flex shrink-0 items-center gap-0.5 overflow-x-auto bg-surface px-2 py-1 md:hidden", !toolbarVisible && "hidden")}>{formatButtons}</div>
+			<div className={cn("sticky top-0 z-10 flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line-subtle bg-surface-subtle px-2 py-1 md:hidden", !toolbarVisible && "hidden")}>{formatButtons}</div>
 			<div className="relative flex min-h-0 flex-1 flex-col overflow-y-auto">
 				<div
 					ref={editorRef}
@@ -230,7 +230,7 @@ export function RichTextEditor({
 							onClick={() => setShowQuoted((open) => !open)}
 							aria-expanded={showQuoted}
 							aria-label={showQuoted ? t("editor.hideQuoted") : t("editor.showQuoted")}
-							className="rounded-full border border-neutral-200 bg-neutral-100 px-2 text-xs leading-5 text-neutral-500 hover:bg-neutral-200"
+							className="rounded-full border border-line bg-surface-subtle px-2 text-xs leading-5 text-fg-muted hover:bg-surface-muted"
 							title={showQuoted ? t("editor.hideQuoted") : t("editor.showQuoted")}
 						>
 							•••
@@ -248,7 +248,7 @@ export function RichTextEditor({
 				style={{ gridTemplateRows: toolbarVisible ? "1fr" : "0fr" }}
 			>
 				<div className="min-h-0 overflow-hidden">
-					<div className={cn("relative flex items-center gap-0.5 max-md:gap-2 border-t border-line-subtle px-4 py-3 max-md:border-t-0", toolbarClassName)}>
+					<div className={cn("relative flex flex-wrap items-center gap-0.5 max-md:gap-2 border-t border-line-subtle px-3 py-3 max-md:border-t-0", toolbarClassName)}>
 						{toolbarStart}
 						<div className="contents max-md:hidden">{formatButtons}</div>
 						{toolbarEnd}

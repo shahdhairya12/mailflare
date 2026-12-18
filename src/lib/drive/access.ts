@@ -1,6 +1,6 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
-import { driveItems, driveShares, driveUploadParts, users } from "@/db/schema";
+import { driveItems, driveShares, driveGuestShares, driveUploadParts, users } from "@/db/schema";
 import { DRIVE_MAX_DEPTH, driveObjectKey } from "./utils";
 import type { DriveItemDto, DriveRole, DriveRow } from "./types";
 import { deleteUnreferencedObjects } from "@/lib/drive/shared-objects";
@@ -41,18 +41,22 @@ export async function getDriveRole(db: Db, userId: string, item: DriveRow, allow
 /** Resolves a public link token to its root item, optionally narrowed to a descendant file. */
 export async function getPublicDriveItem(db: Db, token: string, itemId?: string | null): Promise<{ root: DriveRow; item: DriveRow } | null> {
 	const [root] = await db.select().from(driveItems).where(eq(driveItems.linkToken, token)).limit(1);
-	if (!root || root.trashedAt) return null;
+	return root ? resolveSharedDriveRoot(db, root, itemId) : null;
+}
+
+export async function resolveSharedDriveRoot(db: Db, root: DriveRow, itemId?: string | null): Promise<{ root: DriveRow; item: DriveRow } | null> {
+	if (root.trashedAt || root.uploadId) return null;
 	// A hidden Drive turns its shared links off too, so a blocked owner cannot use them either.
 	const [owner] = await db.select({ driveEnabled: users.driveEnabled, disabled: users.disabled, deletedAt: users.deletedAt }).from(users).where(eq(users.id, root.ownerId)).limit(1);
-	if (owner && (!owner.driveEnabled || owner.disabled || owner.deletedAt)) return null;
+	if (!owner || !owner.driveEnabled || owner.disabled || owner.deletedAt) return null;
 	if (!itemId || itemId === root.id) {
 		// Only the trashed folder itself is marked, so the ancestors are checked too.
-		return (await getDriveChain(db, root)).some((entry) => entry.trashedAt) ? null : { root, item: root };
+		return (await getDriveChain(db, root)).some((entry) => entry.trashedAt || entry.ownerId !== root.ownerId) ? null : { root, item: root };
 	}
 	const item = await getDriveItem(db, itemId);
-	if (!item) return null;
+	if (!item || item.uploadId || item.ownerId !== root.ownerId) return null;
 	const chain = await getDriveChain(db, item);
-	if (chain.some((entry) => entry.trashedAt) || !chain.some((entry) => entry.id === root.id)) return null;
+	if (chain.some((entry) => entry.trashedAt || entry.ownerId !== root.ownerId) || !chain.some((entry) => entry.id === root.id)) return null;
 	return { root, item };
 }
 
@@ -67,6 +71,8 @@ export async function toDriveItemDtos(db: Db, rows: DriveRow[], userId: string, 
 		const slice = rows.slice(index, index + 50).map((row) => row.id);
 		const shares = await db.select({ itemId: driveShares.itemId }).from(driveShares).where(inArray(driveShares.itemId, slice));
 		for (const share of shares) sharedIds.add(share.itemId);
+		const guests = await db.select({ itemId: driveGuestShares.itemId }).from(driveGuestShares).where(inArray(driveGuestShares.itemId, slice));
+		for (const share of guests) sharedIds.add(share.itemId);
 	}
 	return rows.map((row) => ({
 		id: row.id,
@@ -112,6 +118,7 @@ export async function deleteDriveItems(env: CloudflareEnv, roots: DriveRow[]): P
 	await deleteUnreferencedObjects(env, db, keys, { driveItemIds: ids });
 	for (let index = 0; index < ids.length; index += 50) {
 		const slice = ids.slice(index, index + 50);
+		await db.delete(driveGuestShares).where(inArray(driveGuestShares.itemId, slice));
 		await db.delete(driveShares).where(inArray(driveShares.itemId, slice));
 		await db.delete(driveUploadParts).where(inArray(driveUploadParts.itemId, slice));
 		await db.delete(driveItems).where(inArray(driveItems.id, slice));

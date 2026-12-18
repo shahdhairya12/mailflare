@@ -1,4 +1,5 @@
 import { File as FileIcon, FileArchive, FileAudio, FileCode, FileImage, FileSpreadsheet, FileText, FileVideo, Folder, Presentation } from "@/components/icons";
+import { getInlineContentType } from "@/lib/http/content-type";
 import type { DriveItemDto } from "@/lib/drive/types";
 
 const extensionOf = (name: string) => name.slice(name.lastIndexOf(".") + 1).toLowerCase();
@@ -58,5 +59,5 @@ export function publicContentUrl(token: string, itemId: string, download = false
 }
 
 export function canPreview(contentType: string): boolean {
-	return contentType.startsWith("image/") && contentType !== "image/svg+xml" || contentType.startsWith("video/") || contentType.startsWith("audio/") || contentType === "application/pdf" || contentType === "text/plain" || contentType === "text/csv" || contentType === "application/json";
+	return getInlineContentType(contentType) !== null;
 }

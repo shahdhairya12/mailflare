@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {readFileSync} from "node:fs";
+import {transform} from "esbuild";
+import Database from "better-sqlite3";
+
+const csvSource=readFileSync("src/lib/campaigns/csv.ts","utf8");
+const {code}=await transform(csvSource,{loader:"ts",format:"esm"});
+const mod=await import("data:text/javascript;base64,"+Buffer.from(code).toString("base64"));
+test("CSV reads BOM, quoted commas and escaped quotes, deduplicates and renders independent links",()=>{
+  const parsed=mod.parseCampaignCsv('\uFEFFname,email,pass_url,event_name\r\n"Patel, A",A@example.com,https://example.com/pass/a,"Tech ""Day"""\r\nB,b@example.com,https://example.com/pass/b,Tech\r\nDuplicate,a@example.com,https://example.com/pass/c,Tech\r\n');
+  assert.equal(parsed.duplicates,1);
+  assert.equal(parsed.recipients.length,2);
+  assert.equal(parsed.recipients[0].name,"Patel, A");
+  assert.equal(parsed.recipients[0].event_name,'Tech "Day"');
+  assert.equal(mod.renderCampaignTemplate("Hello {{name}}",parsed.recipients[1]),"Hello B");
+  assert.match(mod.campaignHtml("{{name}}\n{{pass_url}}",parsed.recipients[0]),/https:\/\/example\.com\/pass\/a/);
+  assert.doesNotMatch(mod.campaignHtml("{{name}}\n{{pass_url}}",parsed.recipients[0]),/pass\/b/);
+});
+test("invalid CSV, malformed email, unsafe link and unknown placeholders are refused",()=>{
+  for(const csv of [
+    "name,email\nA,a@example.com",
+    "name,email,pass_url\nA,invalid,https://example.com/a",
+    "name,email,pass_url\nA,a@example.com,javascript:alert(1)",
+    'name,email,pass_url\n"A,a@example.com,https://example.com/a',
+    "name,email,pass_url\nA,a@example.com,http://example.com/a",
+    "name,email,pass_url\nA,a@example.com,https://user:pass@example.com/a"
+  ])assert.throws(()=>mod.parseCampaignCsv(csv));
+  const {recipients}=mod.parseCampaignCsv("name,email,pass_url\n<script>,a@example.com,https://example.com/a?x=1&y=2");
+  assert.throws(()=>mod.validateCampaignTemplates("{{missing}}","{{pass_url}}",recipients));
+  assert.throws(()=>mod.validateCampaignTemplates("Event","No link",recipients));
+  assert.match(mod.campaignHtml("{{name}}\n{{pass_url}}",recipients[0]),/&lt;script&gt;/);
+  assert.match(mod.campaignHtml("{{pass_url}}",recipients[0]),/x=1&amp;y=2/);
+});
+test("D1 schema and actual atomic claim SQL enforce one in-flight recipient and global budget",()=>{
+  const db=new Database(":memory:");
+  try{
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u');");
+    db.exec(readFileSync("drizzle/migrations/0110_mail_campaigns.sql","utf8"));
+    db.prepare("INSERT INTO mail_campaigns(id,user_id,mailbox_id,sender,name,subject,body,created_at) VALUES(?,?,?,?,?,?,?,?)").run("c","u","m","from@example.com","Event","Event","{{pass_url}}",1);
+    const data=mod.parseCampaignCsv("name,email,pass_url\nA,a@example.com,https://example.com/a\nB,b@example.com,https://example.com/b");
+    const service=readFileSync("src/lib/campaigns/service.ts","utf8");
+    const insert=service.match(/db\.prepare\("(INSERT INTO mail_campaign_recipients[^"]+)"\)/)?.[1];
+    const claim=service.match(/db\.prepare\("(UPDATE mail_campaign_recipients SET status='sending'[^"]+RETURNING \*)"\)/)?.[1];
+    assert.ok(insert);assert.ok(claim);
+    db.prepare(insert).run("c","c",JSON.stringify(data.recipients));
+    assert.equal(db.prepare(claim).get(1000,"c",0,1).email,"a@example.com");
+    assert.equal(db.prepare(claim).get(1000,"c",0,1000),undefined);
+    assert.equal(db.prepare(claim).get(1000,"other",0,1000),undefined);
+    db.exec("UPDATE mail_campaign_recipients SET status='accepted' WHERE status='sending'");
+    assert.equal(db.prepare(claim).get(2000,"c",0,1),undefined);
+    assert.equal(db.prepare(claim).get(2000,"c",0,2).email,"b@example.com");
+    db.exec("UPDATE mail_campaign_recipients SET status='review' WHERE status='sending'");
+    assert.equal(db.prepare(claim).get(3000,"c",0,1000),undefined);
+  }finally{db.close();}
+});
+
+test("campaign queue wakes on creation and resume, with scheduled recovery",()=>{
+  const service=readFileSync("src/lib/campaigns/service.ts","utf8");
+  const worker=readFileSync("worker.ts","utf8");
+  assert.match(service,/await wakeCampaign\(env, input\.id\)/);
+  assert.match(service,/if\(action==="resume"\) await wakeCampaign\(env, id\)/);
+  assert.match(service,/if\(next\) await wakeCampaign\(env,c\.id\)/);
+  assert.match(worker,/await processCampaignQueue\(env,/);
+});
+
+test("premium attendee email includes personalized entry CTA and accessible ticket details",()=>{
+  const [recipient]=mod.parseCampaignCsv("name,email,pass_url,event_name,event_date,event_time,venue,organizer_name\nDhairya,dhairya@example.com,https://entrygo.live/p/abc123,Demo Hackathon,2026-12-30,10:00 AM,Anand Hall,Event Team").recipients;
+  const html=mod.campaignHtml(mod.DEFAULT_BODY,recipient);
+  assert.match(html,/<html lang="en">/);
+  assert.match(html,/ENTRY<span style="color:#2563eb">GO/);
+  assert.match(html,/Demo Hackathon/);
+  assert.match(html,/Anand Hall/);
+  assert.match(html,/2026-12-30/);
+  assert.match(html,/View my entry pass/);
+  assert.match(html,/href="https:\/\/entrygo\.live\/p\/abc123"/);
+  assert.equal(html.split('href="https://entrygo.live/p/abc123"').length-1,1);
+  assert.match(html,/Event Technology managed by/);
+  assert.match(html,/role="presentation"/);
+  assert.doesNotMatch(html,/<script|<img/i);
+});
+test("email HTML escapes custom fields and preserves custom copy without duplicating the private link",()=>{
+  const [recipient]=mod.parseCampaignCsv('name,email,pass_url,event_name,venue,organizer_name\n"<Guest>",guest@example.com,https://entrygo.live/pass/a?x=1&y=2,"Event <Beta>","<Hall>","Team & Co"').recipients;
+  const html=mod.campaignHtml("Hello {{name}} <script>alert(1)</script>\nPass: {{pass_url}}",recipient);
+  assert.match(html,/&lt;Guest&gt;/);
+  assert.match(html,/&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.match(html,/Event &lt;Beta&gt;/);
+  assert.match(html,/Team &amp; Co/);
+  assert.match(html,/&lt;Hall&gt;/);
+  assert.match(html,/href="https:\/\/entrygo\.live\/pass\/a\?x=1&amp;y=2"/);
+  assert.equal(html.split("https://entrygo.live/pass/a").length-1,1);
+  assert.doesNotMatch(html,/<script>/);
+});
+
+test("EntryGo official footer appears in HTML and plain-text emails",()=>{
+  const [recipient]=mod.parseCampaignCsv("name,email,pass_url,event_name\nDhairya,dhairya@example.com,https://entrygo.live/pass/a,Demo Event").recipients;
+  const html=mod.campaignHtml(mod.DEFAULT_BODY,recipient);
+  const text=mod.campaignText(mod.DEFAULT_BODY,recipient);
+  assert.match(html,/EntryGo <span[^>]*>\|<\/span> Smarter Access\. Seamless Experiences\./);
+  assert.match(html,/Digital Pass System powered by/);
+  assert.match(html,/href="https:\/\/entrygo\.live"/);
+  assert.match(html,/Event Technology managed by/);
+  assert.match(html,/href="https:\/\/shahdhairyah\.in"/);
+  assert.match(html,/This is an automated registration confirmation email\. Please retain it for future reference\./);
+  assert.match(text,/EntryGo \| Smarter Access\. Seamless Experiences\./);
+  assert.match(text,/Digital Pass System powered by entrygo\.live/);
+  assert.match(text,/Event Technology managed by shahdhairyah\.in/);
+  assert.match(text,/This is an automated registration confirmation email\. Please retain it for future reference\./);
+  assert.equal(text.split("https://entrygo.live/pass/a").length-1,1);
+});
+
+test("EntryGo digital access design keeps clear registration and check-in journey",()=>{
+  const [recipient]=mod.parseCampaignCsv("name,email,pass_url,event_name\nExample,example@example.com,https://entrygo.live/p/unique-001,Launch Day").recipients;
+  const html=mod.campaignHtml(mod.DEFAULT_BODY,recipient);
+  assert.match(html,/ACCESS GRANTED · ENTRYGO/);
+  assert.match(html,/01<\/span> REGISTERED/);
+  assert.match(html,/02<\/span> PASS READY/);
+  assert.match(html,/03<\/span> CHECK IN/);
+  assert.match(html,/ENTRYGO · YOUR DIGITAL PASS/);
+  assert.match(html,/href="https:\/\/entrygo\.live"/);
+  assert.match(html,/href="https:\/\/entrygo\.live\/p\/unique-001"/);
+  assert.equal(html.split('href="https://entrygo.live/p/unique-001"').length-1,1);
+  assert.doesNotMatch(html,/<script/i);
+});

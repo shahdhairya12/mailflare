@@ -32,9 +32,9 @@ export const viewport: Viewport = {
 export async function generateMetadata(): Promise<Metadata> {
 	const { appName } = await getHomeBranding();
 	return {
-		title: appName,
-		description: "Multi-tenant email on Cloudflare",
-		icons: { icon: "/api/branding/icon", apple: "/apple-touch-icon.png" },
+		title: appName === "Mail" ? "Mail | By Shah Dhairya" : appName,
+		description: "Your email, your domain and your workspace.",
+		icons: { icon: "/api/branding/icon?v=2", apple: "/apple-touch-icon.png" },
 		appleWebApp: {
 			capable: true,
 			title: appName,
@@ -64,9 +64,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
 	return (
 		<html lang={locale} dir={getDirection(locale)} data-remote-image-proxy="enabled" suppressHydrationWarning>
 			<head>
+				<link rel="manifest" href="/manifest.webmanifest" />
+				<meta name="mobile-web-app-capable" content="yes" />
 				<script dangerouslySetInnerHTML={{ __html: sidebarBootstrapScript }} />
 				<script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
-				<link rel="icon" href="/api/branding/icon"></link>
+				<script dangerouslySetInnerHTML={{ __html: "window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__mailInstallPrompt=e;});window.addEventListener('appinstalled',function(){window.__mailInstallPrompt=null;});" }} />
+				<link rel="icon" href="/api/branding/icon?v=2"></link>
 			</head>
 			<body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
 				<LanguageProvider initialLocale={locale} initialMessages={messages}><Providers initialBranding={branding}>{children}</Providers></LanguageProvider>

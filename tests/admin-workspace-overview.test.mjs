@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {build} from "esbuild";
+import {fileURLToPath} from "node:url";
+const root=fileURLToPath(new URL("../",import.meta.url));
+const compiled=await build({entryPoints:[root+"src/lib/admin/workspace-overview.ts"],bundle:true,write:false,format:"esm",platform:"node",logLevel:"silent"});
+const {mailboxOverview,filterMailboxes,domainOverview,filterDomains,domainNeedsAttention}=await import("data:text/javascript;base64,"+Buffer.from(compiled.outputFiles[0].text).toString("base64"));
+const boxes=[{id:"a",localPart:"admin",hostname:"example.com",domainId:"x",displayName:"Admin",status:"active",lastSignInAt:"2026-01-02"},{id:"b",localPart:"team",hostname:"other.com",domainId:"y",displayName:"Team",type:"shared",status:"disabled"},{id:"c",localPart:"help",hostname:"example.com",domainId:"x",displayName:null,status:"pendingDeletion"}];
+test("mailbox metrics use actual records, and search/status/domain filters compose",()=>{assert.deepEqual(mailboxOverview(boxes),{total:3,active:1,disabled:1,shared:1,pending:1});assert.deepEqual(filterMailboxes(boxes,"EXAMPLE.COM","all","x","email").map(x=>x.id),["a","c"]);assert.deepEqual(filterMailboxes(boxes,"team","shared","y","name").map(x=>x.id),["b"]);assert.equal(filterMailboxes(boxes,"team","active","","name").length,0);assert.equal(filterMailboxes(boxes,"","all","","activity")[0].id,"a");assert.equal(boxes[0].id,"a");});
+const domains=[{id:"a",hostname:"z.example.com",isPrimary:true,status:"active",receivingProvider:"cloudflare",sendingProvider:"resend",routingEnabled:true},{id:"b",hostname:"a.example.com",status:"active",receivingProvider:"cloudflare",sendingProvider:"cloudflare",routingEnabled:true,sendingEnabled:true},{id:"c",hostname:"c.example.com",status:"pending",receivingProvider:"none",sendingProvider:"none"}];
+const dns={a:{auth:{mx:"unknown"}},b:{auth:{dkim:"missing"}}};
+test("unknown DNS is not a known failure and provider choice is distinct from verified delivery",()=>{assert.equal(domainNeedsAttention(domains[0],dns.a),false);assert.equal(domainNeedsAttention(domains[1],dns.b),true);assert.deepEqual(domainOverview(domains,dns),{total:3,active:2,attention:2,sending:2,receiving:2});assert.deepEqual(filterDomains(domains,dns,"","all","primary").map(x=>x.id),["a","b","c"]);assert.deepEqual(filterDomains(domains,dns,"example","attention","name").map(x=>x.id),["b","c"]);assert.equal(filterDomains(domains,dns,"a.example","sending","name")[0].id,"b");});

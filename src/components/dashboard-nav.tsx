@@ -22,6 +22,7 @@ import {
   Tag,
   Trash2,
 } from "@/components/icons";
+import { useCurrentUser } from "@/hooks/use-current-user";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,6 +109,7 @@ function NavToggle({ expanded, onClick, collapsedLabel, expandedLabel }: { expan
 export function DashboardNav({ className }: { className?: string }) {
   const { t } = useLanguage();
   const { minimal, mobile } = useSidebar();
+  const currentUser = useCurrentUser();
   const pathname = usePathname();
   // Storage is read after hydration so the server and first client render agree.
   const hydrated = useSyncExternalStore(subscribeNothing, hydratedOnClient, hydratedOnServer);
@@ -201,6 +203,7 @@ export function DashboardNav({ className }: { className?: string }) {
   const isActiveHref = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const composeLink = linksWithCounts.find((link) => link.href === "/compose");
   const mainLinks = linksWithCounts.filter((link) => link.href !== "/compose" && !MORE_LINK_HREFS.includes(link.href!));
+  if (currentUser?.role === "admin") mainLinks.push({ href: "/campaigns", label: "Bulk email", icon: Send });
   const moreLinks = linksWithCounts.filter((link) => MORE_LINK_HREFS.includes(link.href!));
   // The icon rail has no room for text toggles. When collapsed, the page you are on stays listed on its own.
   const showAllMoreLinks = minimal || moreOpen;

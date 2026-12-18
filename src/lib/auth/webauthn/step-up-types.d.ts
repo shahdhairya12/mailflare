@@ -3,6 +3,7 @@
  * stops a grant minted for one change from being spent on another.
  */
 export type StepUpAction =
+	| "app.unlock"
 	| "passkey.add"
 	| "passkey.remove"
 	| "password.set"

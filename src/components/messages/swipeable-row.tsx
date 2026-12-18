@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import { isInstalledApp, readAppPreferences } from "@/lib/pwa/app-preferences";
 import { useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { LucideIcon } from "@/components/icons";
 
@@ -32,7 +33,7 @@ export function SwipeableRow({ children, startAction, endAction, disabled, role 
 	const swiped = useRef(false);
 
 	function onPointerDown(event: PointerEvent<HTMLDivElement>) {
-		if (disabled || event.pointerType === "mouse") return;
+		if (disabled || event.pointerType === "mouse" || (isInstalledApp() && !readAppPreferences().gestures)) return;
 		gesture.current = { x: event.clientX, y: event.clientY, active: false, id: event.pointerId };
 		swiped.current = false;
 	}
@@ -65,6 +66,7 @@ export function SwipeableRow({ children, startAction, endAction, disabled, role 
 		const dx = event.clientX - current.x;
 		setOffset(0);
 		if (event.type !== "pointercancel") {
+			if (Math.abs(dx) >= COMMIT_DISTANCE && isInstalledApp() && readAppPreferences().haptics) navigator.vibrate?.(15);
 			if (dx >= COMMIT_DISTANCE) startAction.onTrigger();
 			else if (dx <= -COMMIT_DISTANCE) endAction.onTrigger();
 		}

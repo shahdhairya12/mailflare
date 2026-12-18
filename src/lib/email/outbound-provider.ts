@@ -4,6 +4,7 @@ import { appSettings, domains } from "@/db/schema";
 import { requireAwsConfig } from "@/lib/aws/config";
 import { sendSesEmail } from "@/lib/aws/ses";
 import { getEmailAddress } from "@/lib/email/address";
+import { loadZoho, sendZohoTransactional } from "@/lib/campaigns/zoho";
 import { fetchSentMessageId, resendClient, resendOmittedHeaders, resendSetsMessageId, type ResendClient } from "@/lib/email/resend-api";
 import type { OutboundProviderConfig, OutboundProviderMessage, ResendKeyStatus } from "@/lib/email/outbound-provider-types";
 
@@ -45,6 +46,7 @@ export async function getOutboundProviderConfig(env: CloudflareEnv, fromAddress:
 	}
 	if (domain.provider === "resend") return { provider: "resend", apiKey: (await getResendClient(env)).apiKey };
 	if (domain.provider === "ses") return { provider: "ses", config: await requireAwsConfig(env) };
+	if (domain.provider === "zoho") return { provider: "zoho", ...(await loadZoho(env,getEmailAddress(fromAddress))) };
 	return { provider: "cloudflare" };
 }
 
@@ -119,6 +121,10 @@ export async function sendThroughProvider(
 ): Promise<{ messageId: string }> {
 	if (config.provider === "resend") return sendWithResend(env, resendClient(env, config.apiKey), message, idempotencyKey);
 	if (config.provider === "ses") return sendSesEmail(config.config, message);
+	if (config.provider === "zoho") {
+		if(message.attachments?.length) throw new Error("Zoho attachments must use secure download links");
+		return sendZohoTransactional({region:config.region,token:config.token,from:getEmailAddress(message.from),to:message.to.map(getEmailAddress),cc:message.cc?.map(getEmailAddress),bcc:message.bcc?.map(getEmailAddress),subject:message.subject,text:message.text??"",html:message.html??"",reference:idempotencyKey??crypto.randomUUID()});
+	}
 	const response = await env.EMAIL.send({
 		from: message.from,
 		to: message.to,

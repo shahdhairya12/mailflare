@@ -629,12 +629,12 @@ to attach them to the start of each source file to most effectively
 state the exclusion of warranty; and each file should have at least
 the "copyright" line and a pointer to where the full notice is found.
 
-    Mailflare - Email for professionals and teams
-    Copyright (C) 2026 Hieu Nguyen
+    <one line to give the program's name and a brief idea of what it does.>
+    Copyright (C) <year>  <name of author>
 
     This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU Affero General Public License as published
-    by the Free Software Foundation, either version 3 of the License, or
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
     This program is distributed in the hope that it will be useful,
@@ -659,3 +659,48 @@ specific requirements.
 if any, to sign a "copyright disclaimer" for the program, if necessary.
 For more information on this, and how to apply and follow the GNU AGPL, see
 <https://www.gnu.org/licenses/>.
+
+========================================================================
+PROJECT COPYRIGHT AND MODIFICATION NOTICE
+=========================================
+
+SHAH DHAIRYA MAIL - Personal Edition 1.0.0
+Personal Email and Digital Productivity Workspace
+
+Copyright (C) 2026 Hieu Nguyen (original software)
+Copyright (C) 2026 Shah Dhairya Hardikbhai (original modifications)
+
+Customized and maintained by: Shah Dhairya Hardikbhai
+Modification notice date: 13 December 2026
+Primary domain: shahdhairyah.in
+Workspace: https://mail.shahdhairyah.in
+Administrator and contact: admin@shahdhairyah.in
+Corresponding source repository: https://github.com/shahdhairya12/mailflare
+
+This personal edition is a modified version of the original open-source
+software. Modifications include personal branding, user interface and
+experience enhancements, workspace features, external file-sharing
+workflows, and related engineering and documentation improvements.
+The personal edition number identifies the customized edition, not an
+upstream application release.
+
+The original authors retain copyright in their respective contributions.
+Shah Dhairya Hardikbhai retains copyright in his original contributions
+and modifications. Existing copyright, attribution and license notices
+remain applicable.
+
+This software is licensed under the GNU Affero General Public License,
+version 3 or (at your option) any later version, as published by the
+Free Software Foundation, consistent with the original license notice.
+The full license terms govern the covered software. This project notice
+adds no restrictions to the rights granted by that license.
+
+In accordance with section 13, users interacting remotely with a modified
+version must be prominently offered the corresponding source of the
+version they use, at no charge. The source repository above is intended
+as the source access location; the operator must ensure it contains the
+corresponding source of the version actually made available to users.
+
+This software is provided without warranty, subject to the applicable
+license terms and law. See sections 15 and 16 of the GNU AGPL for the
+full warranty disclaimer and limitation of liability.

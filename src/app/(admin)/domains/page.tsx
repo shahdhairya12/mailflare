@@ -19,7 +19,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { List } from "@/components/ui/list";
-import { CheckCircle2, LoaderCircle, Plus } from "@/components/icons";
+import { AdminWorkspaceOverview } from "@/components/admin-workspace-overview";
+import { domainOverview, filterDomains, type DomainFilter, type DomainSort } from "@/lib/admin/workspace-overview";
+import { CheckCircle2, LoaderCircle, Plus, Globe2, ShieldCheck, Mail, AlertTriangle, Search, RefreshCw } from "@/components/icons";
 import { authFetch } from "@/lib/auth/client";
 import type { DnsAuthRecord, DnsStatusSummary, Domain, DomainDnsCache, DomainDnsView, DomainPreflight, ReceivingProvider, SendingProvider, LoginEmailOffer, SetPrimaryOffer, SetPrimaryPreview, DomainPlatform } from "./types";
 import { canReceiveByDefault, canSendByDefault, defaultPlatform, defaultReceivingCopy, defaultReceivingHint, defaultSendingCopy, defaultSendingHint, sendsThroughCloudflare } from "./platform-utils";
@@ -45,6 +47,9 @@ export default function DomainsPage() {
   const [receivingProvider, setReceivingProvider] = useState<ReceivingProvider>("cloudflare");
   const [domainCheckError, setDomainCheckError] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
+  const [search,setSearch]=useState("");
+  const [filter,setFilter]=useState<DomainFilter>("all");
+  const [sort,setSort]=useState<DomainSort>("primary");
   const [setupRecord, setSetupRecord] = useState<DnsAuthRecord | null>(null);
   const [setupMessage, setSetupMessage] = useState<string | null>(null);
   const [expandedDomainId, setExpandedDomainId] = useState<string | null>(null);
@@ -53,10 +58,11 @@ export default function DomainsPage() {
   const [dnsError, setDnsError] = useState<string | null>(null);
   const [dnsViews, setDnsViews] = useState<DomainDnsCache>({});
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, isFetching, refetch } = useQuery({
     queryKey: ["domains"],
     queryFn: async () => {
       const res = await authFetch("/api/domains?includeDns=true");
+      if (!res.ok) throw new Error("Unable to load domains");
       return (await res.json()) as {
         domains: Domain[];
         dns: Record<string, DnsStatusSummary>;
@@ -107,37 +113,46 @@ export default function DomainsPage() {
     },
   });
 
-  // Removing only schedules it; the dialog asks what happens to each mailbox first.
+  // Immediate removal starts only after explicit mailbox choices and typed confirmation.
   const [removeTarget, setRemoveTarget] = useState<Domain | null>(null);
   // A policy or TLS reports still published for the domain make the server answer 409; an admin can then force the
   // removal by typing the host name.
   const remove = useMutation({
-    mutationFn: async ({ domain, mailboxes }: { domain: Domain; mailboxes: Record<string, MailboxRemovalChoice> }) => {
+    mutationFn: async ({ domain, mailboxes, confirm }: { domain: Domain; mailboxes: Record<string, MailboxRemovalChoice>; confirm: string }) => {
       const send = (force: boolean) =>
         authFetch(`/api/domains/${domain.id}`, {
           method: "DELETE",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(force ? { mailboxes, force: true, confirm: domain.hostname } : { mailboxes }),
+          body: JSON.stringify({ mailboxes, force, confirm, immediate: true }),
         });
       let res = await send(false);
-      let json = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+      let json = (await res.json().catch(() => null)) as { error?: string; code?: string; deleted?: boolean; cleanupPending?: boolean } | null;
       if (res.status === 409 && (json?.code === "MTA_STS_PUBLISHED" || json?.code === "TLS_RPT_ENABLED")) {
         const forced = await confirmDestructive({
           title: t("domains.forceRemove"),
-          message: t("domains.forceScheduleConfirm", { reason: json.error ?? "", host: domain.hostname }),
+          message: `${json.error ?? ""}\n\nForce remove ${domain.hostname} now? Cached MTA-STS policies may still affect delivery. DNS cleanup may need manual follow-up. Type the hostname to confirm.`,
           requireText: domain.hostname,
           confirmLabel: t("domains.forceRemove"),
         });
-        if (!forced) return;
+        if (!forced) return null;
         res = await send(true);
         json = (await res.json().catch(() => null)) as typeof json;
       }
       if (!res.ok) throw new Error(json?.error ?? t("domains.removeFailed"));
+      if (json?.deleted === true) return { status: "deleted" as const, id: domain.id };
+      if (json?.cleanupPending === true) return { status: "pending" as const, id: domain.id };
+      throw new Error("Unexpected removal response. Refresh Domains to check its status.");
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
+      if (result === null) return;
       setRemoveTarget(null);
-      qc.invalidateQueries({ queryKey: ["domains"] });
+      if (result.status === "deleted") {
+        setDnsViews(current => { const next = { ...current }; delete next[result.id]; return next; });
+        if (expandedIdRef.current === result.id) { expandedIdRef.current = null; setExpandedDomainId(null); setDnsError(null); setSetupMessage(null); }
+      }
+      if (result.status === "pending") void alertDialog("Removal started immediately. Remaining mailbox cleanup will continue automatically; the domain is not yet fully deleted.");
     },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["domains"] }),
     onError: (error) => void alertDialog(error.message),
   });
 
@@ -376,12 +391,17 @@ export default function DomainsPage() {
     setDomainCheck(result.domain);
   };
 
+  const items=data?.domains??[];
+  const stats=domainOverview(items,data?.dns??{});
+  const visible=filterDomains(items,data?.dns??{},search,filter,sort);
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl md:text-3xl font-medium">{t("domains.title")}</h1>
-          <p className="mt-1 text-sm text-neutral-500">
+    <div data-admin-workspace="domains" className="min-w-0 space-y-6 pb-6">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-fg-muted">Transactional email</p><h2 className="mt-1 text-lg font-semibold text-fg">Zoho CPaaS (ZeptoMail)</h2><p className="mt-1 text-sm text-fg-muted">Select Zoho alongside Cloudflare, Resend and Amazon SES for outgoing transactional mail. Incoming mail routing stays unchanged.</p></div><span className="rounded-xl border border-line bg-surface-subtle px-4 py-2 text-sm font-semibold text-fg">Select Zoho in the domain Sending settings below</span></section>
+      <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8">
+        <div className="min-w-0 flex-1">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Globe2 className="h-4 w-4" aria-hidden="true" />Domain infrastructure</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("domains.title")}</h1>
+          <p className="mt-1 text-sm text-fg-muted">
             {platform.runtime === "vercel" && !managesDns
               ? t("domains.addDescriptionServer")
               : managesDns
@@ -396,7 +416,7 @@ export default function DomainsPage() {
               {t("domains.new")}
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>{t("domains.addTitle")}</DialogTitle>
               <DialogDescription>
@@ -419,10 +439,10 @@ export default function DomainsPage() {
                   placeholder="example.com"
                 />
               </div>
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-neutral-50 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-4 py-3">
                 <div>
                   <Label htmlFor="skip-dns">{t("setup.skipDns")}</Label>
-                  <p className="mt-1 text-xs leading-5 text-neutral-500">
+                  <p className="mt-1 text-xs leading-5 text-fg-muted">
                     {skipDns ? t("setup.skipDnsOn") : t("setup.skipDnsHint")}
                   </p>
                 </div>
@@ -437,10 +457,10 @@ export default function DomainsPage() {
               </div>
               {!skipDns && (
                 <>
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-neutral-50 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-4 py-3">
                 <div>
                   <Label htmlFor="receiving-provider">{t("domains.receiveWith")}</Label>
-                  <p className="mt-1 text-xs leading-5 text-neutral-500">
+                  <p className="mt-1 text-xs leading-5 text-fg-muted">
                     {receivingChoice === "cloudflare"
                       ? t(defaultReceivingHint(platform))
                       : receivingChoice === "none"
@@ -452,7 +472,7 @@ export default function DomainsPage() {
                   id="receiving-provider"
                   value={receivingChoice}
                   onChange={(e) => setReceivingProvider(e.target.value as ReceivingProvider)}
-                  containerClassName="h-9 shrink-0 rounded-md bg-white px-0"
+                  containerClassName="h-9 shrink-0 rounded-md bg-surface px-0"
                   className="px-3 text-sm"
                 >
                   {canReceiveByDefault(platform) && (
@@ -463,10 +483,10 @@ export default function DomainsPage() {
                   <option value="none">{t("domains.notSelected")}</option>
                 </Select>
               </div>
-              <div className="flex items-center justify-between gap-4 rounded-xl bg-neutral-50 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-surface-subtle px-4 py-3">
                 <div>
                   <Label htmlFor="sending-provider">{t("domains.sendWith")}</Label>
-                  <p className="mt-1 text-xs leading-5 text-neutral-500">
+                  <p className="mt-1 text-xs leading-5 text-fg-muted">
                     {domainChecking
                       ? t("setup.checkingCloudflare")
                       : sendingChoice === "cloudflare"
@@ -476,12 +496,12 @@ export default function DomainsPage() {
                           : t("domains.providerHintLater")}
                   </p>
                 </div>
-                {domainChecking && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-neutral-500" />}
+                {domainChecking && <LoaderCircle className="h-4 w-4 shrink-0 animate-spin text-fg-muted" />}
                 <Select
                   id="sending-provider"
                   value={sendingChoice}
                   onChange={(e) => setSendingProvider(e.target.value as SendingProvider)}
-                  containerClassName="h-9 shrink-0 rounded-md bg-white px-0"
+                  containerClassName="h-9 shrink-0 rounded-md bg-surface px-0"
                   className="px-3 text-sm"
                 >
                   {canSendByDefault(platform) && (
@@ -489,24 +509,25 @@ export default function DomainsPage() {
                   )}
                   <option value="resend">Resend</option>
                   <option value="ses">Amazon SES</option>
+                  <option value="zoho">Zoho CPaaS (ZeptoMail)</option>
                   <option value="none">{t("domains.notSelected")}</option>
                 </Select>
               </div>
                 </>
               )}
               {managesDns && domainCheck && !skipDns && (
-                <div className="flex items-center gap-3 rounded-xl bg-green-50 px-4 py-3 text-sm text-green-700">
+                <div className="flex items-center gap-3 rounded-xl bg-success-tint px-4 py-3 text-sm text-success">
                   <CheckCircle2 className="h-4 w-4" />
                   {t("setup.domainFound", { zone: domainCheck.zone.name })}
                 </div>
               )}
               {domainCheckError && (
-                <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                <p className="rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger-strong">
                   {domainCheckError}
                 </p>
               )}
               {create.isError && (
-                <div className="space-y-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+                <div className="space-y-3 rounded-xl bg-danger-tint px-4 py-3 text-sm text-danger-strong">
                   <p>{(create.error as Error).message}</p>
                   {managesDns && !isMxConflictError(create.error) && (
                     <div className="space-y-2">
@@ -535,20 +556,22 @@ export default function DomainsPage() {
           </DialogContent>
         </Dialog>
       </div>
-      <section className="space-y-3">
-        {/* <div className="flex items-center justify-between">
-					<span className="text-sm text-neutral-500">{(data?.domains ?? []).length} total</span>
-				</div> */}
-        {isLoading && (
-          <SectionRowSkeleton />
-        )}
-        {!isLoading && (data?.domains ?? []).length === 0 && (
-          <p className="rounded-2xl bg-white px-5 py-4 text-sm text-neutral-500">
-            {t("domains.none")}
-          </p>
-        )}
-        <List>
-          {(data?.domains ?? []).map((d) => {
+      <AdminWorkspaceOverview loading={isLoading} unavailable={isError} metrics={[
+        {label:"Domains",value:stats.total,detail:"Connected identities",icon:Globe2},
+        {label:"Active",value:stats.active,detail:"Registered as active",icon:ShieldCheck},
+        {label:"Sending",value:stats.sending,detail:"Provider selected",icon:Mail},
+        {label:"Needs attention",value:stats.attention,detail:"Known setup issues",icon:AlertTriangle}
+      ]}/>
+      <section className="space-y-4">
+        <div className="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-lg font-semibold tracking-tight text-fg">Domain directory</h2><p className="text-xs text-fg-muted">{isLoading||isError?"Domain records":visible.length+" of "+stats.total+" domains · "+stats.receiving+" receiving providers selected"}</p></div><Button type="button" size="sm" variant="outline" disabled={isFetching} onClick={()=>void refetch()}><RefreshCw className={`h-4 w-4 ${isFetching?"animate-spin":""}`}/>Refresh</Button></div>
+          <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-[12rem] flex-1"><Search className="pointer-events-none absolute start-3 top-3 h-4 w-4 text-fg-muted"/><Input aria-label="Search domains" placeholder="Search domain name" className="ps-9" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+          <Select aria-label="Filter domains" value={filter} onChange={e=>setFilter(e.target.value as DomainFilter)}><option value="all">All domains</option><option value="active">Active</option><option value="attention">Needs attention</option><option value="sending">Sending provider selected</option><option value="receiving">Receiving provider selected</option></Select>
+          <Select aria-label="Sort domains" value={sort} onChange={e=>setSort(e.target.value as DomainSort)}><option value="primary">Primary first</option><option value="name">Name A–Z</option><option value="attention">Needs attention first</option></Select></div>
+        </div>
+        {isLoading?<SectionRowSkeleton/>:isError?<div role="alert" className="rounded-xl border border-danger-line bg-danger-tint p-4 text-sm text-danger-strong">Unable to load domains. <Button type="button" variant="outline" size="sm" onClick={()=>void refetch()}>Retry</Button></div>:visible.length===0?<div className="rounded-2xl border border-dashed border-line bg-surface p-8 text-center"><Globe2 className="mx-auto mb-3 h-8 w-8 text-fg-muted"/><p className="font-medium text-fg">{stats.total===0?t("domains.none"):"No matching domains"}</p><p className="mt-1 text-sm text-fg-muted">{stats.total===0?"Connect a domain to configure mail delivery.":"Try a different search or reset your filters."}</p><Button type="button" variant="outline" className="mt-4" onClick={()=>{if(stats.total===0)setCreateOpen(true);else{setSearch("");setFilter("all");setSort("primary");}}}>{stats.total===0?t("domains.new"):"Reset filters"}</Button></div>:null}
+        {!isLoading&&!isError&&visible.length>0&&<List className="gap-4">
+          {visible.map((d) => {
             const dns = data?.dns?.[d.id];
             return (
               <DomainItemCard
@@ -584,15 +607,15 @@ export default function DomainsPage() {
               />
             );
           })}
-        </List>
+        </List>}
       </section>
       {removeTarget && (
         <RemoveDomainDialog
           key={removeTarget.id}
           domain={removeTarget}
           busy={remove.isPending}
-          onClose={() => setRemoveTarget(null)}
-          onConfirm={(mailboxes) => remove.mutate({ domain: removeTarget, mailboxes })}
+          onClose={() => { if (!remove.isPending) setRemoveTarget(null); }}
+          onConfirm={(mailboxes, confirm) => remove.mutate({ domain: removeTarget, mailboxes, confirm })}
         />
       )}
       <SetPrimaryDialog

@@ -137,11 +137,14 @@ export async function scheduleDomainDeletion(
 	plan: DomainDeletionPlan,
 	actorUserId: string,
 	now = new Date(),
+	immediate = false,
 ): Promise<Date> {
 	if (!plan.force) await assertDomainSchedulable(env, domain);
 	const problem = await findPlanProblem(env, domain, plan);
 	if (problem) throw problem;
-	const deleteAfter = getDomainDeletionDate(now);
+	// An immediate request starts below, not at this timestamp. The short recovery window
+	// keeps the scheduled worker from competing with the initiating request.
+	const deleteAfter = immediate ? new Date(now.getTime() + 5 * 60 * 1000) : getDomainDeletionDate(now);
 	try {
 		// A second request must not push the date back or rewrite a removal in progress.
 		const inserted = await getDb(env)
@@ -154,7 +157,7 @@ export async function scheduleDomainDeletion(
 		if (isMissingTableError(error)) throw new DomainDeletionError(MIGRATION_NEEDED);
 		throw error;
 	}
-	await createAuditLog(env, { actorUserId, action: "domain.delete_scheduled", metadata: { hostname: domain.hostname, deleteAfter: deleteAfter.toISOString(), plan } });
+	await createAuditLog(env, { actorUserId, action: "domain.delete_scheduled", metadata: { hostname: domain.hostname, deleteAfter: deleteAfter.toISOString(), plan, immediate } });
 	return deleteAfter;
 }
 
@@ -249,6 +252,40 @@ async function runDomainDeletion(env: CloudflareEnv, row: typeof domainDeletions
 		await db.delete(mailboxes).where(eq(mailboxes.id, mailbox.id));
 	}
 	await removeDomainForUser(env, domain.userId, domain.id, plan.force ? { confirm: domain.hostname } : undefined);
+}
+
+/** Start the confirmed deletion in this request. Keep a durable recovery record if cleanup
+ * exceeds the bounded request budget or the request is interrupted. Never report deletion
+ * until the domain row is actually gone.
+ */
+export async function removeDomainImmediately(
+	env: CloudflareEnv,
+	domain: DomainRow,
+	plan: DomainDeletionPlan,
+	actorUserId: string,
+	now = new Date(),
+): Promise<{ deleted: boolean; cleanupPending: boolean }> {
+	await scheduleDomainDeletion(env, domain, plan, actorUserId, now, true);
+	const db = getDb(env);
+	const [row] = await db.select().from(domainDeletions).where(eq(domainDeletions.domainId, domain.id)).limit(1);
+	if (!row) throw new DomainDeletionError("Removal record is no longer available; refresh Domains and try again");
+	try {
+		await runDomainDeletion(env, row, now, { batches: BATCHES_PER_RUN });
+		const [remaining] = await db.select({ id: domains.id }).from(domains).where(eq(domains.id, domain.id)).limit(1);
+		if (!remaining) return { deleted: true, cleanupPending: false };
+		// The worker can continue large mailbox cleanup on its next run, with no seven-day wait.
+		await db.update(domainDeletions).set({ deleteAfter: now, error: null }).where(eq(domainDeletions.domainId, domain.id));
+		return { deleted: false, cleanupPending: true };
+	} catch (error) {
+		// Before any claim, release the request so a policy refusal can be corrected or explicitly forced.
+		// Once work started, retain the plan and error for recovery rather than losing partial progress.
+		const removed = await db.delete(domainDeletions).where(and(eq(domainDeletions.domainId, domain.id), isNull(domainDeletions.startedAt))).returning({ domainId: domainDeletions.domainId });
+		if (removed.length === 0) {
+			const message = error instanceof Error ? error.message : "Domain removal failed";
+			await db.update(domainDeletions).set({ deleteAfter: now, error: message.slice(0, 500) }).where(eq(domainDeletions.domainId, domain.id));
+		}
+		throw error;
+	}
 }
 
 /** Carries out the removals whose delay has passed. Runs from the frequent scheduled jobs. */

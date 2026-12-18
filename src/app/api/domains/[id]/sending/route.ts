@@ -17,13 +17,14 @@ import { getAwsConfig } from "@/lib/aws/config";
 import { getSesIdentity } from "@/lib/aws/ses";
 import { removeSesSending } from "@/lib/aws/ses-sending";
 import { getResendDomainStatus, removeResendConfig } from "@/lib/domains/resend-domain";
+import { getZohoDomainStatus } from "@/lib/campaigns/zoho";
 import { setupDomainDnsRecord } from "@/lib/domains/dns-setup";
 import { MxConflictError } from "@/lib/domains/receiving-dns";
 import { mtaStsBlockedResponse } from "@/lib/deliverability/mta-sts-block-response";
 
 type Params = { params: Promise<{ id: string }> };
 
-const schema = z.object({ provider: z.enum(["none", "cloudflare", "resend", "ses"]), replaceMx: z.boolean().optional() });
+const schema = z.object({ provider: z.enum(["none", "cloudflare", "resend", "ses", "zoho"]), replaceMx: z.boolean().optional() });
 
 /**
  * Chooses what sends mail for this domain. Receiving is unaffected, except that
@@ -79,13 +80,14 @@ export async function GET(request: Request, { params }: Params) {
 	const user = await requireUser(env, request);
 	const domain = await getDomainForUser(env, user.id, id);
 	if (!domain) return NextResponse.json({ error: "Not found" }, { status: 404 });
-	const [cloudflare, resendStatus, ses] = await Promise.all([
+	const [cloudflare, resendStatus, ses, zoho] = await Promise.all([
 		findCloudflareSending(env, domain),
 		readProviderState(env, domain, "resend-status", () => getResendDomainStatus(env, domain)),
 		readProviderState(env, domain, "ses-identity", () => sesSendingStatus(env, domain.hostname)),
+		getZohoDomainStatus(env,domain.hostname),
 	]);
 	const resend = resendStatus === null ? null : resendStatus !== "not_registered";
-	return NextResponse.json({ cloudflare: !!cloudflare, resend, resendStatus, ses: ses === null ? null : ses.registered, sesVerified: ses?.verified ?? null }, { headers: { "Cache-Control": "no-store" } });
+	return NextResponse.json({ cloudflare: !!cloudflare, resend, resendStatus, ses: ses === null ? null : ses.registered, sesVerified: ses?.verified ?? null, zohoConfigured: zoho.configured }, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function sesSendingStatus(env: CloudflareEnv, hostname: string) {
@@ -94,7 +96,7 @@ async function sesSendingStatus(env: CloudflareEnv, hostname: string) {
 	try { return await getSesIdentity(config, hostname); } catch { return null; }
 }
 
-const removeSchema = z.object({ target: z.enum(["cloudflare", "resend", "ses"]) });
+const removeSchema = z.object({ target: z.enum(["cloudflare", "resend", "ses", "zoho"]) });
 
 /** Removes the config of a provider this domain is not using. */
 export async function DELETE(request: Request, { params }: Params) {
@@ -113,6 +115,7 @@ export async function DELETE(request: Request, { params }: Params) {
 	try {
 		if (parsed.data.target === "cloudflare") await removeCloudflareSending(env, domain);
 		else if (parsed.data.target === "resend") await removeResendConfig(env, domain);
+		else if(parsed.data.target === "zoho") throw new Error("Disconnect Zoho credentials from the Zoho setup panel");
 		else await removeSesSending(env, domain);
 		return NextResponse.json({ ok: true });
 	} catch (error) {

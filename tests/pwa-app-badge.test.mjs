@@ -93,3 +93,13 @@ test("a visible window skips the notification, the fetch and the badge", async (
 	assert.deepEqual(calls.badge, []);
 	assert.deepEqual(calls.notifications, []);
 });
+
+for(const [target,expected] of [["/calendar","https://mail.example.com/calendar"],["https://mail.example.com.evil.test/","https://mail.example.com/inbox"],["javascript:alert(1)","https://mail.example.com/inbox"],["http://[","https://mail.example.com/inbox"]]){
+ test("notification navigation stays on the application origin: "+target,async()=>{
+  const listeners=new Map(),opened=[];
+  const self={location:{origin:"https://mail.example.com"},addEventListener:(name,fn)=>listeners.set(name,fn),clients:{matchAll:async()=>[{url:"https://mail.example.com.evil.test/",focus:async()=>assert.fail("foreign client"),navigate:async()=>assert.fail("foreign client")}],openWindow:async url=>opened.push(url)}};
+  vm.runInNewContext(source,{self,URL,Promise});
+  let pending;listeners.get("notificationclick")({notification:{close(){},data:{url:target}},waitUntil(p){pending=p;}});await pending;
+  assert.deepEqual(opened,[expected]);
+ });
+}

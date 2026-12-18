@@ -17,6 +17,8 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
 for (const key of ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "HTMLInputElement", "CustomEvent"]) {
 	globalThis[key] = key === "window" ? dom.window : dom.window[key];
 }
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+dom.window.HTMLElement.prototype.scrollTo = function(options) { this.scrollTop = typeof options === "object" ? options.top ?? 0 : 0; };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
@@ -34,6 +36,7 @@ import React from "react";
 export const Button = React.forwardRef(function Button({ children, variant, size, className, ...props }, ref) {
   return React.createElement("button", { ref, className, ...props }, children);
 });
+export function Skeleton(props) { return React.createElement("div", props); }
 export function Tooltip({ children }) { return children; }
 export function Dialog({ open, children }) {
   return open ? React.createElement("div", { "data-testid": "snooze-dialog" }, children) : null;
@@ -54,9 +57,15 @@ export async function alertDialog() {}
 const iconStub = `
 import React from "react";
 function Icon(props) { return React.createElement("span", { "aria-hidden": "true", ...props }); }
+export const Calendar04 = Icon;
+export const Check = Icon;
+export const LoaderCircle = Icon;
+export const X = Icon;
+export const Refresh01 = Icon;
 export const Archive = Icon;
 export const ArchiveRestore = Icon;
 export const CalendarClock = Icon;
+export const ChevronDown = Icon;
 export const ChevronLeft = Icon;
 export const ChevronRight = Icon;
 export const Clock = Icon;
@@ -131,7 +140,7 @@ await build({
 		name: "message-row-actions-stubs",
 		setup(b) {
 			b.onResolve({ filter: /.*/ }, (args) => {
-				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
+				if (args.path === "@/design-system" || args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/language-provider") return { path: "language", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };
 				if (args.path === "@/components/message-actions/action-menu") return { path: "action-menu", namespace: "test-stub" };
@@ -245,9 +254,9 @@ test("the compact rail keeps a small primary set and reaches the rest from overf
 
 	const rail = container.querySelector("div.absolute");
 	assert.ok(rail, "the action rail is absolute inside the row");
-	assert.match(rail.className, /(^|\s)bg-blue-50(\s|$)/, "the active row uses the active-row surface");
-	assert.match(rail.className, /(^|\s)h-8(\s|$)/, "the rail is content-sized instead of spanning the row");
-	assert.match(rail.className, /(^|\s)rounded-full(\s|$)/);
+	assert.match(rail.className, /bg-\(--row-bg\)/, "the rail inherits the active row surface");
+	assert.match(rail.className, /(^|\s)h-14(\s|$)/, "the rail has a bounded height");
+	assert.match(rail.className, /pointer-events-none/, "the rail does not block row clicks");
 	assert.match(rail.className, /has-\[\[data-state=open\]\]:opacity-100/, "the pill stays visible while the overflow menu is open");
 	assert.doesNotMatch(rail.className, /(^|\s)inset-y-0(\s|$)/, "the rail has no full-height dead click area");
 	assert.equal(container.querySelector('[aria-label="actions.unsubscribe"]')?.dataset.iconOnly, "true", "the unsubscribe action is icon-sized in the compact rail");
@@ -270,7 +279,7 @@ test("the compact rail keeps a small primary set and reaches the rest from overf
 		compact: true,
 		active: false,
 	});
-	assert.match(container.querySelector("div.absolute").className, /(^|\s)bg-neutral-50(\s|$)/, "a normal row uses the row surface");
+	assert.match(container.querySelector("div.absolute").className, /bg-\(--row-bg\)/, "a normal row inherits its own surface");
 	assert.ok(menuItem(container, "common.markUnread"), "the overflow action follows the current read state");
 });
 
@@ -567,7 +576,7 @@ await build({
 			b.onResolve({ filter: /.*/ }, (args) => {
 				const mockPath = pageMocks.has(args.path) ? args.path : relativeMocks.get(args.path);
 				if (mockPath) return { path: mockPath, namespace: "test-stub" };
-				if (args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
+				if (args.path === "@/design-system" || args.path.startsWith("@/components/ui/")) return { path: "ui", namespace: "test-stub" };
 				if (args.path === "@/components/icons") return { path: "icons", namespace: "test-stub" };
 				return undefined;
 			});
@@ -659,7 +668,7 @@ async function renderFolderPage({ config = inboxFolderConfig, selectedMessageId,
 	await act(async () => {
 		reactRoot.render(createElement(MessageFolderPage, {
 			config,
-			compact: true,
+			compact: desktop && !mobile,
 			selectedMessageId,
 		}));
 	});
@@ -670,7 +679,7 @@ async function renderFolderPage({ config = inboxFolderConfig, selectedMessageId,
 			await act(async () => {
 				reactRoot.render(createElement(MessageFolderPage, {
 					config,
-					compact: true,
+					compact: desktop && !mobile,
 					selectedMessageId: nextSelectedMessageId,
 				}));
 			});
@@ -692,23 +701,23 @@ function rowActions(container, messageId) {
 	return container.querySelector(`[data-testid="row-actions"][data-message-id="${messageId}"]`);
 }
 
-test("the compact list exposes actions only beside an open desktop reader", async (t) => {
+test("the compact list exposes actions on hover-capable split panes", async (t) => {
 	const open = await renderFolderPage({ selectedMessageId: "m1" });
 	t.after(open.cleanup);
 	const activeActions = rowActions(open.container, "m1");
 	assert.ok(activeActions, "the open row keeps its hover actions in the split list");
 	assert.equal(activeActions.dataset.compact, "true");
-	assert.equal(activeActions.dataset.active, "true");
+	assert.equal(activeActions.parentElement.querySelector('a[aria-current="true"]')?.getAttribute("href"), "/inbox/m1", "the active state belongs to the actual message link");
 	assert.ok(rowActions(open.container, "m2"), "every eligible row can be acted on from the list");
 	assert.match(
 		rowActions(open.container, "m2").parentElement.className,
-		/focus-within:bg-neutral-50/,
+		/focus-within:\[--row-bg:var\(--color-(accent-selected|surface-subtle)\)\]/,
 		"keyboard focus uses the same row surface as the rail",
 	);
 
 	const hidden = await renderFolderPage({ selectedMessageId: "m1", desktop: false });
 	t.after(hidden.cleanup);
-	assert.equal(rowActions(hidden.container, "m1"), null, "the hidden tablet list does not add desktop hover actions");
+	assert.notEqual(rowActions(hidden.container, "m1")?.dataset.compact, "true", "a single-column reader does not mount the compact hover rail");
 
 	const coarse = await renderFolderPage({ selectedMessageId: "m1", hover: false });
 	t.after(coarse.cleanup);

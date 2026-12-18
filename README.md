@@ -1,190 +1,1026 @@
-<img src="public/icon-192.png" alt="Mailflare" width="96" />
 
+<div align="center">
 
-# Mailflare
+<img src="public/mail-brand-artwork.webp" alt="Mail by Shah Dhairya" width="220"/>
 
-A self-hosted alternative to Google Workspace: **custom domain email**, **calendar, Drive, booking** and **built-in AI agents**. For people and teams who want their own mail on Cloudflare, Docker or Vercel.
+# MAIL
 
-**Don't want to manage a deployment?** Try [Mailflare Cloud](https://mailflare.co?ref=github), with high-deliverability email.
+### A smarter way to communicate, organize and collaborate.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/hieunc229/mailflare) 
-<a href="https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhieunc229%2Fmailflare&amp;env=CRON_SECRET&amp;envDescription=See%20docs%2Fdeploy-vercel.md&amp;envLink=https%3A%2F%2Fgithub.com%2Fhieunc229%2Fmailflare%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md" rel="nofollow"><img src="https://camo.githubusercontent.com/ff0e5692ba93a62d065d9523e5a7e15ed5e2e15a2866758b3276a4f7b77eaac6/68747470733a2f2f76657263656c2e636f6d2f627574746f6e" alt="Deploy with Vercel" data-canonical-src="https://vercel.com/button" style="max-width: 100%;height: 39px;"></a>
+**Personal Email & Digital Productivity Workspace**
 
-## Screenshots
+Designed, customized and maintained by  
+**Shah Dhairya Hardikbhai**
 
-<table>
-  <tr>
-    <td align="center"><img src="screenshots/1.png" alt="Inbox" width="320"><br>Inbox</td>
-    <td align="center"><img src="screenshots/2.png" alt="Manage domains" width="320"><br>Domains</td>
-    <td align="center"><img src="screenshots/3.png" alt="Manage inboxes" width="320"><br>Mailboxes</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshots/4.png" alt="Calendar" width="320"><br>Calendar</td>
-    <td align="center"><img src="screenshots/5.png" alt="Booking" width="320"><br>Booking</td>
-    <td align="center"><img src="screenshots/6.png" alt="Drive" width="320"><br>Drive</td>
-  </tr>
-</table>
+<br/>
 
-## Features
+[![Open Mail](https://img.shields.io/badge/OPEN-MAIL-2563EB?style=for-the-badge&logo=maildotru&logoColor=white)](https://mail.shahdhairyah.in)
+[![Portfolio](https://img.shields.io/badge/DEVELOPER-PORTFOLIO-111827?style=for-the-badge&logo=googlechrome&logoColor=white)](https://shahdhairyah.in)
 
-| Feature | What you get |
-| --- | --- |
-| Email | Personal or shared mailboxes on your domain, with access you control. Send and receive with Cloudflare Email, Resend or Amazon SES. |
-| Routing rules | Store, forward, reject or sort incoming mail, including one rule for newsletters and promotions. |
-| Calendar | Repeating events with time zones. Attendees get email invitations. |
-| Booking | A public link so anyone can book a free time on your calendar. |
-| Drive | Store and share files. |
-| AI agents | Search mail, draft replies and manage events. Connect other AI tools over MCP (Model Context Protocol). |
-| Admin | Users, API keys, webhooks, audit logs and backups. |
-| Import | Mail from IMAP, Gmail Takeout, `.eml` and `.mbox`. Calendar events, contacts and Drive files from [Google Takeout](docs/import.md). |
-| Databases | Cloudflare D1 (default), PostgreSQL, MySQL, Turso / libSQL or a SQLite file. Set `DATABASE_URL` to switch. Works with Supabase, Neon, PlanetScale, TiDB and more ([databases](docs/databases.md)). |
-| File storage | Cloudflare R2, Backblaze B2 or AWS S3. |
-| Hosting | Cloudflare Workers, one Docker container, or Vercel. |
+<br/>
 
-Mailflare supports 34 languages: English, Português (Brasil), Português (Portugal), Español, Français, Deutsch, Italiano, Nederlands, Polski, Українська, Русский, Türkçe, 中文（简体）, 日本語, 한국어, Bahasa Indonesia, Bahasa Melayu, Tiếng Việt, ไทย, हिन्दी, বাংলা, मराठी, తెలుగు, தமிழ், ગુજરાતી, ಕನ್ನಡ, മലയാളം, ਪੰਜਾਬੀ, සිංහල, Kiswahili, Hausa, plus العربية, اردو and فارسی (right-to-left).
+![Version](https://img.shields.io/badge/Version-0.5.7-2563EB?style=flat-square)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)
+![Status](https://img.shields.io/badge/Status-Active_Development-success?style=flat-square)
 
-## Cost
+<br/>
 
-You can receive and send mail for free.
+**MAIL · DRIVE · CALENDAR · CONTACTS · INTELLIGENCE**
 
-| Task | Service | Price |
-| --- | --- | --- |
-| Receive | Cloudflare Email Routing | Free |
-| Send | Resend | Free tier: 3,000 emails a month |
-| Send | Amazon SES | Free tier |
-| Send | Cloudflare Email Sending | Needs the $5/month Paid Workers plan |
+[Overview](#overview) •
+[Features](#core-features) •
+[Architecture](#system-architecture) •
+[Security](#security-and-privacy) •
+[Screenshots](#product-screenshots) •
+[Documentation](#documentation) •
+[Developer](#developer)
 
-New Amazon SES accounts start in a sandbox. Ask AWS for production access to lift it. Prices change, so check [Resend](https://resend.com/pricing), [Amazon SES](https://aws.amazon.com/ses/pricing/) and [Cloudflare](https://developers.cloudflare.com/workers/platform/pricing/).
+<br/>
 
-## Deploy to Cloudflare
+<img src="screenshots/1.png" alt="Mail Workspace Interface" width="900"/>
 
-You need:
+</div>
 
-- A Cloudflare account with your domain on it.
-- A [Cloudflare API token](https://github.com/hieunc229/mailflare/issues/24#issuecomment-5523686105) for `CF_TOKEN` (**required**) with these permissions:
-  - All accounts: Email Sending:Edit, DNS Settings:Edit, Email Routing Addresses:Edit
-  - All zones: DNS Settings:Edit, Email Routing Rules:Edit, Zone Settings:Edit, DNS:Edit
+---
 
-Steps:
+## Overview
 
-1. Click **Deploy to Cloudflare** above. Keep the app name `mailflare`, or the app breaks.
-2. Add your `CF_TOKEN` when asked.
-3. Open the app at `/setup` and create your admin account.
-4. Add a domain from the same Cloudflare account.
-5. Create your first mailbox and send it a test message.
+**Mail by Shah Dhairya** is a personalized digital communication and productivity workspace that brings email, file management, scheduling, contact management and intelligent automation into one unified experience.
 
-Details: [Cloudflare guide](docs/deploy-cloudflare.md). Problems: [troubleshooting](docs/troubleshooting.md).
+The platform is designed around a simple philosophy:
 
-## Self-host with Docker
+> Communication should be seamless. Productivity should be effortless. Digital identity should remain under your control.
 
-Runs as one container on any server, with SQLite and local files.
+Instead of switching between multiple applications, users can manage their digital activities through a centralized and carefully designed workspace.
 
-```bash
-git clone https://github.com/hieunc229/mailflare && cd mailflare
-cp .env.docker.example .env.docker
-docker compose up -d --build
+The project combines modern web technologies, flexible architecture, intelligent communication tools and an enterprise-oriented user experience.
+
+It builds upon an existing open-source foundation, with custom development, branding, interface improvements and functional enhancements maintained by Shah Dhairya.
+
+### Official Workspace
+
+| Resource | Information |
+| :--- | :--- |
+| Platform | Mail by Shah Dhairya |
+| Official Website | [mail.shahdhairyah.in](https://mail.shahdhairyah.in) |
+| Developer | Shah Dhairya Hardikbhai |
+| Portfolio | [shahdhairyah.in](https://shahdhairyah.in) |
+| Repository | [Source Code](https://github.com/shahdhairya12/mailflare) |
+| Base Version | 0.5.7 |
+| Category | Communication & Productivity |
+| License | GNU AGPL v3.0 |
+| Project Status | Active Development |
+
+---
+
+## Vision
+
+To create a modern, intelligent and unified digital workspace that combines professional communication, personal productivity, secure information management and automation.
+
+### Mission
+
+- Simplify everyday digital communication.
+- Deliver a professional and intuitive user experience.
+- Integrate essential productivity applications.
+- Enable greater control over digital identity.
+- Provide flexible and secure collaboration.
+- Encourage intelligent workflow automation.
+- Continuously improve accessibility and performance.
+
+---
+
+## The Digital Workspace
+
+<div align="center">
+
+| Module | Purpose |
+| :---: | :--- |
+| **MAIL** | Professional email communication |
+| **DRIVE** | File management and collaboration |
+| **CALENDAR** | Scheduling and event management |
+| **CONTACTS** | Digital address book |
+| **BOOKING** | Appointment scheduling |
+| **AI ASSISTANT** | Intelligent communication assistance |
+| **ADMIN** | Centralized workspace management |
+| **DEVELOPER API** | Integrations and automation |
+
+</div>
+
+---
+
+## Core Features
+
+### 01 — Mail
+
+A comprehensive email experience designed for personal and professional communication.
+
+#### Communication
+
+- Send and receive email messages.
+- Multiple email domains.
+- Personal and shared mailboxes.
+- Rich-text email composer.
+- Conversation-based message organization.
+- Email replies and forwarding.
+- Multiple recipients with CC and BCC.
+- File attachments.
+- Email drafts and templates.
+- Custom email signatures.
+- Email aliases.
+- Catch-all mailbox support.
+- Automatic replies.
+
+#### Intelligent Email Management
+
+- Scheduled email delivery.
+- Undo send.
+- Follow-up reminders.
+- Optional email read receipts.
+- Email snoozing.
+- Advanced email search.
+- Inbox categorization.
+- Promotions classification.
+- Custom folders.
+- Starred messages.
+- Archive management.
+- Spam and trash management.
+- Sender reputation analysis.
+
+#### Professional Experience
+
+- Modern three-pane workspace.
+- Responsive email interface.
+- Keyboard shortcuts.
+- Integrated contact suggestions.
+- Customizable account preferences.
+- Personalized workspace branding.
+
+<div align="center">
+<img src="screenshots/1.png" alt="Professional Email Workspace" width="850"/>
+</div>
+
+---
+
+### 02 — Drive
+
+A centralized digital file management system for organizing, storing and sharing information.
+
+#### File Management
+
+- File and document uploads.
+- Resumable uploads.
+- Folder creation and organization.
+- File renaming.
+- File downloading.
+- File movement and deletion.
+- File previews for supported formats.
+- Storage usage information.
+- Email attachment integration.
+- Shared file management.
+- Trash and recovery.
+- Responsive file workspace.
+- File cards and list-based organization.
+
+#### Sharing and Collaboration
+
+- Share files using email addresses.
+- Share files using generated links.
+- Invite recipients from external email domains.
+- Guest access for supported sharing workflows.
+- Viewer and editor permissions.
+- Permission modification.
+- Access revocation.
+- Invitation email delivery.
+- Sharing management interface.
+
+External sharing is designed to support collaboration beyond the workspace's own email domain.
+
+#### Access Model
+
+| Permission | Description |
+| :--- | :--- |
+| Owner | Manages the file and its permissions |
+| Editor | Performs supported file editing operations |
+| Viewer | Accesses files with viewing permissions |
+| Guest | Receives scoped access through an invitation |
+
+Actual capabilities depend on the assigned permissions and supported file operations.
+
+<div align="center">
+<img src="screenshots/6.png" alt="Digital Drive Workspace" width="850"/>
+</div>
+
+---
+
+### 03 — Calendar
+
+A professional scheduling workspace that helps users manage their time, meetings and important events.
+
+#### Scheduling Features
+
+- Day view.
+- Week view.
+- Month view.
+- Event creation and modification.
+- Event deletion.
+- Recurring events.
+- Event descriptions.
+- Guest invitations.
+- Email notifications.
+- Event reminders.
+- Time zone support.
+- Color-based event organization.
+- Date navigation.
+- Agenda overview.
+- Overlapping event visualization.
+- Responsive calendar interface.
+- Current-time indicator.
+
+#### Collaboration
+
+Calendar integrates communication and scheduling to help users organize meetings, appointments and personal commitments.
+
+<div align="center">
+<img src="screenshots/4.png" alt="Calendar Workspace" width="850"/>
+</div>
+
+---
+
+### 04 — Contacts
+
+A redesigned digital address book that brings personal and professional relationships together.
+
+#### Contact Management
+
+- Create new contacts.
+- Edit existing contacts.
+- Delete contacts.
+- Search contact records.
+- Contact information management.
+- Email address management.
+- Contact import support.
+- Automatic contact collection from communication.
+- Responsive contact cards.
+- Contact filters.
+- Contact summaries.
+- Email composer integration.
+
+The Contacts module is designed to reduce repetitive data entry and improve communication efficiency.
+
+---
+
+### 05 — Booking
+
+An integrated appointment scheduling experience that allows guests to reserve available time slots.
+
+#### Capabilities
+
+- Public booking pages.
+- Availability management.
+- Appointment scheduling.
+- Guest booking without a workspace account.
+- Time zone conversion.
+- Calendar integration.
+- Email-based booking communication.
+
+#### Use Cases
+
+- Professional consultations.
+- Project discussions.
+- Client meetings.
+- Academic meetings.
+- Personal appointments.
+
+<div align="center">
+<img src="screenshots/5.png" alt="Appointment Booking Experience" width="850"/>
+</div>
+
+---
+
+### 06 — Artificial Intelligence
+
+Optional AI-powered communication assistance helps reduce repetitive work and improve productivity.
+
+#### Intelligence Capabilities
+
+- AI-assisted email drafting.
+- Natural language interaction.
+- Email-related assistance.
+- Context-aware communication workflows.
+- Model Context Protocol integration.
+- Permission-based AI tool access.
+- AI-generated draft review.
+- Support for compatible AI providers.
+
+#### Human-Controlled Automation
+
+The AI integration is designed to assist users rather than independently perform unrestricted actions.
+
+Sensitive operations, including MCP-initiated email sending, require appropriate user review and confirmation.
+
+---
+
+### 07 — Administration
+
+A centralized administrative workspace provides control over accounts, domains, mailboxes and platform preferences.
+
+#### Administrative Features
+
+- User management.
+- Account administration.
+- Domain management.
+- Multiple mailbox management.
+- Shared mailbox permissions.
+- Workspace branding.
+- Email routing rules.
+- Domain verification information.
+- DNS health monitoring.
+- Email deliverability management.
+- Audit logs.
+- Security settings.
+- Backup management.
+- Account recovery configuration.
+- Platform configuration management.
+
+<div align="center">
+<img src="screenshots/2.png" alt="Domain Administration" width="850"/>
+
+<br/><br/>
+
+<img src="screenshots/3.png" alt="Mailbox Administration" width="850"/>
+</div>
+
+---
+
+## User Interface and Experience
+
+The workspace follows a modern productivity-oriented design philosophy focused on clarity, usability and consistency.
+
+| Design Principle | Objective |
+| :--- | :--- |
+| Visual Clarity | Reduce unnecessary interface complexity |
+| Responsive Design | Support desktop, tablet and mobile devices |
+| Consistency | Unified components across workspace modules |
+| Accessibility | Improve interaction and readability |
+| Performance | Reduce unnecessary loading and processing |
+| Productivity | Minimize repetitive actions |
+| Personalization | Support individual workspace preferences |
+| Information Hierarchy | Present important information clearly |
+
+### Interface Highlights
+
+- Modern navigation patterns.
+- Responsive layouts.
+- Reusable interface components.
+- Professional typography.
+- Organized dashboard views.
+- Interactive cards and tables.
+- Contextual action menus.
+- Loading and empty states.
+- Feedback notifications.
+- Light and dark appearance support.
+- Module-specific workspace experiences.
+
+---
+
+## System Architecture
+
+The application follows a modular architecture that separates user interfaces, application services, security, business logic and data management.
+
+```mermaid
+flowchart TD
+
+    U["Workspace Users"] --> UI["Unified Web Interface"]
+
+    UI --> MAIL["Mail"]
+    UI --> DRIVE["Drive"]
+    UI --> CAL["Calendar"]
+    UI --> CON["Contacts"]
+    UI --> BOOK["Booking"]
+    UI --> ADMIN["Administration"]
+    UI --> AI["AI Assistant"]
+
+    MAIL --> API["Application API"]
+    DRIVE --> API
+    CAL --> API
+    CON --> API
+    BOOK --> API
+    ADMIN --> API
+    AI --> API
+
+    API --> AUTH["Authentication and Authorization"]
+    AUTH --> CORE["Core Application Services"]
+
+    CORE --> DB[("Database")]
+    CORE --> STORAGE[("File Storage")]
+    CORE --> QUEUE["Background Processing"]
+    CORE --> EVENTS["Realtime Events"]
+    CORE --> MAILSERVICE["Email Services"]
+
+    QUEUE --> NOTIFY["Notifications"]
+    EVENTS --> UI
 ```
 
-Edit `.env.docker` first to set how mail is received and sent. To skip the build, use the prebuilt image: `docker compose -f docker-compose.image.yml up -d`.
+### Architecture Layers
 
-Next: [self-hosting guide](docs/deploy-docker.md).
+| Layer | Responsibility |
+| :--- | :--- |
+| Presentation | User interfaces and interaction |
+| Application | Request handling and workflows |
+| Authentication | Identity and session management |
+| Authorization | Permission and access enforcement |
+| Business Logic | Workspace functionality |
+| Data | Persistent application information |
+| Storage | Attachments and uploaded files |
+| Integration | APIs, protocols and external services |
+| Automation | Background processing and notifications |
 
-## Deploy to Vercel
+---
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhieunc229%2Fmailflare&env=CRON_SECRET&envDescription=See%20docs%2Fdeploy-vercel.md&envLink=https%3A%2F%2Fgithub.com%2Fhieunc229%2Fmailflare%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md)
+## Technology Stack
 
-| Need | Options |
-| --- | --- |
-| Database | A hosted one, such as Turso from the Vercel Marketplace |
-| Storage | Vercel Blob (**must be private**; check the [free limits](docs/deploy-vercel.md#storage)), AWS S3 or Backblaze B2 |
-| Queues | Vercel Queues (beta) |
-| Receiving mail | [Email relay Worker](deploy/cloudflare-email-relay/README.md), Resend or Amazon SES |
+### Frontend
 
-The Hobby plan is for non-commercial use. After deploying, add the database and storage, then start the [five-minute schedule](docs/deploy-vercel.md#five-minute-schedule). Keep the database in the same region as the functions, or [first setup](docs/deploy-vercel.md#first-setup) can take many minutes.
+<div align="center">
 
-Next: [Vercel guide](docs/deploy-vercel.md).
+![Next.js](https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
 
-## Deploy with an AI agent
+</div>
 
-Paste this into an AI agent that has terminal access (Claude Code, Codex, Cursor and similar):
+### Backend and Data
+
+<div align="center">
+
+![Node.js](https://img.shields.io/badge/Node.js-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![Drizzle ORM](https://img.shields.io/badge/Drizzle_ORM-C5F74F?style=for-the-badge&logo=drizzle&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+
+</div>
+
+### Engineering Technologies
+
+| Category | Technology |
+| :--- | :--- |
+| Application Framework | Next.js 16 |
+| Interface Library | React 19 |
+| Programming Language | TypeScript 5 |
+| Styling | Tailwind CSS, Sass |
+| UI Components | Radix UI |
+| State and Data Queries | TanStack Query |
+| Validation | Zod |
+| Database ORM | Drizzle ORM |
+| Date Management | Day.js |
+| Authentication | WebAuthn, Passkeys, TOTP |
+| Email Processing | Postal MIME, Nodemailer |
+| AI Integration | AI SDK, MCP |
+| Realtime Communication | WebSockets |
+| Browser Testing | Playwright |
+| Code Quality | ESLint, TypeScript |
+
+---
+
+## Data Management
+
+The application supports multiple database and storage technologies through its internal service abstractions.
+
+### Supported Database Technologies
+
+- SQLite.
+- PostgreSQL.
+- MySQL.
+- libSQL.
+- Cloudflare D1.
+
+### Information Categories
+
+- User accounts.
+- Authentication sessions.
+- Mailboxes.
+- Email messages.
+- Conversation threads.
+- Contact records.
+- Calendar events.
+- Booking information.
+- Files and folders.
+- File-sharing permissions.
+- Notifications.
+- Audit records.
+- Application preferences.
+
+### Data Management Principles
+
+- Structured information management.
+- Controlled access to user data.
+- Consistent database relationships.
+- Database schema migration support.
+- Backup and recovery capabilities.
+- Separation of file objects and application records.
+
+---
+
+## Security and Privacy
+
+Security is an essential component of the workspace architecture.
+
+### Identity and Authentication
+
+- Passkey authentication.
+- WebAuthn support.
+- Two-step verification.
+- Time-based one-time passwords.
+- Recovery codes.
+- App-specific passwords.
+- Account recovery workflows.
+- Session management.
+- Device authentication support.
+
+### Access Control
+
+- Permission-based mailbox access.
+- Administrative access separation.
+- File-specific sharing permissions.
+- Guest sharing access.
+- Scoped API credentials.
+- Access revocation.
+- Administrative audit records.
+
+### Email Protection
+
+- Spam classification.
+- Bayesian spam learning.
+- Sender reputation analysis.
+- Suspicious attachment checks.
+- Email suppression lists.
+- Bounce and complaint handling.
+- SPF validation information.
+- DKIM validation information.
+- DMARC reporting.
+- MTA-STS support.
+- TLS reporting support.
+- Forwarding-loop protection.
+
+### Application Protection
+
+- Input validation.
+- HTML sanitization.
+- Permission checks.
+- Controlled API access.
+- Signed webhook verification.
+- Dependency security maintenance.
+- Security-oriented development practices.
+
+> [!IMPORTANT]
+> Security features reduce risk but do not guarantee complete protection. Users should enable strong authentication and carefully manage account credentials and sharing permissions.
+
+---
+
+## Email Processing Architecture
+
+### Incoming Communication
+
+```mermaid
+flowchart LR
+
+    A["Incoming Email"] --> B["Routing Rules"]
+    B --> C["Message Storage"]
+    C --> D["Background Processing"]
+    D --> E["Spam Analysis"]
+    E --> F["Conversation Processing"]
+    F --> G["User Mailbox"]
+    G --> H["Notification"]
+```
+
+### Outgoing Communication
+
+```mermaid
+flowchart LR
+
+    A["Email Composer"] --> B["Message Validation"]
+    B --> C["Outbound Queue"]
+    C --> D["Scheduled or Immediate Send"]
+    D --> E["Email Provider"]
+    E --> F["Recipient"]
+```
+
+The communication architecture is designed to support message processing, delivery workflows, retry handling and organized mailbox experiences.
+
+---
+
+## Developer Ecosystem
+
+The platform includes programmable interfaces that enable integration with compatible applications and automation tools.
+
+| Integration | Purpose |
+| :--- | :--- |
+| REST API | Application integration |
+| JMAP | Modern email client communication |
+| CalDAV | Calendar-related interoperability |
+| CardDAV | Contact-related interoperability |
+| MCP | AI tool integration |
+| Webhooks | Event-driven automation |
+| Scoped API Keys | Controlled programmatic access |
+| WebSockets | Realtime communication |
+
+### Automation Opportunities
+
+- Email workflow integration.
+- Notification systems.
+- Automated message categorization.
+- Professional productivity tools.
+- Calendar-based workflows.
+- Customer communication systems.
+- AI-assisted correspondence.
+- External application integrations.
+
+Available operations are governed by authentication, permissions and feature configuration.
+
+---
+
+## Project Structure
 
 ```text
-Install Mailflare for me from https://github.com/hieunc229/mailflare on my Cloudflare account.
-
-1. Read README.md, docs/deploy-cloudflare.md and wrangler.jsonc first.
-2. Ask me for my Cloudflare account ID and two API tokens, using a secret input:
-   a deploy token (for Wrangler) and a runtime token (the Worker secret CF_TOKEN).
-   Never print them, commit them, or pass them as command arguments.
-3. Keep the Worker name exactly "mailflare". Create or reuse the D1 database
-   "mailflare", the R2 bucket "mailflare-raw", and the queues "mailflare-inbound",
-   "mailflare-outbound" and "mailflare-agent".
-4. Install dependencies, run `npm run deploy`, and set CF_TOKEN as a Worker secret.
-   Do not run remote database migrations yourself. The /setup page does that.
-5. Give me the app URL and anything I still need to do. I will open /setup, create
-   the admin account and connect my domain.
+mailflare/
+│
+├── src/
+│   ├── app/
+│   │   ├── (admin)/
+│   │   ├── (auth)/
+│   │   ├── (calendar)/
+│   │   ├── (dashboard)/
+│   │   ├── (drive)/
+│   │   ├── (settings)/
+│   │   ├── api/
+│   │   ├── book/
+│   │   ├── d/
+│   │   ├── jmap/
+│   │   ├── mcp/
+│   │   └── legal/
+│   │
+│   ├── components/
+│   ├── design-system/
+│   ├── hooks/
+│   ├── lib/
+│   └── db/
+│
+├── public/
+├── screenshots/
+├── server/
+├── drizzle/
+├── docs/
+├── tests/
+├── scripts/
+├── changelog/
+├── .github/
+├── package.json
+├── LICENSE
+└── README.md
 ```
 
-Token permissions: [deployment guide](docs/deploy-cloudflare.md#deploy-with-an-ai-coding-agent).
+The modular structure separates interface components, application logic, database definitions, integrations, testing and supporting resources.
 
-## Local development
+---
 
-```bash
-cp .dev.vars.example .dev.vars
-npm install
-npm run db:migrate:local
-npm run dev
-```
+## Engineering Standards
 
-Add your Cloudflare credentials to `.dev.vars`, then open [localhost:3000](http://localhost:3000).
+The project emphasizes maintainability, reliability and continuous technical improvement.
 
-| Command | What it does |
-| --- | --- |
-| `npm run db:seed` | Load sample data (the app must be running) |
-| `npm run build` | Build the Worker |
-| `npm run deploy` | Build and deploy |
-| `npm run lint` | Lint |
+### Development Principles
 
-A schema change needs a migration for each database type. See [migrations](docs/databases.md#migrations).
+- Modular application architecture.
+- Reusable components.
+- Strongly typed application logic.
+- Consistent interface patterns.
+- Separation of responsibilities.
+- Permission-aware functionality.
+- Backward-compatible changes where practical.
+- Database migration consistency.
+- Dependency maintenance.
+- Clear technical documentation.
+
+### Quality Assurance
+
+| Quality Area | Approach |
+| :--- | :--- |
+| Code Quality | Linting and static analysis |
+| Type Safety | TypeScript validation |
+| Functional Reliability | Automated logic tests |
+| User Workflows | End-to-end testing |
+| Database Compatibility | Migration and database checks |
+| Security | Dependency and vulnerability reviews |
+| Interface Quality | Responsive design validation |
+| Regression Prevention | Continuous integration checks |
+
+Passing checks should be verified against the relevant repository commit. The existence of a test suite does not imply that every workflow has passed.
+
+---
+
+## Custom Development and Enhancements
+
+The personalized edition includes development work focused on improving the overall workspace experience.
+
+### Recent Development Focus
+
+- Personal workspace identity and branding.
+- Professional homepage experience.
+- Calendar interface modernization.
+- Improved date navigation.
+- Responsive event editing.
+- Drive workspace modernization.
+- Improved file cards and upload controls.
+- External email sharing invitations.
+- Guest viewer and editor permissions.
+- File-sharing permission management.
+- Sharing invitation regression tests.
+- Contacts workspace redesign.
+- Responsive contact cards and filters.
+- Workspace summary improvements.
+- Localization consistency.
+- Security and dependency maintenance.
+- Build and type-check corrections.
+
+These enhancements reflect ongoing work to improve functionality, usability and maintainability.
+
+---
+
+## Internationalization
+
+The application includes support for approximately 34 interface languages, allowing users from different linguistic backgrounds to interact with the workspace.
+
+The localization architecture is designed to support:
+
+- Translated interface content.
+- Language preferences.
+- Regional formatting.
+- Localized notifications.
+- Consistent translation catalogs.
+- Accessible multilingual experiences.
+
+Translation completeness may vary between features and languages.
+
+---
+
+## Product Screenshots
+
+<div align="center">
+
+### Email Workspace
+
+<img src="screenshots/1.png" width="850" alt="Email Dashboard"/>
+
+### Domain Management
+
+<img src="screenshots/2.png" width="850" alt="Domain Management"/>
+
+### Mailbox Administration
+
+<img src="screenshots/3.png" width="850" alt="Mailbox Management"/>
+
+### Calendar
+
+<img src="screenshots/4.png" width="850" alt="Calendar Interface"/>
+
+### Appointment Booking
+
+<img src="screenshots/5.png" width="850" alt="Booking Interface"/>
+
+### Digital Drive
+
+<img src="screenshots/6.png" width="850" alt="File Management Interface"/>
+
+</div>
+
+> Screenshots are illustrative and may represent earlier interface revisions.
+
+---
+
+## Development Roadmap
+
+The following roadmap represents proposed future improvements, not a guarantee of currently available functionality.
+
+### Phase 01 — Workspace Experience
+
+- [ ] Unified command palette.
+- [ ] Cross-module global search.
+- [ ] Advanced dashboard personalization.
+- [ ] Improved notification center.
+- [ ] Additional accessibility improvements.
+
+### Phase 02 — Intelligent Communication
+
+- [ ] AI-powered inbox summaries.
+- [ ] Intelligent reply recommendations.
+- [ ] Priority-based message classification.
+- [ ] Natural language email search.
+- [ ] Advanced workflow automation.
+
+### Phase 03 — Advanced Drive
+
+- [ ] Expanded file preview support.
+- [ ] File version history.
+- [ ] Advanced sharing analytics.
+- [ ] Improved collaborative file workflows.
+- [ ] Granular sharing restrictions.
+- [ ] Optional link expiration controls.
+
+### Phase 04 — Calendar Intelligence
+
+- [ ] Intelligent meeting suggestions.
+- [ ] Advanced availability analysis.
+- [ ] Calendar productivity insights.
+- [ ] AI-assisted event scheduling.
+- [ ] Improved recurring event management.
+
+### Phase 05 — Professional Contacts
+
+- [ ] Duplicate contact detection.
+- [ ] Contact relationship insights.
+- [ ] Advanced contact segmentation.
+- [ ] Improved import and export workflows.
+- [ ] Unified communication history.
+
+### Phase 06 — Enterprise Management
+
+- [ ] Expanded administrative analytics.
+- [ ] Advanced organizational policies.
+- [ ] Granular administrative permissions.
+- [ ] Enhanced audit reporting.
+- [ ] Improved account activity monitoring.
+
+### Phase 07 — Security and Reliability
+
+- [ ] Advanced session visibility.
+- [ ] Additional security alerts.
+- [ ] Expanded automated security testing.
+- [ ] Improved anomaly detection.
+- [ ] Extended regression test coverage.
+- [ ] Continuous performance optimization.
+
+---
 
 ## Documentation
 
-### Using Mailflare
+| Resource | Description |
+| :--- | :--- |
+| [Email](docs/usage/email.md) | Email functionality |
+| [Drive](docs/usage/drive.md) | File management |
+| [Calendar](docs/usage/calendar.md) | Scheduling |
+| [Contacts](docs/usage/contacts.md) | Contact management |
+| [Booking](docs/usage/booking.md) | Appointment management |
+| [Security](docs/security.md) | Security architecture |
+| [API](docs/api.md) | Developer integrations |
+| [AI and MCP](docs/email-assistant-and-mcp.md) | Intelligent assistance |
+| [Localization](docs/localization.md) | Language support |
+| [Changelog](changelog/) | Version history |
+| [License](LICENSE) | Software licensing |
 
-- [Getting started](docs/usage/getting-started.md)
-- [Writing and sending email](docs/usage/email.md)
-- [Organizing your mail](docs/usage/organize.md)
-- [Contacts](docs/usage/contacts.md)
-- [Calendar](docs/usage/calendar.md)
-- [Booking pages](docs/usage/booking.md)
-- [Drive](docs/usage/drive.md)
-- [Account security](docs/usage/account-security.md)
-- [Mail apps](docs/usage/mail-apps.md)
-- [Managing people and mailboxes](docs/usage/admin-users.md)
-- [Backup and restore](docs/usage/admin-backups.md)
+---
 
-### Setup and reference
+## Developer
 
-- [Deployment and configuration](docs/deployment.md)
-- [Deploying to Cloudflare](docs/deploy-cloudflare.md)
-- [Self-hosting with Docker](docs/deploy-docker.md)
-- [Deploying to Vercel](docs/deploy-vercel.md)
-- [Databases](docs/databases.md)
-- [Sending and receiving providers](docs/providers.md)
-- [Cloudflare mail](docs/provider-cloudflare.md)
-- [Resend](docs/provider-resend.md)
-- [Amazon SES](docs/provider-ses.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Importing from Google Takeout](docs/import.md)
-- [Email assistant and MCP](docs/email-assistant-and-mcp.md)
-- [Spam protection](docs/spam-protection.md)
-- [Promotions and subscriptions](docs/promotions.md)
-- [Bounce and complaint suppression list](docs/deliverability.md)
-- [DMARC aggregate reports](docs/dmarc-reports.md)
-- [MTA-STS and TLS reports](docs/mta-sts.md)
-- [Security notes](docs/security.md)
-- [API and integrations](docs/api.md)
-- [Interface languages](docs/localization.md)
+<div align="center">
+
+# Shah Dhairya Hardikbhai
+
+**Computer Engineering Student | Software Developer**
+
+**Full-Stack Development • AI Automation • Digital Innovation**
+
+<br/>
+
+[![Website](https://img.shields.io/badge/Website-shahdhairyah.in-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white)](https://shahdhairyah.in)
+
+[![GitHub](https://img.shields.io/badge/GitHub-shahdhairyah-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/shahdhairyah)
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Shah_Dhairya-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/shahdhairyah)
+
+[![Instagram](https://img.shields.io/badge/Instagram-aidhairya-E4405F?style=for-the-badge&logo=instagram&logoColor=white)](https://www.instagram.com/aidhairya/)
+
+[![Email](https://img.shields.io/badge/Email-Contact_Developer-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:admin@shahdhairyah.in)
+
+</div>
+
+### About the Developer
+
+Shah Dhairya is a Computer Engineering student and software developer with interests in full-stack application development, artificial intelligence, intelligent automation and digital product innovation.
+
+This workspace reflects his interest in creating personalized, functional and modern digital experiences.
+
+### Development Responsibilities
+
+- Personal product identity.
+- Workspace customization.
+- User interface enhancements.
+- User experience improvements.
+- Feature development.
+- System integration.
+- Code maintenance.
+- Functional improvements.
+- Quality assurance.
+- Technical documentation.
+
+---
+
+## Credits and Acknowledgements
+
+### Personalized Edition
+
+**Customization, development and maintenance:**
+
+**Shah Dhairya Hardikbhai**
+
+### Open-Source Foundation
+
+This project builds upon the Mailflare open-source project.
+
+Acknowledgement and appreciation are extended to the original authors, maintainers, contributors and open-source communities whose work forms the foundation of this software.
+
+Existing copyright notices, contributor credits and applicable licensing requirements remain respected.
+
+### Open-Source Ecosystem
+
+Special appreciation to the communities behind:
+
+- Next.js.
+- React.
+- TypeScript.
+- Tailwind CSS.
+- Drizzle ORM.
+- Radix UI.
+- Node.js.
+- Playwright.
+- AI SDK.
+- Model Context Protocol.
+- All supporting open-source libraries.
+
+---
+
+## Contributing
+
+Suggestions, issue reports and improvements are welcome through the repository.
+
+When reporting a problem, include:
+
+- A clear description of the issue.
+- The affected workspace module.
+- Steps to reproduce the problem.
+- Expected and actual behavior.
+- Relevant screenshots or logs.
+- Browser and device information.
+
+Please avoid including passwords, API credentials, private email messages or other sensitive information in public issue reports.
+
+[Report an Issue](https://github.com/shahdhairya12/mailflare/issues)
+
+---
 
 ## License
 
-See [LICENSE](LICENSE).
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.
+
+The personalized edition and its applicable modifications remain subject to the terms of the original license.
+
+Users may study, modify and redistribute the software in accordance with those terms. Modified versions offered for interaction over a network must provide access to their corresponding source code as required by the license.
+
+See the [LICENSE](LICENSE) file for complete legal information.
+
+---
+
+<div align="center">
+
+<img src="public/mail-brand-icon.webp" alt="Mail by Shah Dhairya" width="85"/>
+
+# One Workspace. Endless Possibilities.
+
+**Communicate Better. Organize Smarter. Work Seamlessly.**
+
+<br/>
+
+### MAIL BY SHAH DHAIRYA
+
+Personalized with purpose.  
+Engineered for productivity.  
+Continuously evolving.
+
+<br/>
+
+[Open Workspace](https://mail.shahdhairyah.in) •
+[Developer Portfolio](https://shahdhairyah.in) •
+[Source Code](https://github.com/shahdhairya12/mailflare)
+
+<br/>
+
+Copyright © 2026 Shah Dhairya — original contributions and customization.
+
+Original software copyrights remain with their respective owners.
+
+**Designed, customized and maintained in India.**
+
+</div>

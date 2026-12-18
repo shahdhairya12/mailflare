@@ -15,10 +15,11 @@ const mocks = {
 	"@/db/schema": "export const domains={}",
 	"@/lib/cloudflare": "export const getEnv=()=>({})",
 	"@/lib/auth/cookies": "export async function requireUser(){return globalThis.__user}",
-	"@/lib/auth/origin": "export const hasValidSessionMutationOrigin=()=>true",
+	"@/lib/auth/origin": "export const hasValidSessionMutationOrigin=()=>globalThis.__validOrigin !== false",
 	"@/lib/deliverability/mta-sts-block-response": "export async function mtaStsBlockedResponse(){return null}",
 	"@/lib/domains/service": "export const dnsSkippedUpdate=()=>({});export const getDomainForUser=async()=>({id:'d1',hostname:'example.com'})",
-	"./deletion": "export class DomainDeletionError extends Error{};export async function scheduleDomainDeletion(env,domain,plan){globalThis.__calls.push(plan);return new Date('2026-01-08T00:00:00.000Z')}",
+	"@/lib/domains/dns-view": "export const getDomainDnsView=async()=>{throw new Error('Unexpected DNS view')};export const isDomainDnsReady=async()=>false;export const markDomainDnsReady=async()=>{}",
+	"./deletion": "export class DomainDeletionError extends Error{};export async function scheduleDomainDeletion(env,domain,plan){globalThis.__calls.push(plan);return new Date('2026-01-08T00:00:00.000Z')};export async function removeDomainImmediately(env,domain,plan){globalThis.__immediateCalls.push(plan);if(globalThis.__immediateError)throw new Error('Cleanup failed');return globalThis.__immediateResult ?? {deleted:true,cleanupPending:false}}",
 };
 const names = Object.keys(mocks).map((name) => name.replace(/[/.-]/g, "\\$&")).join("|");
 await build({
@@ -57,4 +58,35 @@ test("force needs the typed confirmation; the choices and force reach the schedu
 		assert.equal((await del(body)).status, 200);
 		assert.deepEqual(globalThis.__calls, [{ mailboxes: {}, force: false }]);
 	}
+});
+
+test("immediate removal needs confirmation and admin permissions, preserves mailbox choices, and reports real completion", async () => {
+	globalThis.__user = admin;
+	globalThis.__calls = [];
+	globalThis.__immediateCalls = [];
+	assert.equal((await del({ immediate: true })).status, 400);
+	assert.equal((await del({ immediate: true, confirm: "wrong.example" })).status, 400);
+	assert.equal(globalThis.__immediateCalls.length, 0);
+	globalThis.__validOrigin = false;
+	assert.equal((await del({ immediate: true, confirm: "example.com" })).status, 403);
+	globalThis.__validOrigin = true;
+	globalThis.__user = { id: "u2", role: "user", canManageDomains: false };
+	assert.equal((await del({ immediate: true, confirm: "example.com" })).status, 403);
+	globalThis.__user = admin;
+	const mailboxes = { m1: { action: "move", domainId: "d2" } };
+	const complete = await del({ immediate: true, confirm: " EXAMPLE.COM ", mailboxes });
+	assert.equal(complete.status, 200);
+	assert.deepEqual(await complete.json(), { ok: true, deleted: true, cleanupPending: false });
+	assert.deepEqual(globalThis.__immediateCalls, [{ mailboxes, force: false }]);
+	assert.deepEqual(globalThis.__calls, []);
+	globalThis.__immediateResult = { deleted: false, cleanupPending: true };
+	const pending = await del({ immediate: true, confirm: "example.com" });
+	assert.equal(pending.status, 202);
+	assert.deepEqual(await pending.json(), { ok: true, deleted: false, cleanupPending: true });
+	delete globalThis.__immediateResult;
+	globalThis.__immediateError = true;
+	const failed = await del({ immediate: true, confirm: "example.com" });
+	assert.equal(failed.status, 400);
+	assert.equal((await failed.json()).error, "Cleanup failed");
+	delete globalThis.__immediateError;
 });
