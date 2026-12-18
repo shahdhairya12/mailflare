@@ -6,7 +6,7 @@ import { useCurrentUser } from "@/hooks/use-current-user";
 import { CAMPAIGN_FIELDS, CAMPAIGN_MAX_BYTES, SAMPLE_CSV, DEFAULT_SUBJECT, DEFAULT_BODY, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, type CampaignRecipient } from "@/lib/campaigns/csv";
 
 type Mailbox = { id:string; disabled?:boolean; senderAddresses:string[] };
-type Campaign = { id:string; name:string; sender:string; status:string; created_at:number; total:number; pending:number; sending:number; accepted:number; review:number; cancelled:number };
+type Campaign = { provider?:"cloudflare"|"zoho"; id:string; name:string; sender:string; status:string; created_at:number; total:number; pending:number; sending:number; accepted:number; review:number; cancelled:number };
 type Recipient = { email:string; status:string; error:string|null; attempted_at:number|null; message_id:string|null };
 const field="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-fg outline-none focus:ring-2 focus:ring-blue-500/40";
 const card="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6";
@@ -25,6 +25,13 @@ export default function CampaignsPage(){
   const user=useCurrentUser();
   const [mailboxes,setMailboxes]=useState<Mailbox[]>([]);
   const [sender,setSender]=useState("");
+  const [provider,setProvider]=useState<"cloudflare"|"zoho">("cloudflare");
+  const [zoho,setZoho]=useState<{configured:boolean;region:string|null;validatedAt:number|null;encryptionReady:boolean}|null>(null);
+  const [zohoKey,setZohoKey]=useState("");
+  const [zohoRegion,setZohoRegion]=useState("in");
+  const [zohoBusy,setZohoBusy]=useState(false);
+  const [zohoError,setZohoError]=useState("");
+  const [zohoNotice,setZohoNotice]=useState("");
   const [name,setName]=useState("");
   const [subject,setSubject]=useState(DEFAULT_SUBJECT);
   const [body,setBody]=useState(DEFAULT_BODY);
@@ -65,6 +72,25 @@ export default function CampaignsPage(){
     const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},5000);
     return()=>{active=false;window.clearInterval(timer)};
   },[selected,detailPage,user?.role]);
+  useEffect(()=>{
+    setZoho(null);setZohoKey("");setZohoError("");setZohoNotice("");
+    if(!sender||!user?.isPrimaryAdmin)return;
+    let active=true;
+    const [mailboxId,from]=sender.split("|");
+    void api<NonNullable<typeof zoho>>("/api/admin/zoho-campaign?"+new URLSearchParams({mailboxId,from})).then(data=>{if(active){setZoho(data);setZohoRegion(data.region??"in");}}).catch(e=>{if(active)setZohoError(e.message)});
+    return()=>{active=false};
+  },[sender,user?.isPrimaryAdmin]);
+  async function manageZoho(remove=false){
+    if(zohoBusy||!sender)return;
+    const [mailboxId,from]=sender.split("|");
+    if(!window.confirm(remove?"Disconnect Zoho for this sender? Pending Zoho campaigns will stop if they cannot authenticate.":"Send one real connection-test email to "+from+" and save the API key only if Zoho accepts it?"))return;
+    setZohoBusy(true);setZohoError("");setZohoNotice("");
+    try{
+      const data=await api<NonNullable<typeof zoho>>("/api/admin/zoho-campaign",{method:remove?"DELETE":"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({mailboxId,from,region:zohoRegion,apiKey:zohoKey,confirmTest:true})});
+      setZoho(data);setZohoKey("");setZohoNotice(remove?"Zoho disconnected.":"Connection test accepted by Zoho. The token is stored encrypted.");
+      if(remove)setProvider("cloudflare");
+    }catch(e){setZohoError(e instanceof Error?e.message:"Zoho setup failed");}finally{setZohoBusy(false);}
+  }
   async function upload(file:File|undefined){
     setError("");setNotice("");setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setPreviewIndex(0);requestId.current=null;
     if(!file)return;
@@ -86,9 +112,9 @@ export default function CampaignsPage(){
       validateCampaignTemplates(subject,body,rows);
       if(!rows.length||!consent||!sender||!name.trim())throw new Error("Choose a sender, upload recipients and confirm consent.");
       const [mailboxId,from]=sender.split("|");
-      if(!window.confirm("Queue "+rows.length+" individual event emails? Cloudflare sending limits and recipient permissions apply."))return;
+      if(!window.confirm("Queue "+rows.length+" individual event emails? Provider sending limits and recipient permissions apply."))return;
       requestId.current??=crypto.randomUUID();
-      const result=await api<{id:string}>("/api/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId.current,name,mailboxId,from,csv,subject,body,consent})});
+      const result=await api<{id:string}>("/api/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId.current,name,mailboxId,from,csv,subject,body,consent,provider})});
       setNotice("Campaign queued. Background processing has been requested. Watch the campaign history for provider acceptance or errors.");
       setSelected(result.id);setDetailPage(0);setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setName("");requestId.current=null;
       await refresh();
@@ -112,7 +138,7 @@ export default function CampaignsPage(){
     <section className="overflow-hidden rounded-3xl border border-line bg-surface p-5 text-fg shadow-sm sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-secondary">Mail / Campaigns</p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bulk email sender</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-fg-secondary">Create personalized event emails, distribute private entry links and monitor delivery from your mailbox.</p></div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-canvas px-3 py-2 text-xs font-semibold text-fg"><span className="h-2 w-2 rounded-full bg-blue-500"/>Cloudflare Email Sending</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-canvas px-3 py-2 text-xs font-semibold text-fg"><span className="h-2 w-2 rounded-full bg-blue-500"/>{provider==="zoho"?"Zoho CPaaS":"Cloudflare Email Sending"}</span>
       </div>
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="min-w-0 rounded-2xl border border-line bg-canvas p-4"><p className="text-xs text-fg-secondary">Attempts / 24h</p><p className="mt-2 text-xl font-bold tabular-nums text-fg sm:text-2xl">{loading?"—":usage.attemptsLast24Hours.toLocaleString()+" / "+usage.dailyLimit.toLocaleString()}</p><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-blue-500" style={{width:Math.min(100,usage.attemptsLast24Hours/Math.max(1,usage.dailyLimit)*100)+"%"}}/></div></div>
@@ -120,14 +146,28 @@ export default function CampaignsPage(){
         <div className="col-span-2 min-w-0 rounded-2xl border border-line bg-canvas p-4 sm:col-span-1"><p className="text-xs text-fg-secondary">Recent campaigns</p><p className="mt-2 text-xl font-bold tabular-nums text-fg sm:text-2xl">{loading?"—":campaigns.length}</p><p className="mt-2 text-xs text-fg-secondary">{campaigns.filter(c=>c.status==="active").length} active · {campaigns.filter(c=>c.status==="paused").length} paused</p></div>
       </div>
     </section>
-    <div role="note" className="rounded-2xl border border-line bg-surface p-4 text-sm leading-relaxed text-fg-secondary"><p className="font-semibold text-fg">Sending limits and recipient eligibility</p><p className="mt-1">Cloudflare enforces your account’s actual quota and recipient permissions. If your account is restricted to verified recipients, unverified addresses cannot receive mail. This dashboard counts campaign attempts only; other outbound mail may reduce the provider quota. Send only to attendees expecting these messages.</p></div>
+    <div role="note" className="rounded-2xl border border-line bg-surface p-4 text-sm leading-relaxed text-fg-secondary"><p className="font-semibold text-fg">Sending limits and recipient eligibility</p><p className="mt-1">Cloudflare and Zoho enforce their own account limits. Cloudflare may restrict recipients to verified addresses. Zoho is for transactional registration confirmations and private event passes only, not newsletters or promotional campaigns. The workspace shares a 1,000-attempt rolling daily safety budget across providers.</p></div>
     {error&&<div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
     {notice&&<div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
       <section className={card+" space-y-5"}>
         <div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">01 / Setup</p><h2 className="mt-1 text-xl font-semibold">Create campaign</h2></div>
         <label className="block space-y-2 text-sm font-medium">Campaign name<input className={field} maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="Annual event — entry passes" /></label>
-        <label className="block space-y-2 text-sm font-medium">Sender mailbox<select className={field} value={sender} onChange={e=>setSender(e.target.value)}><option value="">Choose sending address</option>{mailboxes.filter(m=>!m.disabled).flatMap(m=>(m.senderAddresses??[]).map(address=><option key={m.id+"|"+address} value={m.id+"|"+address}>{address}</option>))}</select></label>
+        <label className="block space-y-2 text-sm font-medium">Sender mailbox<select className={field} value={sender} disabled={zohoBusy||busy} onChange={e=>{setSender(e.target.value);requestId.current=null;}}><option value="">Choose sending address</option>{mailboxes.filter(m=>!m.disabled).flatMap(m=>(m.senderAddresses??[]).map(address=><option key={m.id+"|"+address} value={m.id+"|"+address}>{address}</option>))}</select></label>
+        <div id="zoho-setup" className="space-y-3 rounded-2xl border border-line bg-canvas p-4">
+          <div><h3 className="font-semibold text-fg">Delivery provider</h3><p className="mt-1 text-xs text-fg-secondary">Choose a transactional provider for this campaign only. Your normal mailbox settings remain unchanged.</p></div>
+          <label className="block space-y-2 text-sm font-medium">Provider<select className={field} value={provider} onChange={e=>{setProvider(e.target.value as "cloudflare"|"zoho");requestId.current=null;}}><option value="cloudflare">Cloudflare Email Sending</option><option value="zoho">Zoho CPaaS (ZeptoMail)</option></select></label>
+          {provider==="zoho"&&<div className="space-y-3 rounded-xl border border-line bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">Zoho connection</strong><span className="text-xs text-fg-secondary">{zoho?.configured?"Test accepted":zoho?"Not connected":"Status unavailable"}</span></div>
+            <p className="text-xs leading-relaxed text-fg-secondary">Verify your sender domain in Zoho, attach it to your Agent, then copy the Email Send Mail token. Select the data center for your Zoho account. <a className="underline" href="https://www.zoho.com/cpaas/help/api/api-authentication.html" target="_blank" rel="noreferrer">Setup guide</a></p>
+            {user.isPrimaryAdmin?<><label className="block space-y-2 text-sm">Data center<select className={field} value={zohoRegion} disabled={zohoBusy} onChange={e=>setZohoRegion(e.target.value)}><option value="in">India</option><option value="com">United States</option><option value="eu">Europe</option><option value="com.au">Australia</option><option value="jp">Japan</option><option value="com.cn">China</option></select></label>
+            <label className="block space-y-2 text-sm">Send Mail API token<input type="password" autoComplete="new-password" className={field} value={zohoKey} disabled={zohoBusy} onChange={e=>setZohoKey(e.target.value)} placeholder={zoho?.configured?"•••••••• (enter to replace)":"Paste API token"} maxLength={2100}/></label>
+            {zoho?.encryptionReady===false&&<p className="text-xs text-fg-secondary">Credential encryption is not configured on the server.</p>}
+            <div className="flex flex-wrap gap-2"><button type="button" className={primary} disabled={zohoBusy||!sender||!zohoKey.trim()||!zoho?.encryptionReady} onClick={()=>void manageZoho()}>{zohoBusy?"Checking…":"Validate & connect"}</button>{zoho?.configured&&<button type="button" className={button} disabled={zohoBusy} onClick={()=>void manageZoho(true)}>Disconnect</button>}</div>
+            {zoho?.validatedAt&&<p className="text-xs text-fg-secondary">Last accepted connection test: {new Date(zoho.validatedAt).toLocaleString()}</p>}</>:<p className="text-xs text-fg-secondary">Ask the primary administrator to connect Zoho for this sender.</p>}
+            {zohoError&&<p role="alert" className="text-sm text-red-600 break-words">{zohoError}</p>}{zohoNotice&&<p role="status" className="text-sm text-fg">{zohoNotice}</p>}
+          </div>}
+        </div>
         <div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Recipient CSV</h3><button type="button" className={button} onClick={download}>Download template</button></div>
           <label className="mt-3 flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed border-blue-400/60 bg-canvas p-6 text-center"><span className="text-sm font-semibold">{filename||"Choose a CSV file"}</span><span className="mt-2 text-xs text-fg-secondary">name, email, pass_url · up to 10,000 rows / 1 MB</span><input type="file" accept=".csv,text/csv" className="mt-4 max-w-full text-xs" onChange={e=>void upload(e.target.files?.[0])}/></label>
           {rows.length>0&&<div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-lg bg-emerald-100 px-3 py-2 font-semibold text-emerald-800">{rows.length.toLocaleString()} unique recipients</span><span className="rounded-lg bg-canvas px-3 py-2">{duplicates} duplicates removed</span></div>}
@@ -137,7 +177,7 @@ export default function CampaignsPage(){
         <label className="block space-y-2 text-sm font-medium">Message<textarea className={field+" min-h-60 resize-y leading-relaxed"} value={body} onChange={e=>setBody(e.target.value)} maxLength={12000}/></label>
         <div className="flex flex-wrap gap-2">{CAMPAIGN_FIELDS.map(f=><button key={f} type="button" className="rounded-lg border border-line bg-canvas px-2 py-1 font-mono text-xs hover:border-blue-400" onClick={()=>setBody(b=>b+" {{"+f+"}}")}>{"{{"+f+"}}"}</button>)}</div>
         <label className="flex items-start gap-3 rounded-xl border border-line bg-canvas p-4 text-sm"><input className="mt-1 h-4 w-4 shrink-0" type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>I confirm that every recipient registered for this event and expects this email. I have reviewed the personalized pass links.</span></label>
-        <button type="button" className={primary+" w-full py-3"} disabled={busy||!rows.length||!consent||!sender||!name.trim()||!!previewError} onClick={()=>void start()}>{busy?"Processing…":"Queue "+rows.length.toLocaleString()+" personalized emails"}</button>
+        <button type="button" className={primary+" w-full py-3"} disabled={busy||zohoBusy||!rows.length||!consent||!sender||!name.trim()||!!previewError||(provider==="zoho"&&user.isPrimaryAdmin&&!zoho?.configured)} onClick={()=>void start()}>{busy?"Processing…":"Queue "+rows.length.toLocaleString()+" personalized emails"}</button>
       </section>
       <section className={card+" min-w-0 space-y-4"}>
         <div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">03 / Review</p><h2 className="mt-1 text-xl font-semibold">Personalized preview</h2><p className="mt-1 text-sm text-fg-secondary">Each recipient receives only their own link, never the entire CSV.</p></div>
@@ -150,7 +190,7 @@ export default function CampaignsPage(){
       </section>
     </div>
     <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">04 / Monitor</p><h2 className="mt-1 text-xl font-semibold">Campaign history</h2></div><button className={button} onClick={()=>void refresh().catch(e=>setError(e.message))}>Refresh</button></div>
-      {loading?<p className="text-sm text-fg-secondary">Loading campaigns…</p>:campaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns yet. Create your first event campaign above.</p>:<div className="space-y-3">{campaigns.map(c=><article key={c.id} className="rounded-2xl border border-line p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-all font-semibold">{c.name}</h3><p className="mt-1 break-all text-xs text-fg-secondary">{c.sender} · {new Date(c.created_at).toLocaleString()}</p></div><Badge status={c.status}/></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-blue-600" style={{width:((c.accepted+c.review+c.cancelled)/Math.max(1,c.total)*100)+"%"}}/></div><p className="mt-2 text-xs text-fg-secondary">{c.total} total · {c.pending} pending · {c.sending} sending · {c.accepted} accepted · {c.review} review · {c.cancelled} cancelled</p><div className="mt-4 flex flex-wrap gap-2"><button className={button} onClick={()=>{setSelected(c.id);setDetailPage(0);setDetails([])}}>View recipients</button>{c.status==="active"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"pause")}>Pause</button>}{c.status==="paused"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"resume")}>Resume</button>}{["active","paused"].includes(c.status)&&<button className={button+" text-red-600"} disabled={busy} onClick={()=>void action(c.id,"cancel")}>Cancel</button>}</div></article>)}</div>}
+      {loading?<p className="text-sm text-fg-secondary">Loading campaigns…</p>:campaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns yet. Create your first event campaign above.</p>:<div className="space-y-3">{campaigns.map(c=><article key={c.id} className="rounded-2xl border border-line p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-all font-semibold">{c.name}</h3><p className="mt-1 break-all text-xs text-fg-secondary">{c.sender} · {c.provider==="zoho"?"Zoho CPaaS":"Cloudflare"} · {new Date(c.created_at).toLocaleString()}</p></div><Badge status={c.status}/></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-blue-600" style={{width:((c.accepted+c.review+c.cancelled)/Math.max(1,c.total)*100)+"%"}}/></div><p className="mt-2 text-xs text-fg-secondary">{c.total} total · {c.pending} pending · {c.sending} sending · {c.accepted} accepted · {c.review} review · {c.cancelled} cancelled</p><div className="mt-4 flex flex-wrap gap-2"><button className={button} onClick={()=>{setSelected(c.id);setDetailPage(0);setDetails([])}}>View recipients</button>{c.status==="active"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"pause")}>Pause</button>}{c.status==="paused"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"resume")}>Resume</button>}{["active","paused"].includes(c.status)&&<button className={button+" text-red-600"} disabled={busy} onClick={()=>void action(c.id,"cancel")}>Cancel</button>}</div></article>)}</div>}
     </section>
     {selected&&<section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Recipients {current?"— "+current.name:""}</h2><button className={button} onClick={()=>setSelected(null)}>Close</button></div><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm"><thead className="bg-canvas"><tr><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Attempt / error</th></tr></thead><tbody>{details.map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.email}</td><td className="p-3"><Badge status={r.status}/></td><td className="max-w-sm break-words p-3 text-xs text-fg-secondary">{r.error??(r.attempted_at?new Date(r.attempted_at).toLocaleString():"—")}</td></tr>)}</tbody></table>{detailLoading&&<p className="p-3 text-sm text-fg-secondary">Loading recipients…</p>}</div><div className="flex items-center justify-between gap-3"><button className={button} disabled={detailPage===0||detailLoading} onClick={()=>setDetailPage(p=>p-1)}>Previous</button><span className="text-sm">Page {detailPage+1}</span><button className={button} disabled={detailLoading||details.length<100||detailPage>=99||(current?((detailPage+1)*100>=current.total):false)} onClick={()=>setDetailPage(p=>p+1)}>Next</button></div></section>}
   </div>;
