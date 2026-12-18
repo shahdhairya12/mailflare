@@ -70,8 +70,85 @@ export function validateCampaignTemplates(subject: string, body: string, recipie
   }
 }
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch] ?? ch));
+
+/**
+ * Email-client compatible event pass. Table-based layout and inline styles work in
+ * Gmail, Outlook and mobile mail apps; no remote assets or JavaScript required.
+ * Every recipient field remains HTML-escaped, including link attributes.
+ */
 export function campaignHtml(body: string, recipient: CampaignRecipient): string {
+  const safe = escapeHtml;
+  const event = recipient.event_name || "Your event";
+  const organizer = recipient.organizer_name || "Event team";
+  const link = safe(recipient.pass_url);
+  const heading = safe(event);
+  const identity = safe(recipient.name);
+  const organizerName = safe(organizer);
+  const metadata = [
+    { label: "DATE", value: recipient.event_date },
+    { label: "TIME", value: recipient.event_time },
+    { label: "VENUE", value: recipient.venue },
+  ].filter(item => !!item.value.trim());
+
+  const metadataHtml = metadata.length
+    ? '<tr><td style="padding:0 32px 24px"><table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #e5eaf1;border-radius:14px;background:#f8fafc"><tr><td style="padding:5px 20px">' +
+      metadata.map(({label,value},index) =>
+        '<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td width="75" valign="top" style="padding:12px 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.2px;color:#64748b">' +
+        label + '</td><td valign="top" style="padding:11px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:600;line-height:1.55;color:#0f172a;overflow-wrap:anywhere">' +
+        safe(value) + '</td></tr></table>' +
+        (index < metadata.length - 1 ? '<div style="height:1px;background:#e5eaf1"></div>' : '')
+      ).join("") +
+      '</td></tr></table></td></tr>'
+    : "";
+
+  // The default text already describes date/time/venue; show those once, in the ticket.
+  // Custom copy is retained and escaped. The private URL lives in one dedicated CTA only.
+  const isDefault = body === DEFAULT_BODY;
   const rendered = renderCampaignTemplate(body, recipient);
-  const safe = rendered.split(recipient.pass_url).map(escapeHtml).join('<a href="' + escapeHtml(recipient.pass_url) + '" style="color:#2455bc;font-weight:600;overflow-wrap:anywhere">Open your entry pass</a>').replace(/\n/g, "<br>");
-  return '<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#182230;line-height:1.65"><div style="border-bottom:2px solid #2455bc;padding-bottom:16px;margin-bottom:24px;font-size:18px;font-weight:700">Event registration</div>' + safe + '<div style="border-top:1px solid #e4e7ec;margin-top:28px;padding-top:12px;font-size:12px;color:#667085">This message contains your personal event pass. Do not forward it.</div></div>';
+  const narrative = isDefault
+    ? 'Hi ' + identity + ',<br><br>Your registration is confirmed. We are looking forward to welcoming you. Your personal entry pass is ready below.'
+    : safe(rendered.split(recipient.pass_url).join("").trim()).replace(/\r\n?|\n/g, "<br>");
+  const message = narrative || 'Your personal entry pass is ready.';
+
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">' +
+    '<title>' + heading + ' — Entry pass</title></head>' +
+    '<body style="margin:0;padding:0;background:#f1f5f9;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">' +
+    '<div style="display:none;font-size:1px;line-height:1px;color:#f1f5f9;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all">' +
+    'Your personal entry pass for ' + heading + ' is ready. Keep it private and bring it to the event.</div>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f1f5f9"><tr><td align="center" style="padding:34px 12px">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;max-width:600px">' +
+    '<tr><td style="padding:0 4px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
+    '<td style="font:800 20px Arial,Helvetica,sans-serif;color:#172554;letter-spacing:-0.8px">ENTRY<span style="color:#2563eb">GO</span><span style="display:inline-block;vertical-align:middle;width:6px;height:6px;margin-left:4px;border-radius:50%;background:#2563eb"></span></td>' +
+    '<td align="right" style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.8px;color:#64748b">DIGITAL EVENT ACCESS</td>' +
+    '</tr></table></td></tr>' +
+    '<tr><td style="border:1px solid #dde5f0;border-radius:22px;background:#ffffff;overflow:hidden">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0">' +
+    '<tr><td style="background:#142452;padding:29px 32px 33px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>' +
+    '<span style="display:inline-block;padding:7px 12px;border:1px solid #6479b4;border-radius:30px;font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.5px;color:#dbeafe">REGISTRATION CONFIRMED</span>' +
+    '</td><td align="right" style="font:700 12px Arial,Helvetica,sans-serif;color:#a5b4fc">● CONFIRMED</td></tr></table>' +
+    '<div style="padding-top:24px;font:700 12px Arial,Helvetica,sans-serif;letter-spacing:2px;color:#a5b4fc">YOU’RE ON THE LIST</div>' +
+    '<h1 style="margin:9px 0 0;font:800 30px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-0.7px;color:#ffffff;overflow-wrap:anywhere">' + heading + '</h1>' +
+    '<p style="margin:14px 0 0;font:400 14px/1.65 Arial,Helvetica,sans-serif;color:#dbeafe">Your registration is complete. Here’s everything you need to attend.</p>' +
+    '</td></tr>' +
+    '<tr><td style="padding:28px 32px 23px"><p style="margin:0;font:400 14px/1.8 Arial,Helvetica,sans-serif;color:#334155;overflow-wrap:anywhere">' + message + '</p></td></tr>' +
+    metadataHtml +
+    '<tr><td style="padding:0 32px 30px">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px dashed #b8c8e8;border-radius:16px;background:#f4f7ff"><tr><td align="center" style="padding:23px 18px 25px">' +
+    '<p style="margin:0 0 7px;font:700 10px Arial,Helvetica,sans-serif;letter-spacing:2px;color:#4f62a2">YOUR PERSONAL ENTRY PASS</p>' +
+    '<p style="margin:0 0 20px;font:700 19px/1.3 Arial,Helvetica,sans-serif;color:#1e293b;overflow-wrap:anywhere">' + identity + '</p>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#2563eb" style="border-radius:10px;background:#2563eb">' +
+    '<a href="' + link + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 30px;border-radius:10px;font:700 14px Arial,Helvetica,sans-serif;text-decoration:none;color:#ffffff;background:#2563eb">View my entry pass &nbsp;→</a>' +
+    '</td></tr></table>' +
+    '<p style="margin:16px 0 0;font:400 11px/1.6 Arial,Helvetica,sans-serif;color:#64748b">Present your pass at the entrance. This link is unique to you.</p>' +
+    '</td></tr></table></td></tr>' +
+    '<tr><td style="padding:19px 32px;border-top:1px solid #e5eaf1;background:#f8fafc">' +
+    '<p style="margin:0;font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#334155">Organized by ' + organizerName + '</p>' +
+    '<p style="margin:6px 0 0;font:400 11px/1.65 Arial,Helvetica,sans-serif;color:#64748b">Keep this pass link private. If you did not register, please contact the organizer.</p>' +
+    '</td></tr></table></td></tr>' +
+    '<tr><td align="center" style="padding:20px 8px 0">' +
+    '<p style="margin:0;font:600 11px/1.7 Arial,Helvetica,sans-serif;color:#64748b">Pass delivery powered by <span style="color:#2563eb">EntryGo</span> · Managed by shahdhairyah.in</p>' +
+    '<p style="margin:6px 0 0;font:400 10px/1.6 Arial,Helvetica,sans-serif;color:#94a3b8">Automated event confirmation · Please do not share your private pass.</p>' +
+    '</td></tr></table></td></tr></table></body></html>';
 }
