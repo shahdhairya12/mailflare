@@ -35,7 +35,7 @@ export async function sendZohoTransactional(input:{region:ZohoRegion;token:strin
   let response:Response;
   try {
     response=await fetch("https://cpaas.zoho."+input.region+"/v1.1/email",{
-      method:"POST",redirect:"error",signal:AbortSignal.timeout(20000),
+      method:"POST",redirect:"manual",signal:AbortSignal.timeout(20000),
       headers:{"Authorization":"Zoho-enczapikey "+normalizeZohoToken(input.token),"Content-Type":"application/json","Accept":"application/json"},
       body:JSON.stringify({from:{address:input.from},to:(Array.isArray(input.to)?input.to:[input.to]).map(address=>({email_address:{address}})),...(input.cc?.length?{cc:input.cc.map(address=>({email_address:{address}}))}:{}),...(input.bcc?.length?{bcc:input.bcc.map(address=>({email_address:{address}}))}:{}),subject:input.subject,textbody:input.text,htmlbody:input.html,client_reference:input.reference,track_opens:false,track_clicks:false})
     });
