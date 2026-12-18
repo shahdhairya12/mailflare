@@ -108,3 +108,17 @@ test("EntryGo official footer appears in HTML and plain-text emails",()=>{
   assert.match(text,/This is an automated registration confirmation email\. Please retain it for future reference\./);
   assert.equal(text.split("https://entrygo.live/pass/a").length-1,1);
 });
+
+test("EntryGo digital access design keeps clear registration and check-in journey",()=>{
+  const [recipient]=mod.parseCampaignCsv("name,email,pass_url,event_name\nExample,example@example.com,https://entrygo.live/p/unique-001,Launch Day").recipients;
+  const html=mod.campaignHtml(mod.DEFAULT_BODY,recipient);
+  assert.match(html,/ACCESS GRANTED · ENTRYGO/);
+  assert.match(html,/01<\/span> REGISTERED/);
+  assert.match(html,/02<\/span> PASS READY/);
+  assert.match(html,/03<\/span> CHECK IN/);
+  assert.match(html,/ENTRYGO · YOUR DIGITAL PASS/);
+  assert.match(html,/href="https:\/\/entrygo\.live"/);
+  assert.match(html,/href="https:\/\/entrygo\.live\/p\/unique-001"/);
+  assert.equal(html.split('href="https://entrygo.live/p/unique-001"').length-1,1);
+  assert.doesNotMatch(html,/<script/i);
+});
