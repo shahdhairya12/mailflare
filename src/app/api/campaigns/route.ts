@@ -2,17 +2,19 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getEnv } from "@/lib/cloudflare";
 import { requireSessionUser } from "@/lib/api/auth";
+import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
 import { listCampaigns, campaignDetails, createCampaign, changeCampaign } from "@/lib/campaigns/service";
 
-const createSchema=z.object({id:z.string().uuid(),name:z.string().min(1).max(120),mailboxId:z.string().min(1).max(200),from:z.string().email().max(254),csv:z.string().min(1),subject:z.string().min(1).max(998),body:z.string().min(1).max(12000),consent:z.literal(true)});
+const createSchema=z.object({id:z.string().uuid(),name:z.string().min(1).max(120),mailboxId:z.string().min(1).max(200),from:z.string().email().max(254),csv:z.string().min(1),subject:z.string().min(1).max(998),body:z.string().min(1).max(12000),consent:z.literal(true),provider:z.enum(["cloudflare","zoho"]).optional()});
 const actionSchema=z.object({id:z.string().uuid(),action:z.enum(["pause","resume","cancel"])});
 const fail=(error:unknown,status=400)=>NextResponse.json({error:error instanceof Error?error.message:"Campaign request failed"},{status});
 async function authorize(request:Request){
   const env=getEnv();
   const auth=await requireSessionUser(env,request);
   if(auth.error) return {env,user:null,error:auth.error};
+  if(request.method!=="GET"&&!hasValidSessionMutationOrigin(request))return {env,user:null,error:NextResponse.json({error:"Invalid origin"},{status:403})};
   if(auth.user.role!=="admin") return {env,user:null,error:NextResponse.json({error:"Bulk campaigns are available to administrators only"},{status:403})};
   return {env,user:auth.user,error:null};
 }
