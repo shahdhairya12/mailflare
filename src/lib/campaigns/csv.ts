@@ -69,6 +69,13 @@ export function validateCampaignTemplates(subject: string, body: string, recipie
     renderCampaignTemplate(body, recipient);
   }
 }
+export const CAMPAIGN_BRAND_FOOTER = "EntryGo | Smarter Access. Seamless Experiences.\nDigital Pass System powered by entrygo.live\nEvent Technology managed by shahdhairyah.in\nThis is an automated registration confirmation email. Please retain it for future reference.";
+
+export function campaignText(body: string, recipient: CampaignRecipient): string {
+  const rendered=renderCampaignTemplate(body,recipient).trim();
+  return rendered+"\n\n────────────────────────\n"+CAMPAIGN_BRAND_FOOTER;
+}
+
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch] ?? ch));
 
 /**
@@ -147,8 +154,15 @@ export function campaignHtml(body: string, recipient: CampaignRecipient): string
     '<p style="margin:0;font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#334155">Organized by ' + organizerName + '</p>' +
     '<p style="margin:6px 0 0;font:400 11px/1.65 Arial,Helvetica,sans-serif;color:#64748b">Keep this pass link private. If you did not register, please contact the organizer.</p>' +
     '</td></tr></table></td></tr>' +
-    '<tr><td align="center" style="padding:20px 8px 0">' +
-    '<p style="margin:0;font:600 11px/1.7 Arial,Helvetica,sans-serif;color:#64748b">Pass delivery powered by <span style="color:#2563eb">EntryGo</span> · Managed by shahdhairyah.in</p>' +
-    '<p style="margin:6px 0 0;font:400 10px/1.6 Arial,Helvetica,sans-serif;color:#94a3b8">Automated event confirmation · Please do not share your private pass.</p>' +
+    '<tr><td style="padding:24px 22px 0">' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#172554;border-radius:16px"><tr><td align="center" style="padding:25px 16px 23px">' +
+    '<p style="margin:0;font:800 19px/1.35 Arial,Helvetica,sans-serif;letter-spacing:-0.35px;color:#ffffff">EntryGo <span style="color:#93c5fd">|</span> Smarter Access. Seamless Experiences.</p>' +
+    '<div style="height:2px;width:46px;background:#60a5fa;margin:18px auto"></div>' +
+    '<p style="margin:0;font:500 12px/1.8 Arial,Helvetica,sans-serif;color:#dbeafe">Digital Pass System powered by <a href="https://entrygo.live" style="color:#ffffff;font-weight:700;text-decoration:none">entrygo.live</a></p>' +
+    '<p style="margin:3px 0 0;font:500 12px/1.8 Arial,Helvetica,sans-serif;color:#dbeafe">Event Technology managed by <a href="https://shahdhairyah.in" style="color:#ffffff;font-weight:700;text-decoration:none">shahdhairyah.in</a></p>' +
+    '</td></tr></table></td></tr>' +
+    '<tr><td align="center" style="padding:17px 22px 0">' +
+    '<p style="margin:0;max-width:500px;font:400 11px/1.7 Arial,Helvetica,sans-serif;color:#64748b">This is an automated registration confirmation email. Please retain it for future reference.</p>' +
+    '<p style="margin:8px 0 0;font:400 10px/1.5 Arial,Helvetica,sans-serif;color:#94a3b8">Your entry pass is personal and should not be shared.</p>' +
     '</td></tr></table></td></tr></table></body></html>';
 }
