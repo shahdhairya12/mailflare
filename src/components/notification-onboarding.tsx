@@ -14,6 +14,7 @@ export function NotificationOnboarding() {
 	const dialog = useRef<HTMLDialogElement>(null);
 	const generation = useRef(0);
 	const installing = useRef(false);
+	const lastVerified = useRef(0);
 	const [state, setState] = useState<PushState | null>(null);
 	const [open, setOpen] = useState(false);
 	const [busy, setBusy] = useState(false);
@@ -24,8 +25,9 @@ export function NotificationOnboarding() {
 		const display = window.matchMedia("(display-mode: standalone)");
 		let installedDuringVisit = false;
 		let disposed = false;
-		async function check() {
-			if (installing.current) return;
+		async function check(force = false) {
+			if (installing.current || navigator.onLine === false || document.visibilityState !== "visible") return;
+			if (!force && Date.now() - lastVerified.current < 120_000) return;
 			const run = ++generation.current;
 			const installed = display.matches || installedDuringVisit || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
 			if (!installed || !browserSupportsPush() || isPushExplicitlyDisabled()) { setOpen(false); return; }
@@ -36,6 +38,7 @@ export function NotificationOnboarding() {
 			try {
 				const next = await getPushState();
 				if (disposed || run !== generation.current) return;
+				lastVerified.current = Date.now();
 				setState(next);
 				setDone(false);
 				setError(null);
@@ -47,13 +50,15 @@ export function NotificationOnboarding() {
 				setOpen(true);
 			}
 		}
-		function onInstalled() { installedDuringVisit = true; void check(); }
-		function onSession() { generation.current++; setOpen(false); setDone(false); void check(); }
+		function onInstalled() { installedDuringVisit = true; void check(true); }
+		function onSession() { lastVerified.current=0; generation.current++; setOpen(false); setDone(false); void check(true); }
 		function onVisible() { if (document.visibilityState === "visible") void check(); }
+		function onPreference() { lastVerified.current=0; void check(true); }
 		void check();
 		window.addEventListener("appinstalled", onInstalled);
 		window.addEventListener(AUTH_SESSION_CHANGED_EVENT, onSession);
-		window.addEventListener(PUSH_PREFERENCE_CHANGED_EVENT, onVisible);
+		window.addEventListener(PUSH_PREFERENCE_CHANGED_EVENT, onPreference);
+		window.addEventListener("online", onVisible);
 		display.addEventListener("change", onVisible);
 		document.addEventListener("visibilitychange", onVisible);
 		return () => {
@@ -61,7 +66,8 @@ export function NotificationOnboarding() {
 			generation.current++;
 			window.removeEventListener("appinstalled", onInstalled);
 			window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, onSession);
-			window.removeEventListener(PUSH_PREFERENCE_CHANGED_EVENT, onVisible);
+			window.removeEventListener(PUSH_PREFERENCE_CHANGED_EVENT, onPreference);
+			window.removeEventListener("online", onVisible);
 			display.removeEventListener("change", onVisible);
 			document.removeEventListener("visibilitychange", onVisible);
 		};
@@ -90,6 +96,7 @@ export function NotificationOnboarding() {
 			const next = await getPushState();
 			if (run !== generation.current) return;
 			if (!next.subscribed) throw new Error("Notification registration did not complete. Please try again.");
+			lastVerified.current=Date.now();
 			setState(next);
 			setDone(true);
 		} catch (cause) {
