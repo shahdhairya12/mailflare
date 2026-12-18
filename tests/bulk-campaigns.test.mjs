@@ -44,12 +44,22 @@ test("D1 schema and actual atomic claim SQL enforce one in-flight recipient and 
     const claim=service.match(/db\.prepare\("(UPDATE mail_campaign_recipients SET status='sending'[^"]+RETURNING \*)"\)/)?.[1];
     assert.ok(insert);assert.ok(claim);
     db.prepare(insert).run("c","c",JSON.stringify(data.recipients));
-    assert.equal(db.prepare(claim).get(1000,0,1).email,"a@example.com");
-    assert.equal(db.prepare(claim).get(1000,0,1000),undefined);
+    assert.equal(db.prepare(claim).get(1000,"c",0,1).email,"a@example.com");
+    assert.equal(db.prepare(claim).get(1000,"c",0,1000),undefined);
+    assert.equal(db.prepare(claim).get(1000,"other",0,1000),undefined);
     db.exec("UPDATE mail_campaign_recipients SET status='accepted' WHERE status='sending'");
-    assert.equal(db.prepare(claim).get(2000,0,1),undefined);
-    assert.equal(db.prepare(claim).get(2000,0,2).email,"b@example.com");
+    assert.equal(db.prepare(claim).get(2000,"c",0,1),undefined);
+    assert.equal(db.prepare(claim).get(2000,"c",0,2).email,"b@example.com");
     db.exec("UPDATE mail_campaign_recipients SET status='review' WHERE status='sending'");
-    assert.equal(db.prepare(claim).get(3000,0,1000),undefined);
+    assert.equal(db.prepare(claim).get(3000,"c",0,1000),undefined);
   }finally{db.close();}
+});
+
+test("campaign queue wakes on creation and resume, with scheduled recovery",()=>{
+  const service=readFileSync("src/lib/campaigns/service.ts","utf8");
+  const worker=readFileSync("worker.ts","utf8");
+  assert.match(service,/await wakeCampaign\(env, input\.id\)/);
+  assert.match(service,/if\(action==="resume"\) await wakeCampaign\(env, id\)/);
+  assert.match(service,/if\(next\) await wakeCampaign\(env,c\.id\)/);
+  assert.match(worker,/await processCampaignQueue\(env,/);
 });
