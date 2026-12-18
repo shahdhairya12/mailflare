@@ -75,7 +75,7 @@ test("premium attendee email includes personalized entry CTA and accessible tick
   assert.match(html,/View my entry pass/);
   assert.match(html,/href="https:\/\/entrygo\.live\/p\/abc123"/);
   assert.equal(html.split('href="https://entrygo.live/p/abc123"').length-1,1);
-  assert.match(html,/Managed by shahdhairyah\.in/);
+  assert.match(html,/Event Technology managed by/);
   assert.match(html,/role="presentation"/);
   assert.doesNotMatch(html,/<script|<img/i);
 });
