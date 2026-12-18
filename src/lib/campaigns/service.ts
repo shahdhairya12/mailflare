@@ -8,7 +8,7 @@ import { getAuthorizedSenderAddress } from "@/lib/email/sender";
 import { getOutboundProviderConfig } from "@/lib/email/outbound-provider";
 import { loadZoho,sendZohoTransactional } from "./zoho";
 import { assertNoSuppressedRecipients } from "@/lib/deliverability/suppression";
-import { CAMPAIGN_DAILY_LIMIT, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, campaignHtml, type CampaignRecipient } from "./csv";
+import { CAMPAIGN_DAILY_LIMIT, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, campaignHtml, campaignText, type CampaignRecipient } from "./csv";
 
 export function campaignDatabase(env: CloudflareEnv): D1Database {
   if (isOffWorkers(env) || getDatabaseConfig(env).driver !== "d1") throw new Error("Bulk campaigns currently require Cloudflare Workers and D1");
@@ -99,7 +99,7 @@ export async function processCampaignQueue(env:CloudflareEnv,campaignId:string) 
       const sender=await getAuthorizedSenderAddress(env,{userId:c.user_id,mailboxId:c.mailbox_id,from:c.sender});
       const recipient=JSON.parse(row.fields) as CampaignRecipient;
       const provider=await db.prepare("SELECT provider FROM campaign_delivery_providers WHERE campaign_id=?").bind(c.id).first<{provider:string}>();
-      const content={subject:renderCampaignTemplate(c.subject,recipient),text:renderCampaignTemplate(c.body,recipient),html:campaignHtml(c.body,recipient)};
+      const content={subject:renderCampaignTemplate(c.subject,recipient),text:campaignText(c.body,recipient),html:campaignHtml(c.body,recipient)};
       let result:{messageId:string};
       if(provider?.provider==="zoho"){
         await assertNoSuppressedRecipients(env,sender.fromAddr,[recipient.email]);
