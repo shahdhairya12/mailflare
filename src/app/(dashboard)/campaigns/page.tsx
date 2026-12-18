@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { CAMPAIGN_FIELDS, CAMPAIGN_MAX_BYTES, SAMPLE_CSV, DEFAULT_SUBJECT, DEFAULT_BODY, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, type CampaignRecipient } from "@/lib/campaigns/csv";
+import { CAMPAIGN_FIELDS, CAMPAIGN_MAX_BYTES, SAMPLE_CSV, DEFAULT_SUBJECT, DEFAULT_BODY, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, campaignHtml, type CampaignRecipient } from "@/lib/campaigns/csv";
 
 type Mailbox = { id:string; disabled?:boolean; senderAddresses:string[] };
 type Campaign = { provider?:"cloudflare"|"zoho"; id:string; name:string; sender:string; status:string; created_at:number; total:number; pending:number; sending:number; accepted:number; review:number; cancelled:number };
@@ -40,6 +40,7 @@ export default function CampaignsPage(){
   const [rows,setRows]=useState<CampaignRecipient[]>([]);
   const [duplicates,setDuplicates]=useState(0);
   const [previewIndex,setPreviewIndex]=useState(0);
+  const [previewMode,setPreviewMode]=useState<"design"|"text">("design");
   const [consent,setConsent]=useState(false);
   const [campaigns,setCampaigns]=useState<Campaign[]>([]);
   const [usage,setUsage]=useState({dailyLimit:1000,attemptsLast24Hours:0});
@@ -183,7 +184,7 @@ export default function CampaignsPage(){
         <div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">03 / Review</p><h2 className="mt-1 text-xl font-semibold">Personalized preview</h2><p className="mt-1 text-sm text-fg-secondary">Each recipient receives only their own link, never the entire CSV.</p></div>
         {!rows.length?<div className="rounded-2xl border border-dashed border-line p-10 text-center text-sm text-fg-secondary">Upload your recipient CSV to preview the email.</div>:<>
           <div className="flex flex-wrap items-center justify-between gap-2"><button className={button} disabled={previewIndex===0} onClick={()=>setPreviewIndex(i=>i-1)}>Previous</button><span className="text-sm text-fg-secondary">{previewIndex+1} / {rows.length}</span><button className={button} disabled={previewIndex>=rows.length-1} onClick={()=>setPreviewIndex(i=>i+1)}>Next</button></div>
-          <div className="overflow-hidden rounded-2xl border border-line"><div className="border-b border-line bg-canvas p-4 text-sm"><p className="break-all text-fg-secondary">To: {rows[previewIndex]?.email}</p><p className="mt-2 break-words font-semibold">{previewSubject}</p></div><div className="whitespace-pre-wrap break-words p-5 text-sm leading-relaxed">{previewError||previewBody}</div></div>
+          <div className="overflow-hidden rounded-2xl border border-line"><div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-canvas p-4 text-sm"><div className="min-w-0"><p className="break-all text-fg-secondary">To: {rows[previewIndex]?.email}</p><p className="mt-2 break-words font-semibold">{previewSubject}</p></div><div className="flex shrink-0 gap-1 rounded-lg border border-line bg-surface p-1"><button type="button" aria-pressed={previewMode==="design"} className={"rounded-md px-2 py-1 text-xs "+(previewMode==="design"?"bg-blue-600 text-white":"text-fg")} onClick={()=>setPreviewMode("design")}>Email design</button><button type="button" aria-pressed={previewMode==="text"} className={"rounded-md px-2 py-1 text-xs "+(previewMode==="text"?"bg-blue-600 text-white":"text-fg")} onClick={()=>setPreviewMode("text")}>Plain text</button></div></div>{previewError?<p role="alert" className="p-5 text-sm text-red-600">{previewError}</p>:previewMode==="design"?<iframe title="Personalized email design preview" sandbox="" referrerPolicy="no-referrer" loading="lazy" className="h-[630px] w-full bg-[#f1f5f9]" srcDoc={campaignHtml(body,rows[previewIndex]??rows[0])}/>:<div className="whitespace-pre-wrap break-words p-5 text-sm leading-relaxed">{previewBody}</div>}</div>
           <h3 className="text-sm font-semibold">Recipient sample</h3><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-xs"><thead className="bg-canvas"><tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Link</th></tr></thead><tbody>{rows.slice(0,10).map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.name}</td><td className="p-3">{r.email}</td><td className="p-3 text-emerald-600">Valid HTTPS</td></tr>)}</tbody></table></div>
         </>}
         <div className="rounded-2xl bg-canvas p-4 text-sm leading-relaxed text-fg-secondary"><strong className="text-fg">Delivery behavior</strong><p className="mt-2">Campaigns start through the outbound queue and continue independently of this page. Sending speed depends on provider limits and worker capacity. Provider acceptance does not guarantee inbox delivery. Failed or uncertain attempts require review; they are never automatically resent.</p></div>
