@@ -91,3 +91,20 @@ test("email HTML escapes custom fields and preserves custom copy without duplica
   assert.equal(html.split("https://entrygo.live/pass/a").length-1,1);
   assert.doesNotMatch(html,/<script>/);
 });
+
+test("EntryGo official footer appears in HTML and plain-text emails",()=>{
+  const [recipient]=mod.parseCampaignCsv("name,email,pass_url,event_name\nDhairya,dhairya@example.com,https://entrygo.live/pass/a,Demo Event").recipients;
+  const html=mod.campaignHtml(mod.DEFAULT_BODY,recipient);
+  const text=mod.campaignText(mod.DEFAULT_BODY,recipient);
+  assert.match(html,/EntryGo <span[^>]*>\|<\/span> Smarter Access\. Seamless Experiences\./);
+  assert.match(html,/Digital Pass System powered by/);
+  assert.match(html,/href="https:\/\/entrygo\.live"/);
+  assert.match(html,/Event Technology managed by/);
+  assert.match(html,/href="https:\/\/shahdhairyah\.in"/);
+  assert.match(html,/This is an automated registration confirmation email\. Please retain it for future reference\./);
+  assert.match(text,/EntryGo \| Smarter Access\. Seamless Experiences\./);
+  assert.match(text,/Digital Pass System powered by entrygo\.live/);
+  assert.match(text,/Event Technology managed by shahdhairyah\.in/);
+  assert.match(text,/This is an automated registration confirmation email\. Please retain it for future reference\./);
+  assert.equal(text.split("https://entrygo.live/pass/a").length-1,1);
+});
