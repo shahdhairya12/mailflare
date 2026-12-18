@@ -54,7 +54,7 @@ export default function CampaignsPage(){
     let active=true;
     void api<{mailboxes:Mailbox[]}>("/api/mailboxes").then(data=>{if(!active)return;setMailboxes(data.mailboxes);const first=data.mailboxes.find(m=>!m.disabled&&m.senderAddresses?.length);if(first)setSender(first.id+"|"+first.senderAddresses[0]);}).catch(e=>{if(active)setError(e.message)});
     void refresh().catch(e=>{if(active){setError(e.message);setLoading(false)}});
-    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh().catch(()=>{});},15000);
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh().catch(()=>{});},5000);
     return()=>{active=false;window.clearInterval(timer)};
   },[user?.role,refresh]);
   useEffect(()=>{
@@ -62,7 +62,7 @@ export default function CampaignsPage(){
     let active=true;
     const load=async()=>{try{const data=await api<{recipients:Recipient[]}>("/api/campaigns?id="+encodeURIComponent(selected)+"&page="+detailPage);if(active)setDetails(data.recipients);}catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load recipients");}finally{if(active)setDetailLoading(false);}};
     setDetailLoading(true);void load();
-    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},15000);
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},5000);
     return()=>{active=false;window.clearInterval(timer)};
   },[selected,detailPage,user?.role]);
   async function upload(file:File|undefined){
@@ -86,10 +86,10 @@ export default function CampaignsPage(){
       validateCampaignTemplates(subject,body,rows);
       if(!rows.length||!consent||!sender||!name.trim())throw new Error("Choose a sender, upload recipients and confirm consent.");
       const [mailboxId,from]=sender.split("|");
-      if(!window.confirm("Queue "+rows.length+" individual event emails? Cloudflare sending limits and recipient verification apply."))return;
+      if(!window.confirm("Queue "+rows.length+" individual event emails? Cloudflare sending limits and recipient permissions apply."))return;
       requestId.current??=crypto.randomUUID();
       const result=await api<{id:string}>("/api/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId.current,name,mailboxId,from,csv,subject,body,consent})});
-      setNotice("Campaign queued. Delivery starts in the background on the next processing tick.");
+      setNotice("Campaign queued. Background processing has been requested. Watch the campaign history for provider acceptance or errors.");
       setSelected(result.id);setDetailPage(0);setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setName("");requestId.current=null;
       await refresh();
     }catch(e){setError(e instanceof Error?e.message:"Campaign could not be queued");}finally{setBusy(false);}
@@ -109,11 +109,18 @@ export default function CampaignsPage(){
   if(!user)return <div className="p-8 text-sm text-fg-secondary">Loading campaign workspace…</div>;
   if(user.role!=="admin")return <div className="p-8"><h1 className="text-xl font-semibold">Administrator access required</h1><p className="mt-2 text-sm text-fg-secondary">Bulk campaigns are restricted to administrators.</p></div>;
   return <div className="mx-auto max-w-7xl space-y-5 p-4 pb-28 sm:p-6 lg:p-8">
-    <section className="overflow-hidden rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Mail / Campaigns</p><h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Bulk email sender</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">Personalized event confirmations, unique entry links and controlled delivery from your existing mailbox.</p></div><span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-4 py-2 text-xs font-semibold text-blue-200">Cloudflare · Test mode</span></div>
-      <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white/10 p-4"><p className="text-xs text-slate-300">Campaign attempts / 24h</p><p className="mt-2 text-2xl font-bold">{usage.attemptsLast24Hours.toLocaleString()} / {usage.dailyLimit.toLocaleString()}</p></div><div className="rounded-2xl bg-white/10 p-4"><p className="text-xs text-slate-300">Remaining campaign budget</p><p className="mt-2 text-2xl font-bold">{remaining.toLocaleString()}</p></div><div className="col-span-2 rounded-2xl bg-white/10 p-4 sm:col-span-1"><p className="text-xs text-slate-300">Recent campaigns</p><p className="mt-2 text-2xl font-bold">{campaigns.length}</p></div></div>
+    <section className="overflow-hidden rounded-3xl border border-line bg-surface p-5 text-fg shadow-sm sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-secondary">Mail / Campaigns</p><h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bulk email sender</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-fg-secondary">Create personalized event emails, distribute private entry links and monitor delivery from your mailbox.</p></div>
+        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-canvas px-3 py-2 text-xs font-semibold text-fg"><span className="h-2 w-2 rounded-full bg-blue-500"/>Cloudflare Email Sending</span>
+      </div>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="min-w-0 rounded-2xl border border-line bg-canvas p-4"><p className="text-xs text-fg-secondary">Attempts / 24h</p><p className="mt-2 text-xl font-bold tabular-nums text-fg sm:text-2xl">{loading?"—":usage.attemptsLast24Hours.toLocaleString()+" / "+usage.dailyLimit.toLocaleString()}</p><div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface"><div className="h-full rounded-full bg-blue-500" style={{width:Math.min(100,usage.attemptsLast24Hours/Math.max(1,usage.dailyLimit)*100)+"%"}}/></div></div>
+        <div className="min-w-0 rounded-2xl border border-line bg-canvas p-4"><p className="text-xs text-fg-secondary">Remaining campaign budget</p><p className="mt-2 text-xl font-bold tabular-nums text-fg sm:text-2xl">{loading?"—":remaining.toLocaleString()}</p><p className="mt-2 text-xs text-fg-secondary">Rolling 24 hours</p></div>
+        <div className="col-span-2 min-w-0 rounded-2xl border border-line bg-canvas p-4 sm:col-span-1"><p className="text-xs text-fg-secondary">Recent campaigns</p><p className="mt-2 text-xl font-bold tabular-nums text-fg sm:text-2xl">{loading?"—":campaigns.length}</p><p className="mt-2 text-xs text-fg-secondary">{campaigns.filter(c=>c.status==="active").length} active · {campaigns.filter(c=>c.status==="paused").length} paused</p></div>
+      </div>
     </section>
-    <div role="note" className="rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">Testing: Cloudflare currently restricts delivery to verified recipients. This workspace counts campaign attempts over a rolling 24 hours, not your full Cloudflare account usage. Other email sends may reduce the actual quota. Only send to registered attendees who expect these messages.</div>
+    <div role="note" className="rounded-2xl border border-line bg-surface p-4 text-sm leading-relaxed text-fg-secondary"><p className="font-semibold text-fg">Sending limits and recipient eligibility</p><p className="mt-1">Cloudflare enforces your account’s actual quota and recipient permissions. If your account is restricted to verified recipients, unverified addresses cannot receive mail. This dashboard counts campaign attempts only; other outbound mail may reduce the provider quota. Send only to attendees expecting these messages.</p></div>
     {error&&<div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
     {notice&&<div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</div>}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -139,7 +146,7 @@ export default function CampaignsPage(){
           <div className="overflow-hidden rounded-2xl border border-line"><div className="border-b border-line bg-canvas p-4 text-sm"><p className="break-all text-fg-secondary">To: {rows[previewIndex]?.email}</p><p className="mt-2 break-words font-semibold">{previewSubject}</p></div><div className="whitespace-pre-wrap break-words p-5 text-sm leading-relaxed">{previewError||previewBody}</div></div>
           <h3 className="text-sm font-semibold">Recipient sample</h3><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-xs"><thead className="bg-canvas"><tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Link</th></tr></thead><tbody>{rows.slice(0,10).map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.name}</td><td className="p-3">{r.email}</td><td className="p-3 text-emerald-600">Valid HTTPS</td></tr>)}</tbody></table></div>
         </>}
-        <div className="rounded-2xl bg-canvas p-4 text-sm leading-relaxed text-fg-secondary"><strong className="text-fg">Delivery behavior</strong><p className="mt-2">Campaigns run independently of this page. Provider acceptance does not guarantee inbox delivery. Failed or uncertain attempts require review; they are never automatically resent.</p></div>
+        <div className="rounded-2xl bg-canvas p-4 text-sm leading-relaxed text-fg-secondary"><strong className="text-fg">Delivery behavior</strong><p className="mt-2">Campaigns start through the outbound queue and continue independently of this page. Sending speed depends on provider limits and worker capacity. Provider acceptance does not guarantee inbox delivery. Failed or uncertain attempts require review; they are never automatically resent.</p></div>
       </section>
     </div>
     <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">04 / Monitor</p><h2 className="mt-1 text-xl font-semibold">Campaign history</h2></div><button className={button} onClick={()=>void refresh().catch(e=>setError(e.message))}>Refresh</button></div>
