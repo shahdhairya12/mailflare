@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { fetchCachedMessageDetail, getCachedMessageDetail, primeMessageDetail } from "@/lib/messages/detail-cache";
 import { fetchInviteCard, getCachedInviteCard } from "@/lib/calendar/invite-cache";
 import { findInviteAttachment } from "@/lib/calendar/invite-attachment";
+import { allowSpeculativeMailRequests } from "@/lib/pwa/app-preferences";
 import { FULL_ROUTE_PREFETCH } from "@/lib/navigation/prefetch";
 import type { Message } from "@/hooks/types";
 import type { CachedMessageDetail } from "@/lib/messages/detail-cache-types";
@@ -25,19 +26,21 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 	}, []);
 
 	function prefetchRoute() {
-		if (routePrefetched.current) return;
+		if (routePrefetched.current || !allowSpeculativeMailRequests()) return;
 		routePrefetched.current = true;
 		// A dynamic route only gets a shell from automatic prefetch.
 		router.prefetch(href, FULL_ROUTE_PREFETCH);
 	}
 
 	function warmInvite(detail?: CachedMessageDetail) {
+		if (!allowSpeculativeMailRequests()) return;
 		if (getCachedInviteCard(message.id) !== undefined) return;
 		if (detail?.attachments && !findInviteAttachment(detail.attachments)) return;
 		void fetchInviteCard(message.id).catch(() => {});
 	}
 
 	function warmDetail() {
+		if (!allowSpeculativeMailRequests()) return;
 		const cached = getCachedMessageDetail(message.id);
 		if (cached?.body) {
 			warmInvite(cached);
@@ -51,6 +54,7 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 	}
 
 	function prefetch() {
+		if (!allowSpeculativeMailRequests()) return;
 		prefetchRoute();
 		const cached = getCachedMessageDetail(message.id);
 		if (cached?.body) {
@@ -69,6 +73,7 @@ export function useMessageNavigation(href: string, message: Message): MessageNav
 	}
 
 	function prefetchNow() {
+		if (!allowSpeculativeMailRequests()) return;
 		prefetchRoute();
 		// Start the invitation in parallel with the body for a tap that is about to navigate.
 		warmInvite(getCachedMessageDetail(message.id));
