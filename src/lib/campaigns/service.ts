@@ -34,18 +34,19 @@ export async function createCampaign(env: CloudflareEnv, userId: string, input: 
   if (!input.consent) throw new Error("Confirm the recipients registered for this event and expect these emails");
   if (!/^[a-f0-9-]{36}$/i.test(input.id) || !input.name.trim() || input.name.length>120) throw new Error("Invalid campaign ID or name");
   const previous = await db.prepare("SELECT id FROM mail_campaigns WHERE id=? AND user_id=?").bind(input.id,userId).first();
-  if (previous) return { id:input.id };
+  if (previous) { await wakeCampaign(env, input.id); return { id:input.id }; }
   const { recipients, duplicates } = parseCampaignCsv(input.csv);
   validateCampaignTemplates(input.subject,input.body,recipients);
   const sender = await getAuthorizedSenderAddress(env,{userId,from:input.from,mailboxId:input.mailboxId});
   const provider = await getOutboundProviderConfig(env,sender.fromAddr);
-  if (provider.provider !== "cloudflare") throw new Error("For this test, select a domain configured for Cloudflare Email Sending");
+  if (provider.provider !== "cloudflare") throw new Error("Select a domain configured for Cloudflare Email Sending");
   const payload = JSON.stringify(recipients);
   if (new TextEncoder().encode(payload).byteLength > 1800000) throw new Error("Expanded recipient data is too large; split the CSV into smaller files");
   await db.batch([
     db.prepare("INSERT INTO mail_campaigns(id,user_id,mailbox_id,sender,name,subject,body,status,created_at) VALUES(?,?,?,?,?,?,?,'active',?)").bind(input.id,userId,sender.mailboxId,input.from.trim(),input.name.trim(),input.subject,input.body,Date.now()),
     db.prepare("INSERT INTO mail_campaign_recipients(id,campaign_id,email,fields) SELECT ? || ':' || printf('%06d',CAST(key AS INTEGER)),?,json_extract(value,'$.email'),value FROM json_each(?)").bind(input.id,input.id,payload)
   ]);
+  await wakeCampaign(env, input.id);
   return {id:input.id,total:recipients.length,duplicates};
 }
 export async function changeCampaign(env: CloudflareEnv,userId:string,id:string,action:"pause"|"resume"|"cancel") {
@@ -53,12 +54,17 @@ export async function changeCampaign(env: CloudflareEnv,userId:string,id:string,
   const target=action==="pause"?"paused":action==="resume"?"active":"cancelled";
   const result=await db.prepare("UPDATE mail_campaigns SET status=? WHERE id=? AND user_id=? AND status IN ('active','paused')").bind(target,id,userId).run();
   if (!result.meta.changes) throw new Error("Campaign is not available for this action");
+  if(action==="resume") await wakeCampaign(env, id);
   if(action==="cancel") await db.prepare("UPDATE mail_campaign_recipients SET status='cancelled' WHERE campaign_id=? AND status='pending'").bind(id).run();
 }
 async function finishCampaign(db:D1Database,id:string) {
   await db.prepare("UPDATE mail_campaigns SET status='completed' WHERE id=? AND status IN ('active','paused') AND NOT EXISTS(SELECT 1 FROM mail_campaign_recipients WHERE campaign_id=? AND status IN ('pending','sending'))").bind(id,id).run();
 }
-/** A claimed recipient is never automatically retried: a transport error or crashed worker can be ambiguous. */
+/** Wake messages are hints; the database claim is the source of truth. Cron recovers lost hints. */
+export async function wakeCampaign(env:CloudflareEnv,id:string) {
+  try { await env.OUTBOUND_QUEUE.send({kind:"campaign.send",campaignId:id}); }
+  catch(error) { console.error("Campaign queue wake failed; scheduled recovery will retry",error); }
+}
 export async function runCampaignTick(env:CloudflareEnv) {
   if(isOffWorkers(env) || getDatabaseConfig(env).driver!=="d1") return;
   const db=campaignDatabase(env);
@@ -69,16 +75,20 @@ export async function runCampaignTick(env:CloudflareEnv) {
     db.prepare("UPDATE mail_campaign_recipients SET status='cancelled' WHERE status='pending' AND campaign_id IN (SELECT id FROM mail_campaigns WHERE status='cancelled')"),
     db.prepare("UPDATE mail_campaigns SET status='completed' WHERE status IN ('active','paused') AND NOT EXISTS(SELECT 1 FROM mail_campaign_recipients r WHERE r.campaign_id=mail_campaigns.id AND r.status IN ('pending','sending'))")
   ]);
-  // Small bounded batches protect normal mailbox traffic. D1 serializes the claim and
-  // global rolling daily reservation even if two cron invocations overlap.
-  for(let i=0;i<4;i++){
-    const row=await db.prepare("UPDATE mail_campaign_recipients SET status='sending',attempted_at=? WHERE id=(SELECT r.id FROM mail_campaign_recipients r JOIN mail_campaigns c ON c.id=r.campaign_id WHERE r.status='pending' AND c.status='active' AND NOT EXISTS(SELECT 1 FROM mail_campaign_recipients s WHERE s.campaign_id=c.id AND s.status='sending') ORDER BY c.created_at,r.id LIMIT 1) AND status='pending' AND (SELECT COUNT(*) FROM mail_campaign_recipients WHERE attempted_at>=?)<? RETURNING *").bind(Date.now(),Date.now()-86400000,CAMPAIGN_DAILY_LIMIT).first<Row>();
-    if(!row) break;
+  const active=await db.prepare("SELECT c.id FROM mail_campaigns c WHERE c.status='active' AND EXISTS(SELECT 1 FROM mail_campaign_recipients r WHERE r.campaign_id=c.id AND r.status='pending') AND NOT EXISTS(SELECT 1 FROM mail_campaign_recipients r WHERE r.campaign_id=c.id AND r.status='sending') AND (SELECT COUNT(*) FROM mail_campaign_recipients WHERE attempted_at>=?)<? ORDER BY c.created_at LIMIT 20").bind(now-86400000,CAMPAIGN_DAILY_LIMIT).all<{id:string}>();
+  for(const c of active.results) await wakeCampaign(env,c.id);
+}
+
+/** One recipient per wake: keeps work bounded and preserves the atomic rolling quota and duplicate guard. */
+export async function processCampaignQueue(env:CloudflareEnv,campaignId:string) {
+  const db=campaignDatabase(env);
+  const row=await db.prepare("UPDATE mail_campaign_recipients SET status='sending',attempted_at=? WHERE id=(SELECT r.id FROM mail_campaign_recipients r JOIN mail_campaigns c ON c.id=r.campaign_id WHERE r.campaign_id=? AND r.status='pending' AND c.status='active' AND NOT EXISTS(SELECT 1 FROM mail_campaign_recipients s WHERE s.campaign_id=c.id AND s.status='sending') ORDER BY r.id LIMIT 1) AND status='pending' AND (SELECT COUNT(*) FROM mail_campaign_recipients WHERE attempted_at>=?)<? RETURNING *").bind(Date.now(),campaignId,Date.now()-86400000,CAMPAIGN_DAILY_LIMIT).first<Row>();
+  if(!row) return;
     const c=await db.prepare("SELECT * FROM mail_campaigns WHERE id=?").bind(row.campaign_id).first<Campaign>();
-    if(!c) continue;
+    if(!c) return;
     if(c.status!=="active"){
       await db.prepare("UPDATE mail_campaign_recipients SET status=?,attempted_at=NULL WHERE id=? AND status='sending'").bind(c.status==="cancelled"?"cancelled":"pending",row.id).run();
-      continue;
+      return;
     }
     try{
       const [owner]=await getDb(env).select({role:users.role,disabled:users.disabled,deletedAt:users.deletedAt}).from(users).where(eq(users.id,c.user_id)).limit(1);
@@ -97,5 +107,6 @@ export async function runCampaignTick(env:CloudflareEnv) {
       ]);
     }
     await finishCampaign(db,c.id);
-  }
+    const next=await db.prepare("SELECT c.id FROM mail_campaigns c WHERE c.id=? AND c.status='active' AND EXISTS(SELECT 1 FROM mail_campaign_recipients r WHERE r.campaign_id=c.id AND r.status='pending') AND (SELECT COUNT(*) FROM mail_campaign_recipients WHERE attempted_at>=?)<?").bind(c.id,Date.now()-86400000,CAMPAIGN_DAILY_LIMIT).first();
+    if(next) await wakeCampaign(env,c.id);
 }
