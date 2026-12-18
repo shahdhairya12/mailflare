@@ -26,14 +26,14 @@ export function normalizeZohoToken(value:string) {
   if(token.length<10||token.length>2000||/\s|[\x00-\x1f\x7f]/.test(token)) throw new Error("Enter a valid Zoho Send Mail API token");
   return token;
 }
-export async function sendZohoTransactional(input:{region:ZohoRegion;token:string;from:string;to:string;subject:string;text:string;html:string;reference:string}) {
+export async function sendZohoTransactional(input:{region:ZohoRegion;token:string;from:string;to:string|string[];cc?:string[];bcc?:string[];subject:string;text:string;html:string;reference:string}) {
   if(!ZOHO_REGIONS.includes(input.region)) throw new Error("Unsupported Zoho data center");
   let response:Response;
   try {
     response=await fetch("https://cpaas.zoho."+input.region+"/v1.1/email",{
       method:"POST",redirect:"error",signal:AbortSignal.timeout(20000),
       headers:{"Authorization":"Zoho-enczapikey "+normalizeZohoToken(input.token),"Content-Type":"application/json","Accept":"application/json"},
-      body:JSON.stringify({from:{address:input.from},to:[{email_address:{address:input.to}}],subject:input.subject,textbody:input.text,htmlbody:input.html,client_reference:input.reference,track_opens:false,track_clicks:false})
+      body:JSON.stringify({from:{address:input.from},to:(Array.isArray(input.to)?input.to:[input.to]).map(address=>({email_address:{address}})),...(input.cc?.length?{cc:input.cc.map(address=>({email_address:{address}}))}:{}),...(input.bcc?.length?{bcc:input.bcc.map(address=>({email_address:{address}}))}:{}),subject:input.subject,textbody:input.text,htmlbody:input.html,client_reference:input.reference,track_opens:false,track_clicks:false})
     });
   } catch { throw new Error("Zoho connection interrupted; check provider logs before retrying"); }
   const result=await response.json().catch(()=>null) as {request_id?:string;data?:Array<{code?:string}>;error?:unknown}|null;
