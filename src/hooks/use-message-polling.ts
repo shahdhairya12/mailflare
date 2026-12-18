@@ -61,10 +61,10 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function startFallbackRefresh() {
-			if (fallbackTimer !== null || stopped || connected || !online || !getClientSessionToken() || document.visibilityState !== "visible") return;
+			if (fallbackTimer !== null || stopped || connected || !online || document.visibilityState !== "visible") return;
 			const interval = isRealtimeSocketAvailable() ? REALTIME_FALLBACK_INTERVAL_MS : REALTIME_POLL_INTERVAL_MS;
 			fallbackTimer = window.setInterval(() => {
-				if (!connected && online && document.visibilityState === "visible" && getClientSessionToken()) dispatchMessagesChanged();
+				if (!connected && online && document.visibilityState === "visible") dispatchMessagesChanged();
 			}, isLowDataMode() ? Math.max(interval, 120_000) : interval);
 		}
 
@@ -134,7 +134,7 @@ export function useMessagePolling(): MessageRealtimeState {
 				const reconnected = hadConnection;
 				hadConnection = true;
 				setConnected(true);
-				if (reconnected) dispatchMessagesChanged();
+				if (reconnected) refreshOnForeground(true);
 				sendHeartbeat();
 				heartbeatTimer = window.setInterval(sendHeartbeat, REALTIME_HEARTBEAT_INTERVAL_MS);
 			};
@@ -182,8 +182,7 @@ export function useMessagePolling(): MessageRealtimeState {
 			}
 			clearConnectionTimers();
 			setConnected(false);
-			if (!sessionToken) stopFallbackRefresh();
-			lockAbort?.abort();
+						lockAbort?.abort();
 			lockAbort = null;
 			releaseLeader?.();
 			releaseLeader = null;
@@ -202,7 +201,7 @@ export function useMessagePolling(): MessageRealtimeState {
 			} else if (message?.type === "status" && !leader) {
 				const wasConnected = connected;
 				setConnected(message.connected);
-				if (message.connected && !wasConnected) dispatchMessagesChanged();
+				if (message.connected && !wasConnected) refreshOnForeground(true);
 			} else if (message?.type === "notification" && !leader) {
 				handleNotification(message.payload, false);
 			} else if (message?.type === "refresh") {
@@ -218,7 +217,7 @@ export function useMessagePolling(): MessageRealtimeState {
 		}
 
 		function refreshOnForeground(force: boolean) {
-			if (!online || !getClientSessionToken() || document.visibilityState !== "visible") return;
+			if (!online || document.visibilityState !== "visible") return;
 			const now = Date.now();
 			if (connected && !force) return;
 			if (now - lastForegroundRefreshAt < 1_000) return;
