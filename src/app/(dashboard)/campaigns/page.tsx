@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authFetch } from "@/lib/auth/client";
 import { useCurrentUser } from "@/hooks/use-current-user";
-import { CAMPAIGN_FIELDS, CAMPAIGN_MAX_BYTES, SAMPLE_CSV, DEFAULT_SUBJECT, DEFAULT_BODY, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, campaignHtml, type CampaignRecipient } from "@/lib/campaigns/csv";
+import { CAMPAIGN_FIELDS, CAMPAIGN_MAX_BYTES, SAMPLE_CSV, DEFAULT_SUBJECT, DEFAULT_BODY, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, campaignHtml, campaignText, type CampaignRecipient } from "@/lib/campaigns/csv";
 
 type Mailbox = { id:string; disabled?:boolean; senderAddresses:string[] };
 type Campaign = { provider?:"cloudflare"|"zoho"; id:string; name:string; sender:string; status:string; created_at:number; total:number; pending:number; sending:number; accepted:number; review:number; cancelled:number };
@@ -130,7 +130,7 @@ export default function CampaignsPage(){
     catch(e){setError(e instanceof Error?e.message:"Action failed");}finally{setBusy(false);}
   }
   let previewSubject="",previewBody="",previewError="";
-  if(rows.length){try{previewSubject=renderCampaignTemplate(subject,rows[previewIndex]??rows[0]);previewBody=renderCampaignTemplate(body,rows[previewIndex]??rows[0]);}catch(e){previewError=e instanceof Error?e.message:"Invalid template";}}
+  if(rows.length){try{previewSubject=renderCampaignTemplate(subject,rows[previewIndex]??rows[0]);previewBody=campaignText(body,rows[previewIndex]??rows[0]);}catch(e){previewError=e instanceof Error?e.message:"Invalid template";}}
   const current=campaigns.find(c=>c.id===selected);
   const remaining=Math.max(0,usage.dailyLimit-usage.attemptsLast24Hours);
   if(!user)return <div className="p-8 text-sm text-fg-secondary">Loading campaign workspace…</div>;
