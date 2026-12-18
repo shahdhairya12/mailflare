@@ -396,6 +396,7 @@ export default function DomainsPage() {
   const visible=filterDomains(items,data?.dns??{},search,filter,sort);
   return (
     <div data-admin-workspace="domains" className="min-w-0 space-y-6 pb-6">
+      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface p-5"><div className="min-w-0"><p className="text-xs font-semibold uppercase tracking-wider text-fg-muted">Transactional email</p><h2 className="mt-1 text-lg font-semibold text-fg">Zoho CPaaS (ZeptoMail)</h2><p className="mt-1 text-sm text-fg-muted">Connect an Agent API token for event registration confirmations and private pass links, without changing ordinary domain mail routing.</p></div><a href="/campaigns#zoho-setup" className="rounded-xl border border-line bg-surface-subtle px-4 py-2 text-sm font-semibold text-fg">Configure Zoho</a></section>
       <div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8">
         <div className="min-w-0 flex-1">
           <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Globe2 className="h-4 w-4" aria-hidden="true" />Domain infrastructure</p>
