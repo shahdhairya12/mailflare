@@ -5,8 +5,8 @@ export const APP_PREF_EVENT = "mail:installed-app-preferences";
 export const PRIVACY_CACHE = "mail-device-preferences-v1";
 export const PRIVACY_PATH = "/__mail_device_preferences__/private-notifications";
 export type LockMethod = "off" | "device" | "password" | "pin";
-export type AppPreferences = { method: LockMethod; timeout: number; pinSalt?: string; pinHash?: string; privateAlerts: boolean; gestures: boolean; haptics: boolean };
-export const DEFAULT_APP_PREFS: AppPreferences = { method: "off", timeout: 0, privateAlerts: false, gestures: true, haptics: false };
+export type AppPreferences = { method: LockMethod; timeout: number; pinSalt?: string; pinHash?: string; privateAlerts: boolean; gestures: boolean; haptics: boolean; lowData: boolean };
+export const DEFAULT_APP_PREFS: AppPreferences = { method: "off", timeout: 0, privateAlerts: false, gestures: true, haptics: false, lowData: false };
 export function isInstalledApp(): boolean {
 	return typeof window !== "undefined" && (window.matchMedia("(display-mode: standalone)").matches || Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
 }
@@ -15,7 +15,7 @@ export function readAppPreferences(): AppPreferences {
 		const value = JSON.parse(localStorage.getItem(APP_PREF_KEY) || "null") as Partial<AppPreferences> | null;
 		if (!value) return DEFAULT_APP_PREFS;
 		const method = ["off", "device", "password", "pin"].includes(value.method ?? "") ? value.method! : "off";
-		return { method, timeout: [0, 1, 5, 15, 30].includes(value.timeout ?? -1) ? value.timeout! : 0, pinSalt: value.pinSalt, pinHash: value.pinHash, privateAlerts: value.privateAlerts === true, gestures: value.gestures !== false, haptics: value.haptics === true };
+		return { method, timeout: [0, 1, 5, 15, 30].includes(value.timeout ?? -1) ? value.timeout! : 0, pinSalt: value.pinSalt, pinHash: value.pinHash, privateAlerts: value.privateAlerts === true, gestures: value.gestures !== false, haptics: value.haptics === true, lowData: value.lowData === true };
 	} catch { return DEFAULT_APP_PREFS; }
 }
 export function saveAppPreferences(value: AppPreferences): void {
@@ -52,3 +52,15 @@ export async function verifyAppPin(pin: string, prefs: AppPreferences): Promise<
 	localStorage.removeItem(ATTEMPTS_KEY);
 }
 export function clearAppPinAttempts() { localStorage.removeItem(ATTEMPTS_KEY); }
+
+
+/** The normal website retains its existing prefetch and refresh policy. */
+export function isLowDataMode(): boolean {
+	if (!isInstalledApp()) return false;
+	const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+	return readAppPreferences().lowData || connection?.saveData === true;
+}
+
+export function allowSpeculativeMailRequests(): boolean {
+	return typeof window !== "undefined" && navigator.onLine !== false && document.visibilityState !== "hidden" && !isLowDataMode();
+}
