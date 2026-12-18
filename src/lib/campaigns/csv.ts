@@ -126,7 +126,7 @@ export function campaignHtml(body: string, recipient: CampaignRecipient): string
     '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f1f5f9"><tr><td align="center" style="padding:34px 12px">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="width:100%;max-width:600px">' +
     '<tr><td style="padding:0 4px 18px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
-    '<td style="font:800 20px Arial,Helvetica,sans-serif;color:#172554;letter-spacing:-0.8px">ENTRY<span style="color:#2563eb">GO</span><span style="display:inline-block;vertical-align:middle;width:6px;height:6px;margin-left:4px;border-radius:50%;background:#2563eb"></span></td>' +
+    '<td style="font:800 20px Arial,Helvetica,sans-serif;color:#172554;letter-spacing:-0.8px"><a href="https://entrygo.live" target="_blank" style="color:#172554;text-decoration:none">ENTRY<span style="color:#2563eb">GO</span></a><span style="display:inline-block;vertical-align:middle;width:6px;height:6px;margin-left:4px;border-radius:50%;background:#2563eb"></span></td>' +
     '<td align="right" style="font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.8px;color:#64748b">DIGITAL EVENT ACCESS</td>' +
     '</tr></table></td></tr>' +
     '<tr><td style="border:1px solid #dde5f0;border-radius:22px;background:#ffffff;overflow:hidden">' +
@@ -135,20 +135,25 @@ export function campaignHtml(body: string, recipient: CampaignRecipient): string
     '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td>' +
     '<span style="display:inline-block;padding:7px 12px;border:1px solid #6479b4;border-radius:30px;font:700 10px Arial,Helvetica,sans-serif;letter-spacing:1.5px;color:#dbeafe">REGISTRATION CONFIRMED</span>' +
     '</td><td align="right" style="font:700 12px Arial,Helvetica,sans-serif;color:#a5b4fc">● CONFIRMED</td></tr></table>' +
-    '<div style="padding-top:24px;font:700 12px Arial,Helvetica,sans-serif;letter-spacing:2px;color:#a5b4fc">YOU’RE ON THE LIST</div>' +
+    '<div style="padding-top:24px;font:700 12px Arial,Helvetica,sans-serif;letter-spacing:2px;color:#a5b4fc">ACCESS GRANTED · ENTRYGO</div>' +
     '<h1 style="margin:9px 0 0;font:800 30px/1.2 Arial,Helvetica,sans-serif;letter-spacing:-0.7px;color:#ffffff;overflow-wrap:anywhere">' + heading + '</h1>' +
-    '<p style="margin:14px 0 0;font:400 14px/1.65 Arial,Helvetica,sans-serif;color:#dbeafe">Your registration is complete. Here’s everything you need to attend.</p>' +
+    '<p style="margin:14px 0 0;font:400 14px/1.65 Arial,Helvetica,sans-serif;color:#dbeafe">Smarter Access. Seamless Experiences. Your event pass is ready.</p>' +
+    '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin-top:26px;border-top:1px solid #344779"><tr>' +
+    '<td width="33%" style="padding-top:16px;font:700 10px/1.7 Arial,Helvetica,sans-serif;color:#dbeafe"><span style="color:#93c5fd">01</span> REGISTERED</td>' +
+    '<td width="33%" align="center" style="padding-top:16px;font:700 10px/1.7 Arial,Helvetica,sans-serif;color:#dbeafe"><span style="color:#93c5fd">02</span> PASS READY</td>' +
+    '<td width="34%" align="right" style="padding-top:16px;font:700 10px/1.7 Arial,Helvetica,sans-serif;color:#dbeafe"><span style="color:#93c5fd">03</span> CHECK IN</td>' +
+    '</tr></table>' +
     '</td></tr>' +
     '<tr><td style="padding:28px 32px 23px"><p style="margin:0;font:400 14px/1.8 Arial,Helvetica,sans-serif;color:#334155;overflow-wrap:anywhere">' + message + '</p></td></tr>' +
     metadataHtml +
     '<tr><td style="padding:0 32px 30px">' +
     '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px dashed #b8c8e8;border-radius:16px;background:#f4f7ff"><tr><td align="center" style="padding:23px 18px 25px">' +
-    '<p style="margin:0 0 7px;font:700 10px Arial,Helvetica,sans-serif;letter-spacing:2px;color:#4f62a2">YOUR PERSONAL ENTRY PASS</p>' +
+    '<p style="margin:0 0 7px;font:700 10px Arial,Helvetica,sans-serif;letter-spacing:2px;color:#4f62a2">ENTRYGO · YOUR DIGITAL PASS</p>' +
     '<p style="margin:0 0 20px;font:700 19px/1.3 Arial,Helvetica,sans-serif;color:#1e293b;overflow-wrap:anywhere">' + identity + '</p>' +
     '<table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#2563eb" style="border-radius:10px;background:#2563eb">' +
     '<a href="' + link + '" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 30px;border-radius:10px;font:700 14px Arial,Helvetica,sans-serif;text-decoration:none;color:#ffffff;background:#2563eb">View my entry pass &nbsp;→</a>' +
     '</td></tr></table>' +
-    '<p style="margin:16px 0 0;font:400 11px/1.6 Arial,Helvetica,sans-serif;color:#64748b">Present your pass at the entrance. This link is unique to you.</p>' +
+    '<p style="margin:16px 0 0;font:400 11px/1.6 Arial,Helvetica,sans-serif;color:#64748b">Open the link at the venue and present your pass at check-in.<br>Private access — issued exclusively for you.</p>' +
     '</td></tr></table></td></tr>' +
     '<tr><td style="padding:19px 32px;border-top:1px solid #e5eaf1;background:#f8fafc">' +
     '<p style="margin:0;font:600 12px/1.6 Arial,Helvetica,sans-serif;color:#334155">Organized by ' + organizerName + '</p>' +
