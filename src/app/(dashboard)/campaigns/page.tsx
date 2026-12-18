@@ -1,0 +1,150 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authFetch } from "@/lib/auth/client";
+import { useCurrentUser } from "@/hooks/use-current-user";
+import { CAMPAIGN_FIELDS, CAMPAIGN_MAX_BYTES, SAMPLE_CSV, DEFAULT_SUBJECT, DEFAULT_BODY, parseCampaignCsv, validateCampaignTemplates, renderCampaignTemplate, type CampaignRecipient } from "@/lib/campaigns/csv";
+
+type Mailbox = { id:string; disabled?:boolean; senderAddresses:string[] };
+type Campaign = { id:string; name:string; sender:string; status:string; created_at:number; total:number; pending:number; sending:number; accepted:number; review:number; cancelled:number };
+type Recipient = { email:string; status:string; error:string|null; attempted_at:number|null; message_id:string|null };
+const field="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-fg outline-none focus:ring-2 focus:ring-blue-500/40";
+const card="rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6";
+const button="inline-flex items-center justify-center rounded-xl border border-line px-4 py-2 text-sm font-semibold transition hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-50";
+const primary=button+" !border-blue-600 !bg-blue-600 !text-white hover:!bg-blue-700";
+const labels:Record<string,string>={active:"Queued / active",paused:"Paused",completed:"Finished",cancelled:"Cancelled",pending:"Pending",sending:"Sending",accepted:"Provider accepted",review:"Needs review"};
+const statusColor=(status:string)=>status==="accepted"||status==="completed"?"bg-emerald-100 text-emerald-800":status==="review"||status==="paused"?"bg-amber-100 text-amber-900":status==="cancelled"?"bg-slate-100 text-slate-700":"bg-blue-100 text-blue-800";
+function Badge({status}:{status:string}){return <span className={"inline-flex rounded-full px-2.5 py-1 text-xs font-semibold "+statusColor(status)}>{labels[status]??status}</span>}
+async function api<T>(path:string,options:RequestInit={}):Promise<T>{
+  const res=await authFetch(path,{...options,cache:"no-store"});
+  const data=await res.json();
+  if(!res.ok) throw new Error(typeof data.error==="string"?data.error:"Request failed");
+  return data as T;
+}
+export default function CampaignsPage(){
+  const user=useCurrentUser();
+  const [mailboxes,setMailboxes]=useState<Mailbox[]>([]);
+  const [sender,setSender]=useState("");
+  const [name,setName]=useState("");
+  const [subject,setSubject]=useState(DEFAULT_SUBJECT);
+  const [body,setBody]=useState(DEFAULT_BODY);
+  const [csv,setCsv]=useState("");
+  const [filename,setFilename]=useState("");
+  const [rows,setRows]=useState<CampaignRecipient[]>([]);
+  const [duplicates,setDuplicates]=useState(0);
+  const [previewIndex,setPreviewIndex]=useState(0);
+  const [consent,setConsent]=useState(false);
+  const [campaigns,setCampaigns]=useState<Campaign[]>([]);
+  const [usage,setUsage]=useState({dailyLimit:1000,attemptsLast24Hours:0});
+  const [error,setError]=useState("");
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [loading,setLoading]=useState(true);
+  const [selected,setSelected]=useState<string|null>(null);
+  const [detailPage,setDetailPage]=useState(0);
+  const [details,setDetails]=useState<Recipient[]>([]);
+  const [detailLoading,setDetailLoading]=useState(false);
+  const requestId=useRef<string|null>(null);
+  const refresh=useCallback(async()=>{
+    const data=await api<{campaigns:Campaign[];dailyLimit:number;attemptsLast24Hours:number}>("/api/campaigns");
+    setCampaigns(data.campaigns);setUsage({dailyLimit:data.dailyLimit,attemptsLast24Hours:data.attemptsLast24Hours});setLoading(false);
+  },[]);
+  useEffect(()=>{
+    if(user?.role!=="admin")return;
+    let active=true;
+    void api<{mailboxes:Mailbox[]}>("/api/mailboxes").then(data=>{if(!active)return;setMailboxes(data.mailboxes);const first=data.mailboxes.find(m=>!m.disabled&&m.senderAddresses?.length);if(first)setSender(first.id+"|"+first.senderAddresses[0]);}).catch(e=>{if(active)setError(e.message)});
+    void refresh().catch(e=>{if(active){setError(e.message);setLoading(false)}});
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh().catch(()=>{});},15000);
+    return()=>{active=false;window.clearInterval(timer)};
+  },[user?.role,refresh]);
+  useEffect(()=>{
+    if(!selected || user?.role!=="admin")return;
+    let active=true;
+    const load=async()=>{try{const data=await api<{recipients:Recipient[]}>("/api/campaigns?id="+encodeURIComponent(selected)+"&page="+detailPage);if(active)setDetails(data.recipients);}catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load recipients");}finally{if(active)setDetailLoading(false);}};
+    setDetailLoading(true);void load();
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},15000);
+    return()=>{active=false;window.clearInterval(timer)};
+  },[selected,detailPage,user?.role]);
+  async function upload(file:File|undefined){
+    setError("");setNotice("");setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setPreviewIndex(0);requestId.current=null;
+    if(!file)return;
+    try{
+      if(!file.name.toLowerCase().endsWith(".csv")||file.size>CAMPAIGN_MAX_BYTES)throw new Error("Select a .csv file no larger than 1 MB.");
+      const text=await file.text(),parsed=parseCampaignCsv(text);
+      setRows(parsed.recipients);setDuplicates(parsed.duplicates);setCsv(text);setFilename(file.name);
+      if(!name)setName(file.name.replace(/\.csv$/i,"").slice(0,120));
+    }catch(e){setError(e instanceof Error?e.message:"Unable to read CSV");}
+  }
+  function download(){
+    const url=URL.createObjectURL(new Blob([SAMPLE_CSV],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download="bulk-email-template.csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async function start(){
+    if(busy)return;
+    setError("");setNotice("");setBusy(true);
+    try{
+      validateCampaignTemplates(subject,body,rows);
+      if(!rows.length||!consent||!sender||!name.trim())throw new Error("Choose a sender, upload recipients and confirm consent.");
+      const [mailboxId,from]=sender.split("|");
+      if(!window.confirm("Queue "+rows.length+" individual event emails? Cloudflare sending limits and recipient verification apply."))return;
+      requestId.current??=crypto.randomUUID();
+      const result=await api<{id:string}>("/api/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId.current,name,mailboxId,from,csv,subject,body,consent})});
+      setNotice("Campaign queued. Delivery starts in the background on the next processing tick.");
+      setSelected(result.id);setDetailPage(0);setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setName("");requestId.current=null;
+      await refresh();
+    }catch(e){setError(e instanceof Error?e.message:"Campaign could not be queued");}finally{setBusy(false);}
+  }
+  async function action(id:string,action:"pause"|"resume"|"cancel"){
+    if(busy)return;
+    if(action==="cancel"&&!window.confirm("Cancel all remaining pending recipients? Emails already accepted cannot be recalled."))return;
+    if(action==="resume"&&!window.confirm("Resume pending recipients only? Review failed or uncertain attempts before sending them separately."))return;
+    setBusy(true);setError("");setNotice("");
+    try{await api("/api/campaigns",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,action})});setNotice("Campaign updated.");await refresh();}
+    catch(e){setError(e instanceof Error?e.message:"Action failed");}finally{setBusy(false);}
+  }
+  let previewSubject="",previewBody="",previewError="";
+  if(rows.length){try{previewSubject=renderCampaignTemplate(subject,rows[previewIndex]??rows[0]);previewBody=renderCampaignTemplate(body,rows[previewIndex]??rows[0]);}catch(e){previewError=e instanceof Error?e.message:"Invalid template";}}
+  const current=campaigns.find(c=>c.id===selected);
+  const remaining=Math.max(0,usage.dailyLimit-usage.attemptsLast24Hours);
+  if(!user)return <div className="p-8 text-sm text-fg-secondary">Loading campaign workspace…</div>;
+  if(user.role!=="admin")return <div className="p-8"><h1 className="text-xl font-semibold">Administrator access required</h1><p className="mt-2 text-sm text-fg-secondary">Bulk campaigns are restricted to administrators.</p></div>;
+  return <div className="mx-auto max-w-7xl space-y-5 p-4 pb-28 sm:p-6 lg:p-8">
+    <section className="overflow-hidden rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
+      <div className="flex flex-wrap items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300">Mail / Campaigns</p><h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">Bulk email sender</h1><p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-300">Personalized event confirmations, unique entry links and controlled delivery from your existing mailbox.</p></div><span className="rounded-full border border-blue-400/30 bg-blue-400/10 px-4 py-2 text-xs font-semibold text-blue-200">Cloudflare · Test mode</span></div>
+      <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3"><div className="rounded-2xl bg-white/10 p-4"><p className="text-xs text-slate-300">Campaign attempts / 24h</p><p className="mt-2 text-2xl font-bold">{usage.attemptsLast24Hours.toLocaleString()} / {usage.dailyLimit.toLocaleString()}</p></div><div className="rounded-2xl bg-white/10 p-4"><p className="text-xs text-slate-300">Remaining campaign budget</p><p className="mt-2 text-2xl font-bold">{remaining.toLocaleString()}</p></div><div className="col-span-2 rounded-2xl bg-white/10 p-4 sm:col-span-1"><p className="text-xs text-slate-300">Recent campaigns</p><p className="mt-2 text-2xl font-bold">{campaigns.length}</p></div></div>
+    </section>
+    <div role="note" className="rounded-xl border border-amber-300/50 bg-amber-50 p-4 text-sm leading-relaxed text-amber-900">Testing: Cloudflare currently restricts delivery to verified recipients. This workspace counts campaign attempts over a rolling 24 hours, not your full Cloudflare account usage. Other email sends may reduce the actual quota. Only send to registered attendees who expect these messages.</div>
+    {error&&<div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
+    {notice&&<div role="status" className="rounded-xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</div>}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <section className={card+" space-y-5"}>
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">01 / Setup</p><h2 className="mt-1 text-xl font-semibold">Create campaign</h2></div>
+        <label className="block space-y-2 text-sm font-medium">Campaign name<input className={field} maxLength={120} value={name} onChange={e=>setName(e.target.value)} placeholder="Annual event — entry passes" /></label>
+        <label className="block space-y-2 text-sm font-medium">Sender mailbox<select className={field} value={sender} onChange={e=>setSender(e.target.value)}><option value="">Choose sending address</option>{mailboxes.filter(m=>!m.disabled).flatMap(m=>(m.senderAddresses??[]).map(address=><option key={m.id+"|"+address} value={m.id+"|"+address}>{address}</option>))}</select></label>
+        <div><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Recipient CSV</h3><button type="button" className={button} onClick={download}>Download template</button></div>
+          <label className="mt-3 flex cursor-pointer flex-col items-center rounded-2xl border-2 border-dashed border-blue-400/60 bg-canvas p-6 text-center"><span className="text-sm font-semibold">{filename||"Choose a CSV file"}</span><span className="mt-2 text-xs text-fg-secondary">name, email, pass_url · up to 10,000 rows / 1 MB</span><input type="file" accept=".csv,text/csv" className="mt-4 max-w-full text-xs" onChange={e=>void upload(e.target.files?.[0])}/></label>
+          {rows.length>0&&<div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-lg bg-emerald-100 px-3 py-2 font-semibold text-emerald-800">{rows.length.toLocaleString()} unique recipients</span><span className="rounded-lg bg-canvas px-3 py-2">{duplicates} duplicates removed</span></div>}
+        </div>
+        <div className="border-t border-line pt-5"><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">02 / Personalize</p><h2 className="mt-1 text-xl font-semibold">Email template</h2></div>
+        <label className="block space-y-2 text-sm font-medium">Subject<input className={field} value={subject} onChange={e=>setSubject(e.target.value)} maxLength={998}/></label>
+        <label className="block space-y-2 text-sm font-medium">Message<textarea className={field+" min-h-60 resize-y leading-relaxed"} value={body} onChange={e=>setBody(e.target.value)} maxLength={12000}/></label>
+        <div className="flex flex-wrap gap-2">{CAMPAIGN_FIELDS.map(f=><button key={f} type="button" className="rounded-lg border border-line bg-canvas px-2 py-1 font-mono text-xs hover:border-blue-400" onClick={()=>setBody(b=>b+" {{"+f+"}}")}>{"{{"+f+"}}"}</button>)}</div>
+        <label className="flex items-start gap-3 rounded-xl border border-line bg-canvas p-4 text-sm"><input className="mt-1 h-4 w-4 shrink-0" type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>I confirm that every recipient registered for this event and expects this email. I have reviewed the personalized pass links.</span></label>
+        <button type="button" className={primary+" w-full py-3"} disabled={busy||!rows.length||!consent||!sender||!name.trim()||!!previewError} onClick={()=>void start()}>{busy?"Processing…":"Queue "+rows.length.toLocaleString()+" personalized emails"}</button>
+      </section>
+      <section className={card+" min-w-0 space-y-4"}>
+        <div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">03 / Review</p><h2 className="mt-1 text-xl font-semibold">Personalized preview</h2><p className="mt-1 text-sm text-fg-secondary">Each recipient receives only their own link, never the entire CSV.</p></div>
+        {!rows.length?<div className="rounded-2xl border border-dashed border-line p-10 text-center text-sm text-fg-secondary">Upload your recipient CSV to preview the email.</div>:<>
+          <div className="flex flex-wrap items-center justify-between gap-2"><button className={button} disabled={previewIndex===0} onClick={()=>setPreviewIndex(i=>i-1)}>Previous</button><span className="text-sm text-fg-secondary">{previewIndex+1} / {rows.length}</span><button className={button} disabled={previewIndex>=rows.length-1} onClick={()=>setPreviewIndex(i=>i+1)}>Next</button></div>
+          <div className="overflow-hidden rounded-2xl border border-line"><div className="border-b border-line bg-canvas p-4 text-sm"><p className="break-all text-fg-secondary">To: {rows[previewIndex]?.email}</p><p className="mt-2 break-words font-semibold">{previewSubject}</p></div><div className="whitespace-pre-wrap break-words p-5 text-sm leading-relaxed">{previewError||previewBody}</div></div>
+          <h3 className="text-sm font-semibold">Recipient sample</h3><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-xs"><thead className="bg-canvas"><tr><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Link</th></tr></thead><tbody>{rows.slice(0,10).map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.name}</td><td className="p-3">{r.email}</td><td className="p-3 text-emerald-600">Valid HTTPS</td></tr>)}</tbody></table></div>
+        </>}
+        <div className="rounded-2xl bg-canvas p-4 text-sm leading-relaxed text-fg-secondary"><strong className="text-fg">Delivery behavior</strong><p className="mt-2">Campaigns run independently of this page. Provider acceptance does not guarantee inbox delivery. Failed or uncertain attempts require review; they are never automatically resent.</p></div>
+      </section>
+    </div>
+    <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-fg-secondary">04 / Monitor</p><h2 className="mt-1 text-xl font-semibold">Campaign history</h2></div><button className={button} onClick={()=>void refresh().catch(e=>setError(e.message))}>Refresh</button></div>
+      {loading?<p className="text-sm text-fg-secondary">Loading campaigns…</p>:campaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns yet. Create your first event campaign above.</p>:<div className="space-y-3">{campaigns.map(c=><article key={c.id} className="rounded-2xl border border-line p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-all font-semibold">{c.name}</h3><p className="mt-1 break-all text-xs text-fg-secondary">{c.sender} · {new Date(c.created_at).toLocaleString()}</p></div><Badge status={c.status}/></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-blue-600" style={{width:((c.accepted+c.review+c.cancelled)/Math.max(1,c.total)*100)+"%"}}/></div><p className="mt-2 text-xs text-fg-secondary">{c.total} total · {c.pending} pending · {c.sending} sending · {c.accepted} accepted · {c.review} review · {c.cancelled} cancelled</p><div className="mt-4 flex flex-wrap gap-2"><button className={button} onClick={()=>{setSelected(c.id);setDetailPage(0);setDetails([])}}>View recipients</button>{c.status==="active"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"pause")}>Pause</button>}{c.status==="paused"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"resume")}>Resume</button>}{["active","paused"].includes(c.status)&&<button className={button+" text-red-600"} disabled={busy} onClick={()=>void action(c.id,"cancel")}>Cancel</button>}</div></article>)}</div>}
+    </section>
+    {selected&&<section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Recipients {current?"— "+current.name:""}</h2><button className={button} onClick={()=>setSelected(null)}>Close</button></div><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm"><thead className="bg-canvas"><tr><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Attempt / error</th></tr></thead><tbody>{details.map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.email}</td><td className="p-3"><Badge status={r.status}/></td><td className="max-w-sm break-words p-3 text-xs text-fg-secondary">{r.error??(r.attempted_at?new Date(r.attempted_at).toLocaleString():"—")}</td></tr>)}</tbody></table>{detailLoading&&<p className="p-3 text-sm text-fg-secondary">Loading recipients…</p>}</div><div className="flex items-center justify-between gap-3"><button className={button} disabled={detailPage===0||detailLoading} onClick={()=>setDetailPage(p=>p-1)}>Previous</button><span className="text-sm">Page {detailPage+1}</span><button className={button} disabled={detailLoading||details.length<100||detailPage>=99||(current?((detailPage+1)*100>=current.total):false)} onClick={()=>setDetailPage(p=>p+1)}>Next</button></div></section>}
+  </div>;
+}
