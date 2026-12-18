@@ -4,6 +4,7 @@ import { appSettings, domains } from "@/db/schema";
 import { requireAwsConfig } from "@/lib/aws/config";
 import { sendSesEmail } from "@/lib/aws/ses";
 import { getEmailAddress } from "@/lib/email/address";
+import { loadZoho, sendZohoTransactional } from "@/lib/campaigns/zoho";
 import { fetchSentMessageId, resendClient, resendOmittedHeaders, resendSetsMessageId, type ResendClient } from "@/lib/email/resend-api";
 import type { OutboundProviderConfig, OutboundProviderMessage, ResendKeyStatus } from "@/lib/email/outbound-provider-types";
 
@@ -45,6 +46,7 @@ export async function getOutboundProviderConfig(env: CloudflareEnv, fromAddress:
 	}
 	if (domain.provider === "resend") return { provider: "resend", apiKey: (await getResendClient(env)).apiKey };
 	if (domain.provider === "ses") return { provider: "ses", config: await requireAwsConfig(env) };
+	if (domain.provider === "zoho") return { provider: "zoho", ...(await loadZoho(env,getEmailAddress(fromAddress))) };
 	return { provider: "cloudflare" };
 }
 
@@ -119,6 +121,14 @@ export async function sendThroughProvider(
 ): Promise<{ messageId: string }> {
 	if (config.provider === "resend") return sendWithResend(env, resendClient(env, config.apiKey), message, idempotencyKey);
 	if (config.provider === "ses") return sendSesEmail(config.config, message);
+	if (config.provider === "zoho") {
+		if(message.attachments?.length) throw new Error("Zoho direct attachments are not supported yet; share files by secure download link instead");
+		const all=[...message.to,...(message.cc??[]),...(message.bcc??[])];
+		if(!all.length) throw new Error("Recipient is required");
+		let result:{messageId:string}|null=null;
+		for(const [index,to] of all.entries()) result=await sendZohoTransactional({region:config.region,token:config.token,from:getEmailAddress(message.from),to:getEmailAddress(to),subject:message.subject,text:message.text??"",html:message.html??"",reference:(idempotencyKey??crypto.randomUUID())+"-"+index});
+		return result!;
+	}
 	const response = await env.EMAIL.send({
 		from: message.from,
 		to: message.to,
