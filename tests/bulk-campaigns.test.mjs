@@ -158,7 +158,7 @@ test("campaign workspace includes filters, deletion confirmation and recipient e
   assert.match(page,/visibleCampaigns\.map\(c=>/);
   assert.match(page,/window\.confirm\("Permanently delete campaign/);
   assert.match(page,/method:"DELETE"/);
-  assert.match(page,/Export this page CSV/);
+  assert.match(page,/Export all recipients CSV/);
 });
 
 test("recipient search is owner-scoped, parameterized, filtered and paginated",()=>{
@@ -182,4 +182,16 @@ test("recipient search is owner-scoped, parameterized, filtered and paginated",(
     assert.deepEqual(match.all("test","%provider%","%provider%","review",0).map(r=>r.email),["bob@example.com"]);
     assert.deepEqual(match.all("test","%alice%","%alice%","accepted",0).map(r=>r.email),["alice@example.com"]);
   }finally{db.close();}
+});
+
+test("full campaign reports remain owner-scoped and exclude private pass data",()=>{
+  const service=readFileSync("src/lib/campaigns/service.ts","utf8");
+  const route=readFileSync("src/app/api/campaigns/route.ts","utf8");
+  assert.match(service,/export async function campaignReportCsv/);
+  assert.match(service,/FROM mail_campaigns WHERE id=\? AND user_id=\?/);
+  assert.match(service,/SELECT email,status,attempted_at,error FROM mail_campaign_recipients/);
+  assert.doesNotMatch(service.slice(service.indexOf("export async function campaignReportCsv"),service.indexOf("export async function createCampaign")),/SELECT[^\n]*pass_url/);
+  assert.match(route,/campaignReportCsv\(env,user\.id,id\)/);
+  assert.match(route,/Content-Disposition/);
+  assert.match(route,/nosniff/);
 });
