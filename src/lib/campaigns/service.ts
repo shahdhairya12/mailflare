@@ -39,6 +39,27 @@ export async function campaignDetails(env: CloudflareEnv, userId: string, id: st
   const rows=await db.prepare("SELECT email,status,attempted_at,message_id,error FROM mail_campaign_recipients WHERE "+where+" ORDER BY id LIMIT 100 OFFSET ?").bind(...args,page*100).all<Pick<Row,"email"|"status"|"attempted_at"|"message_id"|"error">>();
   return {campaign:c,recipients:rows.results,page,total:total?.count??0};
 }
+/** Full, owner-scoped delivery report; deliberately excludes private pass links.
+ * Formula-like CSV content is escaped for spreadsheet safety.
+ */
+export async function campaignReportCsv(env:CloudflareEnv,userId:string,id:string):Promise<string|null> {
+  const db=campaignDatabase(env);
+  const campaign=await db.prepare("SELECT id,name FROM mail_campaigns WHERE id=? AND user_id=?").bind(id,userId).first<{id:string;name:string}>();
+  if(!campaign)return null;
+  const csvCell=(value:unknown)=>{
+    let text=String(value??"").replace(/[\r\n\t]+/g," ");
+    if(/^[=+\-@]/.test(text))text="'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  };
+  const output=["email,status,attempted_at,error"];
+  const chunk=500;
+  for(let offset=0;offset<10000;offset+=chunk){
+    const data=await db.prepare("SELECT email,status,attempted_at,error FROM mail_campaign_recipients WHERE campaign_id=? ORDER BY id LIMIT ? OFFSET ?").bind(id,chunk,offset).all<Pick<Row,"email"|"status"|"attempted_at"|"error">>();
+    for(const row of data.results)output.push([row.email,row.status,row.attempted_at?new Date(row.attempted_at).toISOString():"",row.error??""].map(csvCell).join(","));
+    if(data.results.length<chunk)break;
+  }
+  return "\uFEFF"+output.join("\r\n")+"\r\n";
+}
 export async function createCampaign(env: CloudflareEnv, userId: string, input: {id:string;name:string;mailboxId:string;from:string;csv:string;subject:string;body:string;consent:boolean;provider?:"cloudflare"|"zoho"}) {
   const db = campaignDatabase(env);
   if (!input.consent) throw new Error("Confirm the recipients registered for this event and expect these emails");
