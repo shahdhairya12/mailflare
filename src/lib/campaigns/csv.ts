@@ -6,8 +6,7 @@ export type CampaignField = typeof CAMPAIGN_FIELDS[number];
 export type CampaignRecipient = Record<CampaignField, string>;
 export const SAMPLE_CSV = "name,email,pass_url,event_name,event_date,event_time,venue,organizer_name\nSample Attendee,attendee@example.com,https://example.com/pass/sample,Tech Conference,2027-01-15,10:00 AM,Main Hall,Event Team\n";
 export const DEFAULT_SUBJECT = "Your entry pass – {{event_name}}";
-export const DEFAULT_BODY = "Hi {{name}},\n\nYour registration for {{event_name}} is confirmed.\n\nDate: {{event_date}}\nTime: {{event_time}}\nVenue: {{venue}}\n\nYour personal entry pass:\n{{pass_url}}\n\nPlease keep this link private and present your pass at the entrance.\n\nThank you,\n{{organizer_name}}";
-
+export const DEFAULT_BODY = "Dear {{name}},\n\nYou're officially on the list!\n\nWe are delighted to confirm your registration for {{event_name}}. Get ready for an exciting and memorable experience.\n\nREGISTRATION STATUS: CONFIRMED ✓\n\nEvent Details\n- Event: {{event_name}}\n- Date: {{event_date}}\n- Time: {{event_time}}\n- Venue: {{venue}}\n\nYour Personal Digital Entry Pass\nYour gateway to an exceptional experience awaits.\n\nAccess your entry pass:\n{{pass_url}}\n\nImportant Instructions\n- Keep your digital entry pass secure and confidential.\n- Present your pass at the event entrance for verification.\n- Arrive on time to ensure a seamless check-in experience.\n\nWe look forward to welcoming you!\n\nWarm regards,\n{{organizer_name}}\nEvent Organizing Team\n\nEntryGo | Smarter Access. Seamless Experiences.\n\nDigital Pass System powered by entrygo.live\nEvent Technology managed by shahdhairyah.in\n\nThis is an automated registration confirmation email. Please retain it for future reference.";
 function csvRecords(csv: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [], cell = "", quoted = false, closed = false;
@@ -73,7 +72,11 @@ export const CAMPAIGN_BRAND_FOOTER = "EntryGo | Smarter Access. Seamless Experie
 
 export function campaignText(body: string, recipient: CampaignRecipient): string {
   const rendered=renderCampaignTemplate(body,recipient).trim();
-  return rendered+"\n\n────────────────────────\n"+CAMPAIGN_BRAND_FOOTER;
+  // The default event message already includes the full branded footer.
+  // Avoid appending it twice while retaining it for older or custom templates.
+  return rendered.includes("This is an automated registration confirmation email. Please retain it for future reference.")
+    ? rendered
+    : rendered+"\n\n────────────────────────\n"+CAMPAIGN_BRAND_FOOTER;
 }
 
 const escapeHtml = (value: string) => value.replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch] ?? ch));
