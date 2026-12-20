@@ -24,12 +24,26 @@ export async function listCampaigns(env: CloudflareEnv, userId: string) {
   const usage = await db.prepare("SELECT COUNT(*) AS used FROM mail_campaign_recipients WHERE attempted_at>=?").bind(Date.now()-86400000).first<{used:number}>();
   return { campaigns: campaigns.results, dailyLimit: CAMPAIGN_DAILY_LIMIT, attemptsLast24Hours: usage?.used ?? 0 };
 }
-export async function campaignDetails(env: CloudflareEnv, userId: string, id: string, page: number) {
+export async function campaignDetails(env: CloudflareEnv, userId: string, id: string, page: number, search="", status="all") {
+  const db = campaignDatabase(env);
+  const c = await db.prepare("SELECT id,name,sender,status,created_at,subject,body FROM mail_campaigns WHERE id=? AND user_id=?").bind(id,userId).first<Omit<Campaign,"user_id"|"mailbox_id">>();
+  if (!c) return null;
+  const term=search.trim().toLowerCase().slice(0,180);
+  const safeTerm=term.replace(/[\\%_]/g, "\\export async function campaignDetails(env: CloudflareEnv, userId: string, id: string, page: number) {
   const db = campaignDatabase(env);
   const c = await db.prepare("SELECT id,name,sender,status,created_at,subject,body FROM mail_campaigns WHERE id=? AND user_id=?").bind(id,userId).first<Omit<Campaign,"user_id"|"mailbox_id">>();
   if (!c) return null;
   const rows = await db.prepare("SELECT email,status,attempted_at,message_id,error FROM mail_campaign_recipients WHERE campaign_id=? ORDER BY id LIMIT 100 OFFSET ?").bind(id,page*100).all<Pick<Row,"email"|"status"|"attempted_at"|"message_id"|"error">>();
   return { campaign:c, recipients:rows.results, page };
+}");
+  const statusFilter=["pending","sending","accepted","review","cancelled"].includes(status)?status:null;
+  const where="campaign_id=?"+(term?" AND (LOWER(email) LIKE ? ESCAPE '\\\\' OR LOWER(COALESCE(error,'')) LIKE ? ESCAPE '\\\\')":"")+(statusFilter?" AND status=?":"");
+  const args:(string|number)[]=[id];
+  if(term)args.push("%"+safeTerm+"%","%"+safeTerm+"%");
+  if(statusFilter)args.push(statusFilter);
+  const total=await db.prepare("SELECT COUNT(*) AS count FROM mail_campaign_recipients WHERE "+where).bind(...args).first<{count:number}>();
+  const rows=await db.prepare("SELECT email,status,attempted_at,message_id,error FROM mail_campaign_recipients WHERE "+where+" ORDER BY id LIMIT 100 OFFSET ?").bind(...args,page*100).all<Pick<Row,"email"|"status"|"attempted_at"|"message_id"|"error">>();
+  return {campaign:c,recipients:rows.results,page,total:total?.count??0};
 }
 export async function createCampaign(env: CloudflareEnv, userId: string, input: {id:string;name:string;mailboxId:string;from:string;csv:string;subject:string;body:string;consent:boolean;provider?:"cloudflare"|"zoho"}) {
   const db = campaignDatabase(env);
