@@ -5,7 +5,7 @@ import { requireSessionUser } from "@/lib/api/auth";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { listCampaigns, campaignDetails, createCampaign, changeCampaign, deleteCampaign } from "@/lib/campaigns/service";
+import { listCampaigns, campaignDetails, createCampaign, changeCampaign, deleteCampaign, campaignReportCsv } from "@/lib/campaigns/service";
 
 const createSchema=z.object({id:z.string().uuid(),name:z.string().min(1).max(120),mailboxId:z.string().min(1).max(200),from:z.string().email().max(254),csv:z.string().min(1),subject:z.string().min(1).max(998),body:z.string().min(1).max(12000),consent:z.literal(true),provider:z.enum(["cloudflare","zoho"]).optional()});
 const actionSchema=z.object({id:z.string().uuid(),action:z.enum(["pause","resume","cancel"])});
@@ -26,6 +26,11 @@ export async function GET(request:Request){
     if(id){
       const parsed=z.string().uuid().safeParse(id);
       if(!parsed.success) return fail("Invalid campaign ID");
+      if(url.searchParams.get("format")==="csv"){
+        const content=await campaignReportCsv(env,user.id,id);
+        if(content===null)return NextResponse.json({error:"Campaign not found"},{status:404});
+        return new Response(content,{status:200,headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":'attachment; filename="campaign-recipients.csv"',"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"}});
+      }
       const page=Math.max(0,Math.min(99,Math.floor(Number(url.searchParams.get("page"))||0)));
       const search=(url.searchParams.get("search")??"").slice(0,180);
       const status=url.searchParams.get("status")??"all";
