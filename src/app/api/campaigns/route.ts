@@ -5,7 +5,7 @@ import { requireSessionUser } from "@/lib/api/auth";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
 import { readJsonBody } from "@/lib/http/request";
 import { RequestBodyTooLargeError } from "@/lib/http/errors";
-import { listCampaigns, campaignDetails, createCampaign, changeCampaign } from "@/lib/campaigns/service";
+import { listCampaigns, campaignDetails, createCampaign, changeCampaign, deleteCampaign } from "@/lib/campaigns/service";
 
 const createSchema=z.object({id:z.string().uuid(),name:z.string().min(1).max(120),mailboxId:z.string().min(1).max(200),from:z.string().email().max(254),csv:z.string().min(1),subject:z.string().min(1).max(998),body:z.string().min(1).max(12000),consent:z.literal(true),provider:z.enum(["cloudflare","zoho"]).optional()});
 const actionSchema=z.object({id:z.string().uuid(),action:z.enum(["pause","resume","cancel"])});
@@ -50,5 +50,17 @@ export async function PATCH(request:Request){
     if(!parsed.success) return NextResponse.json({error:"Invalid campaign action"},{status:400});
     await changeCampaign(env,user.id,parsed.data.id,parsed.data.action);
     return NextResponse.json({ok:true});
+  }catch(error){return fail(error);}
+}
+
+export async function DELETE(request:Request){
+  const {env,user,error}=await authorize(request);
+  if(error || !user) return error ?? NextResponse.json({error:"Unauthorized"},{status:401});
+  try{
+    const id=new URL(request.url).searchParams.get("id");
+    const parsed=z.string().uuid().safeParse(id);
+    if(!parsed.success)return fail("Invalid campaign ID");
+    await deleteCampaign(env,user.id,parsed.data);
+    return NextResponse.json({ok:true},{headers:{"Cache-Control":"no-store"}});
   }catch(error){return fail(error);}
 }
