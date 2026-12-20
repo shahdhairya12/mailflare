@@ -37,6 +37,8 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
   const [methods, setMethods] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const runningRef = useRef(false);
+  const passwordSubmitRef = useRef(false);
+  const mfaSubmitRef = useRef(false);
 
   const finish = useCallback((redirect?: string) => {
     router.replace(redirect ?? "/inbox");
@@ -120,6 +122,8 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if(passwordSubmitRef.current)return;
+    passwordSubmitRef.current=true;
     setLoading(true);
     setError(null);
 
@@ -144,13 +148,15 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
       );
       setTurnstileReset((value) => value + 1);
     } finally {
+      passwordSubmitRef.current=false;
       setLoading(false);
     }
   }
 
   async function onSubmitCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!challengeToken) return;
+    if (!challengeToken || mfaSubmitRef.current) return;
+    mfaSubmitRef.current=true;
     setLoading(true);
     setError(null);
     try {
@@ -168,6 +174,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
     } catch {
       setError(t("auth.loginUnreachable"));
     } finally {
+      mfaSubmitRef.current=false;
       setLoading(false);
     }
   }
