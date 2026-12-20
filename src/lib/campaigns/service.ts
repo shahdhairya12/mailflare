@@ -60,6 +60,17 @@ export async function changeCampaign(env: CloudflareEnv,userId:string,id:string,
   if(action==="resume") await wakeCampaign(env, id);
   if(action==="cancel") await db.prepare("UPDATE mail_campaign_recipients SET status='cancelled' WHERE campaign_id=? AND status='pending'").bind(id).run();
 }
+/** Delete only settled campaigns after their rolling quota window has elapsed.
+ * A guarded parent delete cascades recipient and provider rows atomically.
+ * Retaining recent attempted rows is required for the global 24-hour limit.
+ */
+export async function deleteCampaign(env:CloudflareEnv,userId:string,id:string) {
+  const db=campaignDatabase(env);
+  const cutoff=Date.now()-86400000;
+  const result=await db.prepare("DELETE FROM mail_campaigns WHERE id=? AND user_id=? AND status IN ('completed','cancelled') AND NOT EXISTS (SELECT 1 FROM mail_campaign_recipients WHERE campaign_id=? AND (status IN ('pending','sending') OR attempted_at>=?))").bind(id,userId,id,cutoff).run();
+  if(!result.meta.changes) throw new Error("Campaign cannot be deleted. Only your completed or cancelled campaigns without pending sends or attempts in the last 24 hours are eligible.");
+}
+
 async function finishCampaign(db:D1Database,id:string) {
   await db.prepare("UPDATE mail_campaigns SET status='completed' WHERE id=? AND status IN ('active','paused') AND NOT EXISTS(SELECT 1 FROM mail_campaign_recipients WHERE campaign_id=? AND status IN ('pending','sending'))").bind(id,id).run();
 }
