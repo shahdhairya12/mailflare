@@ -553,3 +553,45 @@ button {
   .mail-app-frame [data-mail-dashboard-header] { height:auto; min-height:4rem; flex-wrap:wrap; padding-block:0.25rem; min-width:0; }
   .mail-app-nav > * { min-width:0; overflow-wrap:anywhere; }
 }
+
+
+/* Mail workspace refinement: scoped surfaces, accessible focus and motion.
+   Keeps the established component layout and existing interactions intact. */
+[data-mail-dashboard-header] {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 60%, transparent);
+  backdrop-filter: saturate(130%);
+}
+[data-mail-workspace-shell] {
+  isolation: isolate;
+}
+[data-mail-workspace-shell] :is(button, a, input, textarea, select, [role="button"]):focus-visible,
+[data-public-header] :is(button, a, input, select, summary):focus-visible,
+[data-auth-workspace] :is(button, a, input, summary):focus-visible {
+  outline: 2px solid var(--color-accent-strong, #2563eb);
+  outline-offset: 3px;
+}
+[data-mail-workspace-shell] :is(button, a),
+[data-public-header] :is(button, a),
+[data-auth-workspace] :is(button, a) {
+  -webkit-tap-highlight-color: transparent;
+}
+[data-auth-workspace] input:focus-visible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, #2563eb 12%, transparent);
+}
+[data-public-header] {
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--border) 45%, transparent);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-auth-workspace] button:not(:disabled),
+  [data-public-header] a,
+  [data-mail-dashboard-header] button:not(:disabled) {
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mail-workspace-shell] *,
+  [data-public-header] *,
+  [data-auth-workspace] * {
+    scroll-behavior: auto !important;
+  }
+}
