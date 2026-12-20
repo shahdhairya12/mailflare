@@ -43,6 +43,8 @@ export default function CampaignsPage(){
   const [previewMode,setPreviewMode]=useState<"design"|"text">("design");
   const [consent,setConsent]=useState(false);
   const [campaigns,setCampaigns]=useState<Campaign[]>([]);
+  const [campaignQuery,setCampaignQuery]=useState("");
+  const [campaignStatus,setCampaignStatus]=useState("all");
   const [usage,setUsage]=useState({dailyLimit:1000,attemptsLast24Hours:0});
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -121,6 +123,26 @@ export default function CampaignsPage(){
       await refresh();
     }catch(e){setError(e instanceof Error?e.message:"Campaign could not be queued");}finally{setBusy(false);}
   }
+  async function removeCampaign(c:Campaign){
+    if(busy)return;
+    if(!window.confirm("Permanently delete campaign '"+c.name+"' and its recipient history? This cannot be undone. Recent sends must remain until their 24-hour quota period expires."))return;
+    setBusy(true);setError("");setNotice("");
+    try{
+      await api("/api/campaigns?id="+encodeURIComponent(c.id),{method:"DELETE"});
+      if(selected===c.id){setSelected(null);setDetails([]);}
+      setNotice("Campaign and its recipient history deleted.");
+      await refresh();
+    }catch(e){setError(e instanceof Error?e.message:"Unable to delete campaign");}
+    finally{setBusy(false);}
+  }
+  function exportRecipients(){
+    if(!details.length)return;
+    const cells=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
+    const csv=[["email","status","attempted_at","error"].join(","),...details.map(r=>[r.email,r.status,r.attempted_at?new Date(r.attempted_at).toISOString():"",r.error??""].map(cells).join(","))].join("\r\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download="campaign-recipients-page-"+(detailPage+1)+".csv";link.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
   async function action(id:string,action:"pause"|"resume"|"cancel"){
     if(busy)return;
     if(action==="cancel"&&!window.confirm("Cancel all remaining pending recipients? Emails already accepted cannot be recalled."))return;
@@ -133,6 +155,7 @@ export default function CampaignsPage(){
   if(rows.length){try{previewSubject=renderCampaignTemplate(subject,rows[previewIndex]??rows[0]);previewBody=campaignText(body,rows[previewIndex]??rows[0]);}catch(e){previewError=e instanceof Error?e.message:"Invalid template";}}
   const current=campaigns.find(c=>c.id===selected);
   const remaining=Math.max(0,usage.dailyLimit-usage.attemptsLast24Hours);
+  const visibleCampaigns=campaigns.filter(c=>(campaignStatus==="all"||c.status===campaignStatus)&&[c.name,c.sender].some(v=>v.toLowerCase().includes(campaignQuery.trim().toLowerCase())));
   const completion=[Boolean(sender&&name.trim()),rows.length>0,Boolean(subject.trim()&&body.trim()),consent].filter(Boolean).length;
   const totalAccepted=campaigns.reduce((sum,c)=>sum+c.accepted,0);
   const totalReview=campaigns.reduce((sum,c)=>sum+c.review,0);
@@ -199,8 +222,9 @@ export default function CampaignsPage(){
       </section>
     </div>
     <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Step 04 · Delivery intelligence</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Campaign history</h2></div><button className={button} onClick={()=>void refresh().catch(e=>setError(e.message))}>Refresh</button></div>
-      {loading?<p className="text-sm text-fg-secondary">Loading campaigns…</p>:campaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns yet. Create your first event campaign above.</p>:<div className="space-y-3">{campaigns.map(c=><article key={c.id} className="rounded-2xl border border-line bg-canvas/40 p-5 transition hover:border-blue-300 hover:shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-all font-semibold">{c.name}</h3><p className="mt-1 break-all text-xs text-fg-secondary">{c.sender} · {c.provider==="zoho"?"Zoho CPaaS":"Cloudflare"} · {new Date(c.created_at).toLocaleString()}</p></div><Badge status={c.status}/></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-blue-600" style={{width:((c.accepted+c.review+c.cancelled)/Math.max(1,c.total)*100)+"%"}}/></div><p className="mt-2 text-xs text-fg-secondary">{c.total} total · {c.pending} pending · {c.sending} sending · {c.accepted} accepted · {c.review} review · {c.cancelled} cancelled</p><div className="mt-4 flex flex-wrap gap-2"><button className={button} onClick={()=>{setSelected(c.id);setDetailPage(0);setDetails([])}}>View recipients</button>{c.status==="active"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"pause")}>Pause</button>}{c.status==="paused"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"resume")}>Resume</button>}{["active","paused"].includes(c.status)&&<button className={button+" text-red-600"} disabled={busy} onClick={()=>void action(c.id,"cancel")}>Cancel</button>}</div></article>)}</div>}
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]"><label className="block"><span className="sr-only">Search campaigns</span><input type="search" className={field} placeholder="Search campaign or sender..." value={campaignQuery} onChange={e=>setCampaignQuery(e.target.value)}/></label><label className="block"><span className="sr-only">Filter by status</span><select className={field} value={campaignStatus} onChange={e=>setCampaignStatus(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="paused">Paused</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div>
+      {loading?<p className="text-sm text-fg-secondary">Loading campaigns…</p>:campaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns yet. Create your first event campaign above.</p>:visibleCampaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns match these filters.</p>:<div className="space-y-3">{visibleCampaigns.map(c=><article key={c.id} className="rounded-2xl border border-line bg-canvas/40 p-5 transition hover:border-blue-300 hover:shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-all font-semibold">{c.name}</h3><p className="mt-1 break-all text-xs text-fg-secondary">{c.sender} · {c.provider==="zoho"?"Zoho CPaaS":"Cloudflare"} · {new Date(c.created_at).toLocaleString()}</p></div><Badge status={c.status}/></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-blue-600" style={{width:((c.accepted+c.review+c.cancelled)/Math.max(1,c.total)*100)+"%"}}/></div><p className="mt-2 text-xs text-fg-secondary">{c.total} total · {c.pending} pending · {c.sending} sending · {c.accepted} accepted · {c.review} review · {c.cancelled} cancelled</p><div className="mt-4 flex flex-wrap gap-2"><button className={button} onClick={()=>{setSelected(c.id);setDetailPage(0);setDetails([])}}>View recipients</button>{c.status==="active"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"pause")}>Pause</button>}{c.status==="paused"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"resume")}>Resume</button>}{["active","paused"].includes(c.status)&&<button className={button+" text-red-600"} disabled={busy} onClick={()=>void action(c.id,"cancel")}>Cancel</button>}{["completed","cancelled"].includes(c.status)&&<button type="button" className={button+" text-red-600"} disabled={busy} onClick={()=>void removeCampaign(c)}>Delete permanently</button>}</div></article>)}</div>}
     </section>
-    {selected&&<section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Recipients {current?"— "+current.name:""}</h2><button className={button} onClick={()=>setSelected(null)}>Close</button></div><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm"><thead className="bg-canvas"><tr><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Attempt / error</th></tr></thead><tbody>{details.map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.email}</td><td className="p-3"><Badge status={r.status}/></td><td className="max-w-sm break-words p-3 text-xs text-fg-secondary">{r.error??(r.attempted_at?new Date(r.attempted_at).toLocaleString():"—")}</td></tr>)}</tbody></table>{detailLoading&&<p className="p-3 text-sm text-fg-secondary">Loading recipients…</p>}</div><div className="flex items-center justify-between gap-3"><button className={button} disabled={detailPage===0||detailLoading} onClick={()=>setDetailPage(p=>p-1)}>Previous</button><span className="text-sm">Page {detailPage+1}</span><button className={button} disabled={detailLoading||details.length<100||detailPage>=99||(current?((detailPage+1)*100>=current.total):false)} onClick={()=>setDetailPage(p=>p+1)}>Next</button></div></section>}
+    {selected&&<section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Recipients {current?"— "+current.name:""}</h2><div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={!details.length} onClick={exportRecipients}>Export this page CSV</button><button className={button} onClick={()=>setSelected(null)}>Close</button></div></div><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm"><thead className="bg-canvas"><tr><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Attempt / error</th></tr></thead><tbody>{details.map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.email}</td><td className="p-3"><Badge status={r.status}/></td><td className="max-w-sm break-words p-3 text-xs text-fg-secondary">{r.error??(r.attempted_at?new Date(r.attempted_at).toLocaleString():"—")}</td></tr>)}</tbody></table>{detailLoading&&<p className="p-3 text-sm text-fg-secondary">Loading recipients…</p>}</div><div className="flex items-center justify-between gap-3"><button className={button} disabled={detailPage===0||detailLoading} onClick={()=>setDetailPage(p=>p-1)}>Previous</button><span className="text-sm">Page {detailPage+1}</span><button className={button} disabled={detailLoading||details.length<100||detailPage>=99||(current?((detailPage+1)*100>=current.total):false)} onClick={()=>setDetailPage(p=>p+1)}>Next</button></div></section>}
   </div>;
 }
