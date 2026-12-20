@@ -27,7 +27,9 @@ export async function GET(request:Request){
       const parsed=z.string().uuid().safeParse(id);
       if(!parsed.success) return fail("Invalid campaign ID");
       const page=Math.max(0,Math.min(99,Math.floor(Number(url.searchParams.get("page"))||0)));
-      const details=await campaignDetails(env,user.id,id,page);
+      const search=(url.searchParams.get("search")??"").slice(0,180);
+      const status=url.searchParams.get("status")??"all";
+      const details=await campaignDetails(env,user.id,id,page,search,status);
       return details?NextResponse.json(details,{headers:{"Cache-Control":"no-store"}}):NextResponse.json({error:"Campaign not found"},{status:404});
     }
     return NextResponse.json(await listCampaigns(env,user.id),{headers:{"Cache-Control":"no-store"}});
