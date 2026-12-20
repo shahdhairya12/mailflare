@@ -122,3 +122,41 @@ test("EntryGo digital access design keeps clear registration and check-in journe
   assert.equal(html.split('href="https://entrygo.live/p/unique-001"').length-1,1);
   assert.doesNotMatch(html,/<script/i);
 });
+
+test("campaign deletion preserves the 24-hour quota and rejects active campaigns",()=>{
+  const service=readFileSync("src/lib/campaigns/service.ts","utf8");
+  const route=readFileSync("src/app/api/campaigns/route.ts","utf8");
+  const sql=service.match(/db\.prepare\("(DELETE FROM mail_campaigns[^"]+)"\)/)?.[1];
+  assert.ok(sql,"guarded deletion query must be present");
+  assert.match(route,/export async function DELETE\(/);
+  assert.match(route,/await deleteCampaign\(env,user\.id,parsed\.data\)/);
+  const db=new Database(":memory:");
+  try{
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u'); INSERT INTO users VALUES('other');");
+    db.exec(readFileSync("drizzle/migrations/0110_mail_campaigns.sql","utf8"));
+    const add=(id,status,attempted=null)=>{
+      db.prepare("INSERT INTO mail_campaigns(id,user_id,mailbox_id,sender,name,subject,body,status,created_at) VALUES(?,'u','m','from@example.com','Event','Event','{{pass_url}}',?,1)").run(id,status);
+      db.prepare("INSERT INTO mail_campaign_recipients(id,campaign_id,email,fields,status,attempted_at) VALUES(?,?,?,'{}','accepted',?)").run(id+":1",id,id+"@example.com",attempted);
+    };
+    const now=Date.now(), cutoff=now-86400000;
+    add("active","active",null);
+    add("recent","completed",now-1000);
+    add("old","completed",now-86400001);
+    add("cancelled","cancelled",null);
+    assert.equal(db.prepare(sql).run("active","u","active",cutoff).changes,0);
+    assert.equal(db.prepare(sql).run("recent","u","recent",cutoff).changes,0);
+    assert.equal(db.prepare(sql).run("old","other","old",cutoff).changes,0);
+    assert.equal(db.prepare(sql).run("old","u","old",cutoff).changes,1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mail_campaign_recipients WHERE campaign_id='old'").get().n,0);
+    assert.equal(db.prepare(sql).run("cancelled","u","cancelled",cutoff).changes,1);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mail_campaign_recipients WHERE campaign_id='recent'").get().n,1);
+  }finally{db.close();}
+});
+
+test("campaign workspace includes filters, deletion confirmation and recipient export",()=>{
+  const page=readFileSync("src/app/(dashboard)/campaigns/page.tsx","utf8");
+  assert.match(page,/visibleCampaigns\.map\(c=>/);
+  assert.match(page,/window\.confirm\("Permanently delete campaign/);
+  assert.match(page,/method:"DELETE"/);
+  assert.match(page,/Export this page CSV/);
+});
