@@ -45,6 +45,10 @@ export default function CampaignsPage(){
   const [campaigns,setCampaigns]=useState<Campaign[]>([]);
   const [campaignQuery,setCampaignQuery]=useState("");
   const [campaignStatus,setCampaignStatus]=useState("all");
+  const [recipientQuery,setRecipientQuery]=useState("");
+  const [recipientStatus,setRecipientStatus]=useState("all");
+  const [templateName,setTemplateName]=useState("");
+  const [savedTemplates,setSavedTemplates]=useState<{name:string;subject:string;body:string}[]>([]);
   const [usage,setUsage]=useState({dailyLimit:1000,attemptsLast24Hours:0});
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -55,6 +59,38 @@ export default function CampaignsPage(){
   const [details,setDetails]=useState<Recipient[]>([]);
   const [detailLoading,setDetailLoading]=useState(false);
   const requestId=useRef<string|null>(null);
+  useEffect(()=>{
+    try {
+      const raw=window.localStorage.getItem("mail:campaign-templates:v1");
+      if(raw){
+        const data:unknown=JSON.parse(raw);
+        if(Array.isArray(data))setSavedTemplates(data.filter((v):v is {name:string;subject:string;body:string}=>Boolean(v)&&typeof v.name==="string"&&typeof v.subject==="string"&&typeof v.body==="string").slice(0,25));
+      }
+    }catch{/* Local templates are optional and never block the editor. */}
+  },[]);
+  function persistTemplates(templates:{name:string;subject:string;body:string}[]){
+    try{window.localStorage.setItem("mail:campaign-templates:v1",JSON.stringify(templates));setSavedTemplates(templates);setNotice("Template saved in this browser. It is not shared between devices.");}
+    catch{setError("Browser storage unavailable; template was not saved.");}
+  }
+  function saveTemplate(){
+    const title=templateName.trim().slice(0,80);
+    if(!title){setError("Enter a name to save a reusable template.");return;}
+    const existing=savedTemplates.findIndex(t=>t.name.toLowerCase()===title.toLowerCase());
+    if(existing>=0&&!window.confirm("Replace the existing template named "+title+"?"))return;
+    const templates=savedTemplates.filter(t=>t.name.toLowerCase()!==title.toLowerCase());
+    persistTemplates([{name:title,subject,body},...templates].slice(0,25));
+    setError("");
+  }
+  function applyTemplate(index:number){
+    const template=savedTemplates[index];if(!template)return;
+    if((subject!==DEFAULT_SUBJECT||body!==DEFAULT_BODY)&&!window.confirm("Replace the current subject and message with this saved template?"))return;
+    setSubject(template.subject);setBody(template.body);
+    requestId.current=null;setNotice("Template loaded. Review the personalized preview before sending.");
+  }
+  function deleteTemplate(index:number){
+    const template=savedTemplates[index];if(!template||!window.confirm("Remove saved template "+template.name+" from this browser?"))return;
+    persistTemplates(savedTemplates.filter((_,i)=>i!==index));
+  }
   const refresh=useCallback(async()=>{
     const data=await api<{campaigns:Campaign[];dailyLimit:number;attemptsLast24Hours:number}>("/api/campaigns");
     setCampaigns(data.campaigns);setUsage({dailyLimit:data.dailyLimit,attemptsLast24Hours:data.attemptsLast24Hours});setLoading(false);
@@ -64,15 +100,17 @@ export default function CampaignsPage(){
     let active=true;
     void api<{mailboxes:Mailbox[]}>("/api/mailboxes").then(data=>{if(!active)return;setMailboxes(data.mailboxes);const first=data.mailboxes.find(m=>!m.disabled&&m.senderAddresses?.length);if(first)setSender(first.id+"|"+first.senderAddresses[0]);}).catch(e=>{if(active)setError(e.message)});
     void refresh().catch(e=>{if(active){setError(e.message);setLoading(false)}});
-    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void refresh().catch(()=>{});},5000);
-    return()=>{active=false;window.clearInterval(timer)};
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible"&&navigator.onLine)void refresh().catch(()=>{});},30000);
+    const sync=()=>{if(document.visibilityState==="visible"&&navigator.onLine)void refresh().catch(()=>{});};
+    window.addEventListener("online",sync);document.addEventListener("visibilitychange",sync);
+    return()=>{active=false;window.clearInterval(timer);window.removeEventListener("online",sync);document.removeEventListener("visibilitychange",sync)};
   },[user?.role,refresh]);
   useEffect(()=>{
     if(!selected || user?.role!=="admin")return;
     let active=true;
     const load=async()=>{try{const data=await api<{recipients:Recipient[]}>("/api/campaigns?id="+encodeURIComponent(selected)+"&page="+detailPage);if(active)setDetails(data.recipients);}catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load recipients");}finally{if(active)setDetailLoading(false);}};
     setDetailLoading(true);void load();
-    const timer=window.setInterval(()=>{if(document.visibilityState==="visible")void load();},5000);
+    const timer=window.setInterval(()=>{if(document.visibilityState==="visible"&&navigator.onLine)void load();},30000);
     return()=>{active=false;window.clearInterval(timer)};
   },[selected,detailPage,user?.role]);
   useEffect(()=>{
@@ -119,7 +157,7 @@ export default function CampaignsPage(){
       requestId.current??=crypto.randomUUID();
       const result=await api<{id:string}>("/api/campaigns",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:requestId.current,name,mailboxId,from,csv,subject,body,consent,provider})});
       setNotice("Campaign queued. Background processing has been requested. Watch the campaign history for provider acceptance or errors.");
-      setSelected(result.id);setDetailPage(0);setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setName("");requestId.current=null;
+      setSelected(result.id);setDetailPage(0);setRecipientQuery("");setRecipientStatus("all");setRows([]);setCsv("");setFilename("");setConsent(false);setDuplicates(0);setName("");requestId.current=null;
       await refresh();
     }catch(e){setError(e instanceof Error?e.message:"Campaign could not be queued");}finally{setBusy(false);}
   }
@@ -134,6 +172,14 @@ export default function CampaignsPage(){
       await refresh();
     }catch(e){setError(e instanceof Error?e.message:"Unable to delete campaign");}
     finally{setBusy(false);}
+  }
+  function exportCampaignSummary(){
+    const quote=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
+    const columns=["name","sender","provider","status","created_at","total","pending","sending","accepted","review","cancelled"];
+    const lines=[columns.join(","),...visibleCampaigns.map(c=>columns.map(k=>quote(k==="created_at"?new Date(c.created_at).toISOString():String(c[k as keyof Campaign]??""))).join(","))];
+    const url=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));
+    const a=document.createElement("a");a.href=url;a.download="campaign-summary.csv";a.click();
+    window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function exportRecipients(){
     if(!details.length)return;
@@ -156,6 +202,7 @@ export default function CampaignsPage(){
   const current=campaigns.find(c=>c.id===selected);
   const remaining=Math.max(0,usage.dailyLimit-usage.attemptsLast24Hours);
   const visibleCampaigns=campaigns.filter(c=>(campaignStatus==="all"||c.status===campaignStatus)&&[c.name,c.sender].some(v=>v.toLowerCase().includes(campaignQuery.trim().toLowerCase())));
+  const visibleRecipients=details.filter(r=>(recipientStatus==="all"||r.status===recipientStatus)&&[r.email,r.error??""].some(v=>v.toLowerCase().includes(recipientQuery.trim().toLowerCase())));
   const completion=[Boolean(sender&&name.trim()),rows.length>0,Boolean(subject.trim()&&body.trim()),consent].filter(Boolean).length;
   const totalAccepted=campaigns.reduce((sum,c)=>sum+c.accepted,0);
   const totalReview=campaigns.reduce((sum,c)=>sum+c.review,0);
@@ -205,6 +252,7 @@ export default function CampaignsPage(){
           {rows.length>0&&<div className="mt-3 flex flex-wrap gap-2 text-xs"><span className="rounded-lg bg-emerald-100 px-3 py-2 font-semibold text-emerald-800">{rows.length.toLocaleString()} unique recipients</span><span className="rounded-lg bg-canvas px-3 py-2">{duplicates} duplicates removed</span></div>}
         </div>
         <div className="border-t border-line pt-5"><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Step 02 · Personalization</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Compose the experience</h2><p className="mt-2 text-sm text-fg-secondary">Every placeholder becomes an attendee-specific detail at delivery.</p></div>
+        <div className="space-y-3 rounded-2xl border border-line bg-canvas p-4"><div><h3 className="text-sm font-semibold">Reusable templates</h3><p className="mt-1 text-xs text-fg-secondary">Save subject and message templates locally in this browser. Recipient data is never stored in a template.</p></div><div className="flex flex-wrap gap-2"><input aria-label="Template name" className={field+" min-w-0 flex-1"} value={templateName} onChange={e=>setTemplateName(e.target.value)} maxLength={80} placeholder="Template name"/><button type="button" className={button} onClick={saveTemplate}>Save template</button></div>{savedTemplates.length>0&&<div className="flex flex-wrap gap-2">{savedTemplates.map((template,index)=><div key={template.name} className="inline-flex items-center rounded-xl border border-line bg-surface"><button type="button" className="px-3 py-2 text-xs font-semibold hover:text-blue-600" onClick={()=>applyTemplate(index)} title="Load saved template">{template.name}</button><button type="button" className="px-2 py-2 text-xs text-red-600" aria-label={"Delete template "+template.name} onClick={()=>deleteTemplate(index)}>×</button></div>)}</div>}</div>
         <label className="block space-y-2 text-sm font-medium">Subject<input className={field} value={subject} onChange={e=>setSubject(e.target.value)} maxLength={998}/></label>
         <div className="space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor="campaign-message" className="text-sm font-semibold">Message</label><div className="flex items-center gap-3"><span className="text-xs tabular-nums text-fg-secondary">{body.length.toLocaleString()} / 12,000</span><button type="button" className="text-xs font-semibold text-blue-600 underline-offset-4 hover:underline" onClick={()=>setBody(DEFAULT_BODY)}>Restore default</button></div></div><textarea id="campaign-message" aria-label="Campaign message" className={field+" min-h-[360px] resize-y font-mono text-[13px] leading-7"} value={body} onChange={e=>setBody(e.target.value)} maxLength={12000}/><p className="text-xs text-fg-secondary">Tip: use the merge-field chips below to personalize each message automatically.</p></div>
         <div className="flex flex-wrap gap-2">{CAMPAIGN_FIELDS.map(f=><button key={f} type="button" className="rounded-lg border border-line bg-canvas px-2 py-1 font-mono text-xs hover:border-blue-400" onClick={()=>setBody(b=>b+" {{"+f+"}}")}>{"{{"+f+"}}"}</button>)}</div>
@@ -221,10 +269,10 @@ export default function CampaignsPage(){
         <div className="rounded-2xl bg-canvas p-4 text-sm leading-relaxed text-fg-secondary"><strong className="text-fg">Delivery behavior</strong><p className="mt-2">Campaigns start through the outbound queue and continue independently of this page. Sending speed depends on provider limits and worker capacity. Provider acceptance does not guarantee inbox delivery. Failed or uncertain attempts require review; they are never automatically resent.</p></div>
       </section>
     </div>
-    <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Step 04 · Delivery intelligence</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Campaign history</h2></div><button className={button} onClick={()=>void refresh().catch(e=>setError(e.message))}>Refresh</button></div>
+    <section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-600">Step 04 · Delivery intelligence</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Campaign history</h2></div><div className="flex flex-wrap gap-2"><button type="button" className={button} onClick={exportCampaignSummary} disabled={!visibleCampaigns.length}>Export summary CSV</button><button className={button} onClick={()=>void refresh().catch(e=>setError(e.message))}>Refresh</button></div></div>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]"><label className="block"><span className="sr-only">Search campaigns</span><input type="search" className={field} placeholder="Search campaign or sender..." value={campaignQuery} onChange={e=>setCampaignQuery(e.target.value)}/></label><label className="block"><span className="sr-only">Filter by status</span><select className={field} value={campaignStatus} onChange={e=>setCampaignStatus(e.target.value)}><option value="all">All statuses</option><option value="active">Active</option><option value="paused">Paused</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></label></div>
       {loading?<p className="text-sm text-fg-secondary">Loading campaigns…</p>:campaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns yet. Create your first event campaign above.</p>:visibleCampaigns.length===0?<p className="rounded-xl bg-canvas p-5 text-sm text-fg-secondary">No campaigns match these filters.</p>:<div className="space-y-3">{visibleCampaigns.map(c=><article key={c.id} className="rounded-2xl border border-line bg-canvas/40 p-5 transition hover:border-blue-300 hover:shadow-sm"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="break-all font-semibold">{c.name}</h3><p className="mt-1 break-all text-xs text-fg-secondary">{c.sender} · {c.provider==="zoho"?"Zoho CPaaS":"Cloudflare"} · {new Date(c.created_at).toLocaleString()}</p></div><Badge status={c.status}/></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-canvas"><div className="h-full rounded-full bg-blue-600" style={{width:((c.accepted+c.review+c.cancelled)/Math.max(1,c.total)*100)+"%"}}/></div><p className="mt-2 text-xs text-fg-secondary">{c.total} total · {c.pending} pending · {c.sending} sending · {c.accepted} accepted · {c.review} review · {c.cancelled} cancelled</p><div className="mt-4 flex flex-wrap gap-2"><button className={button} onClick={()=>{setSelected(c.id);setDetailPage(0);setDetails([])}}>View recipients</button>{c.status==="active"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"pause")}>Pause</button>}{c.status==="paused"&&<button className={button} disabled={busy} onClick={()=>void action(c.id,"resume")}>Resume</button>}{["active","paused"].includes(c.status)&&<button className={button+" text-red-600"} disabled={busy} onClick={()=>void action(c.id,"cancel")}>Cancel</button>}{["completed","cancelled"].includes(c.status)&&<button type="button" className={button+" text-red-600"} disabled={busy} onClick={()=>void removeCampaign(c)}>Delete permanently</button>}</div></article>)}</div>}
     </section>
-    {selected&&<section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Recipients {current?"— "+current.name:""}</h2><div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={!details.length} onClick={exportRecipients}>Export this page CSV</button><button className={button} onClick={()=>setSelected(null)}>Close</button></div></div><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm"><thead className="bg-canvas"><tr><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Attempt / error</th></tr></thead><tbody>{details.map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.email}</td><td className="p-3"><Badge status={r.status}/></td><td className="max-w-sm break-words p-3 text-xs text-fg-secondary">{r.error??(r.attempted_at?new Date(r.attempted_at).toLocaleString():"—")}</td></tr>)}</tbody></table>{detailLoading&&<p className="p-3 text-sm text-fg-secondary">Loading recipients…</p>}</div><div className="flex items-center justify-between gap-3"><button className={button} disabled={detailPage===0||detailLoading} onClick={()=>setDetailPage(p=>p-1)}>Previous</button><span className="text-sm">Page {detailPage+1}</span><button className={button} disabled={detailLoading||details.length<100||detailPage>=99||(current?((detailPage+1)*100>=current.total):false)} onClick={()=>setDetailPage(p=>p+1)}>Next</button></div></section>}
+    {selected&&<section className={card+" space-y-4"}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold">Recipients {current?"— "+current.name:""}</h2><div className="flex flex-wrap gap-2"><button className={button} type="button" disabled={!details.length} onClick={exportRecipients}>Export this page CSV</button><button className={button} onClick={()=>setSelected(null)}>Close</button></div></div><div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_180px]"><input type="search" aria-label="Search recipients on current page" className={field} placeholder="Search recipient email or error on this page" value={recipientQuery} onChange={e=>setRecipientQuery(e.target.value)}/><select aria-label="Filter recipient status" className={field} value={recipientStatus} onChange={e=>setRecipientStatus(e.target.value)}><option value="all">All recipient statuses</option><option value="pending">Pending</option><option value="sending">Sending</option><option value="accepted">Accepted</option><option value="review">Needs review</option><option value="cancelled">Cancelled</option></select></div><p className="text-xs text-fg-secondary">Showing {visibleRecipients.length} of {details.length} recipients on this page. Search and export are page-scoped.</p><div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm"><thead className="bg-canvas"><tr><th className="p-3">Email</th><th className="p-3">Status</th><th className="p-3">Attempt / error</th></tr></thead><tbody>{visibleRecipients.map(r=><tr key={r.email} className="border-t border-line"><td className="p-3">{r.email}</td><td className="p-3"><Badge status={r.status}/></td><td className="max-w-sm break-words p-3 text-xs text-fg-secondary">{r.error??(r.attempted_at?new Date(r.attempted_at).toLocaleString():"—")}</td></tr>)}</tbody></table>{detailLoading&&<p className="p-3 text-sm text-fg-secondary">Loading recipients…</p>}</div><div className="flex items-center justify-between gap-3"><button className={button} disabled={detailPage===0||detailLoading} onClick={()=>setDetailPage(p=>p-1)}>Previous</button><span className="text-sm">Page {detailPage+1}</span><button className={button} disabled={detailLoading||details.length<100||detailPage>=99||(current?((detailPage+1)*100>=current.total):false)} onClick={()=>setDetailPage(p=>p+1)}>Next</button></div></section>}
   </div>;
 }
