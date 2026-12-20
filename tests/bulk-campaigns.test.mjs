@@ -160,3 +160,26 @@ test("campaign workspace includes filters, deletion confirmation and recipient e
   assert.match(page,/method:"DELETE"/);
   assert.match(page,/Export this page CSV/);
 });
+
+test("recipient search is owner-scoped, parameterized, filtered and paginated",()=>{
+  const service=readFileSync("src/lib/campaigns/service.ts","utf8");
+  const route=readFileSync("src/app/api/campaigns/route.ts","utf8");
+  const page=readFileSync("src/app/(dashboard)/campaigns/page.tsx","utf8");
+  assert.match(service,/WHERE id=\? AND user_id=\?/);
+  assert.match(service,/LOWER\(email\) LIKE \?/);
+  assert.match(service,/LOWER\(COALESCE\(error,''\)\) LIKE \?/);
+  assert.match(service,/bind\(\.\.\.args,page\*100\)/);
+  assert.match(route,/campaignDetails\(env,user\.id,id,page,search,status\)/);
+  assert.match(page,/debouncedRecipientQuery/);
+  assert.match(page,/setRecipientTotal\(data\.total\)/);
+  const db=new Database(":memory:");
+  try{
+    db.exec("PRAGMA foreign_keys=ON; CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u');");
+    db.exec(readFileSync("drizzle/migrations/0110_mail_campaigns.sql","utf8"));
+    db.prepare("INSERT INTO mail_campaigns(id,user_id,mailbox_id,sender,name,subject,body,created_at) VALUES('test','u','m','s@example.com','test','subject','body',1)").run();
+    db.prepare("INSERT INTO mail_campaign_recipients(id,campaign_id,email,fields,status,error) VALUES('1','test','alice@example.com','{}','accepted',NULL),('2','test','bob@example.com','{}','review','Temporary provider error')").run();
+    const match=db.prepare("SELECT email FROM mail_campaign_recipients WHERE campaign_id=? AND (LOWER(email) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(error,'')) LIKE ? ESCAPE '\\') AND status=? ORDER BY id LIMIT 100 OFFSET ?");
+    assert.deepEqual(match.all("test","%provider%","%provider%","review",0).map(r=>r.email),["bob@example.com"]);
+    assert.deepEqual(match.all("test","%alice%","%alice%","accepted",0).map(r=>r.email),["alice@example.com"]);
+  }finally{db.close();}
+});
