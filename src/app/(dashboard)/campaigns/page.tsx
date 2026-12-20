@@ -18,7 +18,7 @@ function Badge({status}:{status:string}){return <span className={"inline-flex ro
 async function api<T>(path:string,options:RequestInit={}):Promise<T>{
   const res=await authFetch(path,{...options,cache:"no-store"});
   const data=await res.json();
-  if(!res.ok) throw new Error(typeof data.error==="string"?data.error:"Request failed");
+  if(!res.ok) throw new Error(data && typeof data==="object" && "error" in data && typeof data.error==="string"?data.error:"Request failed");
   return data as T;
 }
 export default function CampaignsPage(){
