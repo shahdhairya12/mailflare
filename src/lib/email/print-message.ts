@@ -11,6 +11,7 @@ export type PrintableEmail = {
   date?: string | Date | null;
   text?: string | null;
   html?: string | null;
+  attachments?: string[];
 };
 
 function plainText(message: PrintableEmail): string {
@@ -64,6 +65,7 @@ export function printEmail(message: PrintableEmail): boolean {
     const date = new Date(message.date);
     if (!Number.isNaN(date.getTime())) addRow("Date", date.toLocaleString());
   }
+  if (message.attachments?.length) addRow("Files", message.attachments.join(", "));
   const body = doc.createElement("div");
   body.className = "body";
   body.textContent = plainText(message);
