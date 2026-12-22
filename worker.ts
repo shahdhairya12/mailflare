@@ -35,12 +35,22 @@ import {
 import { processAgentDraftJob } from "./src/lib/agent/jobs/utils";
 import { handleDavRequest, isDavPath } from "./src/lib/dav/handler";
 import { guardMtaStsHost, isMtaStsHost } from "./src/lib/deliverability/mta-sts";
+import { guardPrintVerificationHost, hardenPrintVerificationResponse, MAIL_VERIFICATION_HOST } from "./src/lib/email/verification-host";
 export { RealtimeHub } from "./src/lib/realtime/hub";
 
 export default {
 	async fetch(request: Request, rawEnv: CloudflareEnv, ctx: ExecutionContext) {
 		// An mta-sts.<domain> host serves the policy file and nothing else of the app.
 		const requestUrl = new URL(request.url);
+		// Only the public signed-print verification endpoint is accessible through
+		// verify.mail.shahdhairyah.in. Never expose inbox, auth, admin or DAV there.
+		const verificationGuard = guardPrintVerificationHost(request);
+		if (verificationGuard) return verificationGuard;
+		if (requestUrl.hostname.toLowerCase() === MAIL_VERIFICATION_HOST) {
+			const verificationEnv = withDatabase(withStorage(rawEnv));
+			const response = await vinextHandler.fetch(request, verificationEnv, ctx);
+			return hardenPrintVerificationResponse(response);
+		}
 		const blocked = guardMtaStsHost({ hostname: requestUrl.hostname, pathname: requestUrl.pathname, method: request.method });
 		if (blocked) return blocked;
 		// CalDAV/CardDAV use methods Next route handlers cannot express (PROPFIND, REPORT). They skip the D1 read
