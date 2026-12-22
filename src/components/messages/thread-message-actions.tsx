@@ -187,7 +187,8 @@ export function ThreadMessageActions({
 								{t("message.forward")}
 							</DropdownMenuItem>
 							<DropdownMenuItem icon={<FileText className="h-4 w-4" />} onSelect={() => {
-								const opened = printEmail({
+								void printEmail({
+									messageId: message.id,
 									subject: message.subject,
 									from: message.fromAddr,
 									to: message.toAddr,
@@ -197,8 +198,7 @@ export function ThreadMessageActions({
 									text: message.textBody,
 									html: message.htmlBody,
 									attachments: message.attachments.map((item) => item.filename),
-								});
-								if (!opened) setError("Allow pop-ups to print this email.");
+								}).then((opened) => { if (!opened) setError("Unable to prepare verified print. Check pop-up settings."); }).catch(() => setError("Unable to print this email."));
 							}}>
 								Print email
 							</DropdownMenuItem>
