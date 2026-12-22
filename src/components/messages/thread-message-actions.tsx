@@ -196,6 +196,7 @@ export function ThreadMessageActions({
 									date: message.createdAt,
 									text: message.textBody,
 									html: message.htmlBody,
+									attachments: message.attachments.map((item) => item.filename),
 								});
 								if (!opened) setError("Allow pop-ups to print this email.");
 							}}>
