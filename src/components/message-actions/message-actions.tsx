@@ -477,7 +477,8 @@ export function MessageActions({
 					</>
 				)}
 				<DropdownMenuItem icon={<FileText size={iconSize} />} onSelect={() => {
-					const opened = printEmail({
+					void printEmail({
+						messageId,
 						subject,
 						from: message?.fromAddr ?? senderAddress,
 						to: message?.toAddr,
@@ -485,8 +486,7 @@ export function MessageActions({
 						date: messageMeta?.createdAt,
 						text: bodyText,
 						html: bodyHtml,
-					});
-					if (!opened) setError("Allow pop-ups to print this email.");
+					}).then((opened) => { if (!opened) setError("Unable to prepare verified print. Check pop-up settings."); }).catch(() => setError("Unable to print this email."));
 				}}>
 					Print email
 				</DropdownMenuItem>
