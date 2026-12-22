@@ -1,6 +1,7 @@
 import QRCode from "qrcode";
+import { sanitizeEmailHtml } from "@/lib/email/html";
 
-/** Print one message with a signed verification QR on its final sheet. */
+/** Only a stored, authorized server snapshot can be printed with a verification seal. */
 export type PrintableEmail = {
   messageId: string;
   subject?: string | null;
@@ -13,113 +14,185 @@ export type PrintableEmail = {
   html?: string | null;
   attachments?: string[];
 };
-function plainText(message: PrintableEmail): string {
-  if (message.text?.trim()) return message.text;
-  if (!message.html) return "";
-  const parsed = new DOMParser().parseFromString(message.html, "text/html");
-  parsed.querySelectorAll("script, style, template, noscript, svg, iframe, object, form, input").forEach(node => node.remove());
-  parsed.querySelectorAll("br").forEach(node => node.replaceWith("\n"));
-  parsed.querySelectorAll("p, div, li, tr, h1, h2, h3").forEach(node => node.append("\n"));
-  return (parsed.body.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
-}
 
-const stylesheet = `
-  @page { size: A4; margin: 17mm 16mm; }
-  * { box-sizing: border-box; }
-  body { margin: 0; color: #202124; background: white; font: 11pt/1.65 Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .brand { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #dadce0; padding-bottom: 18px; margin-bottom: 28px; }
-  .logo { font-size: 15pt; letter-spacing: -.6px; font-weight: 700; color: #1a73e8; }
-  .mark { font-size: 8pt; text-transform: uppercase; letter-spacing: 1.5px; color: #5f6368; }
-  h1 { font-size: 22pt; font-weight: 600; letter-spacing: -.9px; line-height: 1.3; overflow-wrap: anywhere; margin: 0 0 25px; }
-  .headers { border-bottom: 1px solid #e8eaed; padding-bottom: 21px; margin-bottom: 26px; }
-  .line { display: grid; grid-template-columns: 72px minmax(0,1fr); padding: 4px 0; gap: 10px; overflow-wrap: anywhere; font-size: 10pt; }
-  .key { color: #5f6368; }
-  .value { color: #202124; }
-  .body { min-height: 160px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11pt; line-height: 1.75; }
-  .attachments { border-top: 1px solid #e8eaed; margin-top: 28px; padding-top: 16px; font-size: 9pt; color: #5f6368; overflow-wrap: anywhere; }
-  .certificate { break-before: page; page-break-before: always; min-height: 245mm; display: flex; flex-direction: column; justify-content: flex-end; }
-  .verify { border-top: 2px solid #1a73e8; padding: 20px 0 0; display: flex; align-items: center; gap: 20px; }
-  .qr { width: 116px; height: 116px; display: block; flex-shrink: 0; }
-  .verify-title { font-size: 13pt; font-weight: 700; margin: 0; }
-  .verify-desc { margin: 6px 0 0; font-size: 9pt; color: #5f6368; line-height: 1.55; }
-  .verify-url { font-size: 8pt; overflow-wrap: anywhere; color: #1a73e8; margin: 8px 0 0; }
-  .disclaimer { margin-top: 16px; color: #80868b; font-size: 8pt; line-height: 1.55; }
-  @media screen { body { max-width: 820px; margin: 28px auto; padding: 30px; box-shadow: 0 12px 50px #0001; } .certificate { min-height: 750px; } }
+type PrintResponse = {
+  url: string;
+  issuedAt: string;
+  print: Omit<PrintableEmail, "messageId">;
+};
+
+const styles = String.raw`
+  @page { size: A4; margin: 16mm 16mm 15mm; }
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; color: #202124; background: #fff; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.58; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sheet { width: 100%; min-height: 252mm; display: flex; flex-direction: column; }
+  .masthead { display:flex; align-items:center; gap: 13px; border-bottom: 1px solid #e5e9f0; padding-bottom: 17px; margin-bottom: 25px; }
+  .brand-icon { width: 37px; height: 37px; object-fit: contain; }
+  .brand-name { display: block; font-size: 13pt; font-weight: 700; line-height: 1.15; letter-spacing: -.25px; }
+  .brand-subtitle { display:block; font-size: 8pt; letter-spacing: .11em; text-transform: uppercase; color: #64748b; margin-top: 3px; }
+  .masthead-right { margin-left: auto; font-size: 8pt; color: #64748b; letter-spacing: .07em; text-transform: uppercase; }
+  h1 { font-size: 20pt; line-height: 1.27; letter-spacing: -.65px; font-weight: 650; margin: 0 0 19px; overflow-wrap: anywhere; }
+  .meta { padding: 15px 0; border-top: 1px solid #e5e9f0; border-bottom: 1px solid #e5e9f0; margin-bottom: 24px; }
+  .meta-row { display: grid; grid-template-columns: 62px minmax(0,1fr); gap: 13px; padding: 3px 0; break-inside: avoid; font-size: 9.6pt; }
+  .meta-label { color: #64748b; font-weight: 600; }
+  .meta-value { color: #1e293b; overflow-wrap: anywhere; }
+  .message-body { overflow-wrap: anywhere; font-size: 10.5pt; line-height: 1.68; }
+  .message-body a { color: #155eef; text-decoration: underline; }
+  .message-body img { max-width: 100% !important; height: auto !important; }
+  .message-body table { max-width: 100% !important; border-collapse: collapse; }
+  .message-body pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .plain-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .files { margin-top: 25px; padding: 14px 0; border-top: 1px solid #e5e9f0; color: #475569; font-size: 9pt; overflow-wrap:anywhere; }
+  .files b { display: block; color: #1e293b; margin-bottom: 5px; }
+  .seal { margin-top: auto; padding-top: 28px; break-inside: avoid; page-break-inside: avoid; }
+  .seal-divider { height: 2px; background: #1f62db; margin-bottom: 16px; }
+  .seal-content { display: grid; grid-template-columns: 102px minmax(0,1fr); gap: 17px; align-items: center; }
+  .qr { display: block; width: 102px; height: 102px; object-fit: contain; }
+  .seal-eyebrow { margin: 0 0 3px; color: #2563eb; font-size: 7.7pt; font-weight: bold; letter-spacing: .12em; text-transform: uppercase; }
+  .seal-title { margin: 0; font-weight: 700; font-size: 12.4pt; color: #0f172a; }
+  .seal-desc { margin: 5px 0; color: #475569; font-size: 8.2pt; line-height: 1.5; }
+  .seal-link { margin: 6px 0 0; font-size: 7.6pt; line-height: 1.35; color: #1d4ed8; overflow-wrap: anywhere; }
+  .footer { border-top: 1px solid #e5e9f0; padding-top: 10px; margin-top: 16px; display:flex; justify-content:space-between; gap: 14px; font-size: 7.3pt; color: #64748b; }
+  .disclaimer { margin-top: 9px; font-size: 7.1pt; color: #64748b; line-height: 1.45; }
+  @media screen {
+    body { background:#f1f5f9; padding: 28px 15px; }
+    .sheet { max-width: 210mm; margin: 0 auto; background: white; padding: 21mm 17mm; box-shadow: 0 15px 60px #0f172a18; }
+  }
+  @media print {
+    .sheet { min-height: 252mm; }
+    .masthead, .meta, .seal, .footer { break-inside: avoid; }
+    a { text-decoration-skip-ink: auto; }
+  }
 `;
 
-function element(doc: Document, tag: string, cls: string, text?: string): HTMLElement {
-  const el = doc.createElement(tag);
-  el.className = cls;
-  if (text !== undefined) el.textContent = text;
-  return el;
+function node(doc: Document, tag: string, className: string, text?: string): HTMLElement {
+  const item = doc.createElement(tag);
+  item.className = className;
+  if (text !== undefined) item.textContent = text;
+  return item;
 }
-function addRow(doc: Document, container: HTMLElement, name: string, value: string | null | undefined) {
+function row(doc: Document, parent: HTMLElement, label: string, value: string | null | undefined) {
   if (!value?.trim()) return;
-  const line = element(doc, "div", "line");
-  line.append(element(doc, "span", "key", name), element(doc, "span", "value", value));
-  container.append(line);
+  const entry = node(doc, "div", "meta-row");
+  entry.append(node(doc, "span", "meta-label", label), node(doc, "span", "meta-value", value));
+  parent.append(entry);
 }
-
+function makeBody(doc: Document, record: PrintResponse["print"]): HTMLElement {
+  const article = node(doc, "article", "message-body");
+  if (record.html?.trim()) {
+    // Reuse the application's existing email sanitizer. Scripts, forms, remote
+    // resources and unsafe attributes are not admitted to the print document.
+    const sanitized = sanitizeEmailHtml(record.html);
+    if (sanitized) {
+      const template = document.createElement("template");
+      template.innerHTML = sanitized;
+      article.append(doc.importNode(template.content, true));
+      return article;
+    }
+  }
+  article.append(node(doc, "div", "plain-text", record.text || ""));
+  return article;
+}
+function parseSafeVerificationUrl(value: string): string {
+  const url = new URL(value);
+  const current = window.location.hostname;
+  const allowedHosts = new Set([current, "verify.mail.shahdhairyah.in"]);
+  if (url.protocol !== "https:" && url.origin !== window.location.origin) throw new Error("Invalid verification URL");
+  if (!allowedHosts.has(url.hostname) || !url.pathname.startsWith("/verify/")) throw new Error("Unexpected verification host");
+  return url.href;
+}
+function waitForImage(img: HTMLImageElement): Promise<void> {
+  if (img.complete && img.naturalWidth) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error("Printable image could not load"));
+  });
+}
 /**
- * The popup opens synchronously (avoids popup blockers); only authenticated
- * users can issue proofs. Do not print a false "verified" QR when issuance fails.
+ * Open immediately to avoid popup blockers; request the canonical server record,
+ * generate the QR, wait for print assets, then invoke the native browser dialog.
+ * The footer occupies the END of the LAST content page, not a mostly empty extra page.
  */
 export async function printEmail(message: PrintableEmail): Promise<boolean> {
   const popup = window.open("", "_blank");
   if (!popup) return false;
   popup.opener = null;
   const doc = popup.document;
-  doc.title = message.subject?.trim() || "Email";
-  doc.body.textContent = "Preparing secure print…";
+  doc.title = message.subject || "Mail print";
+  doc.body.textContent = "Preparing your print document…";
   try {
-    const response = await fetch(`/api/messages/${encodeURIComponent(message.messageId)}/print-verification`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" } });
-    if (!response.ok) throw new Error("Unable to create email verification record");
-    const data = await response.json() as { url?: string; issuedAt?: string };
-    if (!data.url || !data.url.startsWith("https://") && !data.url.startsWith(window.location.origin)) throw new Error("Invalid verification URL");
-    const qrData = await QRCode.toDataURL(data.url, { width: 300, margin: 1, errorCorrectionLevel: "M", color: { dark: "#172b4d", light: "#ffffff" } });
+    const response = await fetch(
+      "/api/messages/" + encodeURIComponent(message.messageId) + "/print-verification",
+      { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" } },
+    );
+    if (!response.ok) throw new Error("Print verification could not be issued. Please try again.");
+    const payload = await response.json() as PrintResponse;
+    if (!payload.print || typeof payload.url !== "string") throw new Error("Missing print document data");
+    const verifyUrl = parseSafeVerificationUrl(payload.url);
+    const qrUrl = await QRCode.toDataURL(verifyUrl, {
+      width: 360, margin: 1, errorCorrectionLevel: "M",
+      color: { dark: "#12223f", light: "#ffffff" },
+    });
     const style = doc.createElement("style");
-    style.textContent = stylesheet;
+    style.textContent = styles;
     doc.head.append(style);
-    const root = doc.createElement("main");
-    const brand = element(doc, "header", "brand");
-    brand.append(element(doc, "span", "logo", "Mail"), element(doc, "span", "mark", "Printed correspondence"));
-    root.append(brand, element(doc, "h1", "", message.subject?.trim() || "(No subject)"));
-    const headers = element(doc, "section", "headers");
-    addRow(doc, headers, "From", message.from);
-    addRow(doc, headers, "To", message.to);
-    addRow(doc, headers, "Cc", message.cc);
-    addRow(doc, headers, "Bcc", message.bcc);
-    if (message.date) {
-      const date = new Date(message.date);
-      if (!Number.isNaN(date.getTime())) addRow(doc, headers, "Date", date.toLocaleString());
+    const sheet = node(doc, "main", "sheet");
+    const masthead = node(doc, "header", "masthead");
+    const logo = doc.createElement("img");
+    logo.src = window.location.origin + "/mail-brand-icon.webp";
+    logo.className = "brand-icon";
+    logo.alt = "Mail";
+    const identity = node(doc, "div", "");
+    identity.append(node(doc, "strong", "brand-name", "Mail by Shah Dhairya"), node(doc, "span", "brand-subtitle", "Correspondence record"));
+    masthead.append(logo, identity, node(doc, "span", "masthead-right", "Email print"));
+    sheet.append(masthead, node(doc, "h1", "subject", payload.print.subject?.trim() || "(No subject)"));
+    const metadata = node(doc, "section", "meta");
+    row(doc, metadata, "From", payload.print.from);
+    row(doc, metadata, "To", payload.print.to);
+    row(doc, metadata, "Cc", payload.print.cc);
+    row(doc, metadata, "Bcc", payload.print.bcc);
+    if (payload.print.date) {
+      const date = new Date(payload.print.date);
+      if (!Number.isNaN(date.getTime())) row(doc, metadata, "Date", date.toLocaleString());
     }
-    root.append(headers, element(doc, "article", "body", plainText(message)));
-    if (message.attachments?.length) root.append(element(doc, "div", "attachments", "Attachments: " + message.attachments.join(" · ")));
-    const certificate = element(doc, "section", "certificate");
-    const verification = element(doc, "div", "verify");
+    sheet.append(metadata, makeBody(doc, payload.print));
+    if (payload.print.attachments?.length) {
+      const files = node(doc, "section", "files");
+      files.append(node(doc, "b", "", "Attachments (" + payload.print.attachments.length + ")"),
+        node(doc, "div", "", payload.print.attachments.join(" · ")));
+      sheet.append(files);
+    }
+    const seal = node(doc, "section", "seal");
+    seal.append(node(doc, "div", "seal-divider"));
+    const sealContent = node(doc, "div", "seal-content");
     const qr = doc.createElement("img");
     qr.className = "qr";
-    qr.alt = "Scan to validate this print record";
-    const details = element(doc, "div", "verify-details");
-    details.append(
-      element(doc, "h2", "verify-title", "Verify this printed email"),
-      element(doc, "p", "verify-desc", "Scan the QR code to check whether this Mail-issued print record still matches the stored message."),
-      element(doc, "p", "verify-url", data.url),
-    );
-    verification.append(qr, details);
-    certificate.append(verification, element(doc, "p", "disclaimer", "Verification confirms a record issued by this Mail installation. It does not independently prove the sender’s identity, external delivery, or that a physical page has not been altered."));
-    root.append(certificate);
-    doc.body.replaceChildren(root);
-    await new Promise<void>((resolve, reject) => {
-      qr.onload = () => resolve();
-      qr.onerror = () => reject(new Error("QR image unavailable"));
-      qr.src = qrData;
-    });
+    qr.alt = "QR code to verify this printed email";
+    const text = node(doc, "div", "");
+    text.append(node(doc, "p", "seal-eyebrow", "Document verification"),
+      node(doc, "h2", "seal-title", "Scan to verify this email"),
+      node(doc, "p", "seal-desc", "This secure QR checks the signed record against the message stored in Mail."),
+      node(doc, "p", "seal-link", verifyUrl));
+    sealContent.append(qr, text);
+    seal.append(sealContent);
+    const footer = node(doc, "footer", "footer");
+    footer.append(node(doc, "span", "", "Mail by Shah Dhairya · shahdhairyah.in"),
+      node(doc, "span", "", "Issued " + (payload.issuedAt ? new Date(payload.issuedAt).toLocaleString() : "")));
+    seal.append(footer,
+      node(doc, "p", "disclaimer", "Verification confirms an installation-issued record, not independent proof of sender identity, delivery or the authenticity of a physical copy."));
+    sheet.append(seal);
+    doc.body.replaceChildren(sheet);
+    qr.src = qrUrl;
+    await Promise.all([waitForImage(qr), waitForImage(logo).catch(() => { logo.remove(); })]);
+    // Give the browser a frame to complete layout before invoking print.
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+    if (popup.closed) return false;
     popup.focus();
     popup.print();
     return true;
   } catch (error) {
-    doc.body.textContent = error instanceof Error ? error.message : "Could not prepare print document";
+    if (!popup.closed) doc.body.textContent = error instanceof Error ? error.message : "Could not prepare print";
     return false;
   }
 }
