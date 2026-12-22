@@ -3,6 +3,7 @@ import { checkPrintProof, snapshotDigest } from "@/lib/email/print-proof";
 import { loadPrintSnapshot } from "@/lib/email/print-snapshot";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Verify printed email | Mail by Shah Dhairya", robots: { index: false, follow: false } };
 type Props = { params: Promise<{ token: string }> };
 
 export default async function VerifyPrintedEmail({ params }: Props) {
@@ -11,31 +12,57 @@ export default async function VerifyPrintedEmail({ params }: Props) {
   const proof = await checkPrintProof(env, token);
   const snapshot = proof ? await loadPrintSnapshot(env, proof.id) : null;
   const valid = !!proof && !!snapshot && await snapshotDigest(snapshot) === proof.digest;
-  const timestamp = proof ? new Date(proof.issued).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "long", timeStyle: "short" }) : null;
+  const issued = valid && proof ? new Date(proof.issued).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata", dateStyle: "long", timeStyle: "short",
+  }) : null;
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-12 text-slate-900">
-      <section className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/60">
-        <div className="border-b border-slate-100 px-7 py-7">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Mail by Shah Dhairya</p>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight">Printed email verification</h1>
-          <p className="mt-2 text-sm text-slate-500">Document integrity check</p>
-        </div>
-        <div className="space-y-5 px-7 py-8">
-          <div role="status" className={valid ? "rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900" : "rounded-2xl border border-red-200 bg-red-50 p-5 text-red-900"}>
-            <div className="text-lg font-bold">{valid ? "Verified print record" : "Unable to verify"}</div>
-            <p className="mt-1 text-sm">{valid
-              ? "This link was signed by this Mail installation and its recorded message snapshot still matches."
-              : "The link is invalid, expired, the message has changed, or the record is no longer available."}</p>
+    <main className="min-h-screen bg-[#f5f7fb] px-4 py-10 text-slate-900 sm:py-16">
+      <div className="mx-auto max-w-2xl">
+        <div className="mb-9 flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
+            <span aria-hidden="true" className="text-2xl font-bold text-blue-600">M</span>
           </div>
-          {valid && timestamp && <dl className="grid grid-cols-[110px_1fr] gap-y-3 text-sm">
-            <dt className="text-slate-500">Issued</dt><dd className="font-medium">{timestamp} IST</dd>
-            <dt className="text-slate-500">Integrity</dt><dd className="font-medium">HMAC-SHA256 / SHA-256</dd>
-          </dl>}
-          <p className="border-t border-slate-100 pt-5 text-xs leading-5 text-slate-500">
-            Verification confirms a print snapshot issued by this Mail service. It does not certify the external sender's identity, legal authenticity, actual delivery, or the physical printout's unchanged content. Verify sender details independently when necessary.
-          </p>
+          <div>
+            <div className="font-semibold tracking-tight">Mail by Shah Dhairya</div>
+            <div className="text-xs tracking-wide text-slate-500">PRINT RECORD VERIFICATION</div>
+          </div>
         </div>
-      </section>
+        <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-xl shadow-slate-200/50">
+          <div className="border-b border-slate-100 bg-gradient-to-br from-slate-50 via-white to-blue-50 px-6 py-8 sm:px-9">
+            <div className="mb-4 inline-flex rounded-full border border-blue-100 bg-white px-3 py-1 text-xs font-semibold text-blue-700">DOCUMENT INTEGRITY</div>
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Printed email verification</h1>
+            <p className="mt-2 max-w-lg text-sm leading-6 text-slate-600">Verify that the QR belongs to a print record issued by this Mail installation and that the underlying stored message has not changed.</p>
+          </div>
+          <div className="space-y-7 px-6 py-8 sm:px-9">
+            <div role="status" className={valid
+              ? "rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 text-emerald-900"
+              : "rounded-2xl border border-rose-200 bg-rose-50/70 p-5 text-rose-900"}>
+              <div className="flex items-center gap-3">
+                <div aria-hidden="true" className={valid ? "flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-xl" : "flex h-10 w-10 items-center justify-center rounded-full bg-rose-100 text-xl"}>{valid ? "✓" : "!"}</div>
+                <div>
+                  <h2 className="text-lg font-semibold">{valid ? "Print record verified" : "Verification unsuccessful"}</h2>
+                  <p className="mt-1 text-sm leading-6">{valid
+                    ? "The cryptographic signature is valid and the stored email snapshot matches."
+                    : "The QR link is invalid or expired, or the stored email was changed or removed."}</p>
+                </div>
+              </div>
+            </div>
+            {valid && proof && (
+              <dl className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-100 p-5 sm:grid-cols-2">
+                <div><dt className="text-xs text-slate-500">Issued on</dt><dd className="mt-1 text-sm font-medium">{issued} IST</dd></div>
+                <div><dt className="text-xs text-slate-500">Validation</dt><dd className="mt-1 text-sm font-medium">HMAC-SHA256 signature</dd></div>
+                <div><dt className="text-xs text-slate-500">Snapshot fingerprint</dt><dd className="mt-1 break-all font-mono text-xs font-medium">{proof.digest.slice(0, 20)}…</dd></div>
+                <div><dt className="text-xs text-slate-500">Verification provider</dt><dd className="mt-1 text-sm font-medium">Mail by Shah Dhairya</dd></div>
+              </dl>
+            )}
+            <div className="border-t border-slate-100 pt-6">
+              <h3 className="text-sm font-semibold">What does this verify?</h3>
+              <p className="mt-2 text-xs leading-6 text-slate-500">This service only attests that it issued a signed print record matching a message currently stored in its system. It does not independently certify sender identity, external delivery, legal authenticity or whether a physical printed page was altered. Check these details independently when needed.</p>
+            </div>
+          </div>
+        </section>
+        <p className="mt-7 text-center text-xs text-slate-400">Mail by Shah Dhairya · Secure correspondence workspace</p>
+      </div>
     </main>
   );
 }
