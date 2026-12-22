@@ -41,5 +41,6 @@ export function hardenPrintVerificationResponse(response: Response): Response {
   headers.set("Referrer-Policy", "no-referrer");
   headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   headers.set("X-Content-Type-Options", "nosniff");
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  const emptyBody = response.status === 204 || response.status === 205 || response.status === 304;
+  return new Response(emptyBody ? null : response.body, { status: response.status, statusText: response.statusText, headers });
 }
