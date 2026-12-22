@@ -1,12 +1,11 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { messages } from "@/db/schema";
 import { getEmailAddress } from "@/lib/email/address";
 import { copyMessageAttachments } from "@/lib/email/attachments";
 import { buildSnippet } from "@/lib/email/parse";
 import { resolveInboundAddress, resolveInboxRuleDestination } from "@/lib/email/routing";
-import { normalizeMessageId } from "@/lib/email/threading";
-import { resolveThreadId } from "@/lib/email/thread-lookup";
+import { normalizeMessageId, resolveThreadId } from "@/lib/email/threading";
 import { getMailboxNotificationUserIds, notifyUsersOfNewMessage } from "@/lib/realtime/utils";
 import { buildNewMessageNotification } from "@/lib/email/inbound-notification";
 import { dispatchWebhooks } from "@/lib/email/webhooks";
