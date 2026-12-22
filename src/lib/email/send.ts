@@ -276,9 +276,9 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				await db.update(messages).set({ textBody: prepared.text ?? null, htmlBody: prepared.html ?? null }).where(eq(messages.id, messageId));
 			}
 			const html = input.trackOpens && prepared.html ? await withTrackingPixel(env, messageId, from, prepared.html, input.publicOrigin) : prepared.html;
-			const response = await sendThroughProvider(
+			response = await sendThroughProvider(
 				env,
-				provider,
+				provider!,
 				{
 					from,
 					to,
@@ -298,7 +298,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 				},
 				jobId,
 			);
-			}
+		}
 		accepted = true;
 
 		// A fresh message starts its own conversation; Cloudflare's Message-ID is what
