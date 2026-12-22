@@ -72,11 +72,16 @@ function node(doc: Document, tag: string, className: string, text?: string): HTM
   if (text !== undefined) item.textContent = text;
   return item;
 }
+// Workers' HTMLRewriter also declares attach(Element, ...); use the native
+// Node.appendChild API so browser DOM typing and CI typechecks stay unambiguous.
+function attach(parent: Node, ...children: Node[]): void {
+  for (const child of children) parent.appendChild(child);
+}
 function row(doc: Document, parent: HTMLElement, label: string, value: string | null | undefined) {
   if (!value?.trim()) return;
   const entry = node(doc, "div", "meta-row");
-  entry.append(node(doc, "span", "meta-label", label), node(doc, "span", "meta-value", value));
-  parent.append(entry);
+  attach(entry, node(doc, "span", "meta-label", label), node(doc, "span", "meta-value", value));
+  attach(parent, entry);
 }
 function makeBody(doc: Document, record: PrintResponse["print"]): HTMLElement {
   const article = node(doc, "article", "message-body");
@@ -87,11 +92,11 @@ function makeBody(doc: Document, record: PrintResponse["print"]): HTMLElement {
     if (sanitized) {
       const template = document.createElement("template");
       template.innerHTML = sanitized;
-      article.append(doc.importNode(template.content, true));
+      attach(article, doc.importNode(template.content, true));
       return article;
     }
   }
-  article.append(node(doc, "div", "plain-text", record.text || ""));
+  attach(article, node(doc, "div", "plain-text", record.text || ""));
   return article;
 }
 function parseSafeVerificationUrl(value: string): string {
@@ -136,7 +141,7 @@ export async function printEmail(message: PrintableEmail): Promise<boolean> {
     });
     const style = doc.createElement("style");
     style.textContent = styles;
-    doc.head.append(style);
+    attach(doc.head, style);
     const sheet = node(doc, "main", "sheet");
     const masthead = node(doc, "header", "masthead");
     const logo = doc.createElement("img");
@@ -144,9 +149,9 @@ export async function printEmail(message: PrintableEmail): Promise<boolean> {
     logo.className = "brand-icon";
     logo.alt = "Mail";
     const identity = node(doc, "div", "");
-    identity.append(node(doc, "strong", "brand-name", "Mail by Shah Dhairya"), node(doc, "span", "brand-subtitle", "Correspondence record"));
-    masthead.append(logo, identity, node(doc, "span", "masthead-right", "Email print"));
-    sheet.append(masthead, node(doc, "h1", "subject", payload.print.subject?.trim() || "(No subject)"));
+    attach(identity, node(doc, "strong", "brand-name", "Mail by Shah Dhairya"), node(doc, "span", "brand-subtitle", "Correspondence record"));
+    attach(masthead, logo, identity, node(doc, "span", "masthead-right", "Email print"));
+    attach(sheet, masthead, node(doc, "h1", "subject", payload.print.subject?.trim() || "(No subject)"));
     const metadata = node(doc, "section", "meta");
     row(doc, metadata, "From", payload.print.from);
     row(doc, metadata, "To", payload.print.to);
@@ -156,32 +161,32 @@ export async function printEmail(message: PrintableEmail): Promise<boolean> {
       const date = new Date(payload.print.date);
       if (!Number.isNaN(date.getTime())) row(doc, metadata, "Date", date.toLocaleString());
     }
-    sheet.append(metadata, makeBody(doc, payload.print));
+    attach(sheet, metadata, makeBody(doc, payload.print));
     if (payload.print.attachments?.length) {
       const files = node(doc, "section", "files");
-      files.append(node(doc, "b", "", "Attachments (" + payload.print.attachments.length + ")"),
+      attach(files, node(doc, "b", "", "Attachments (" + payload.print.attachments.length + ")"),
         node(doc, "div", "", payload.print.attachments.join(" · ")));
-      sheet.append(files);
+      attach(sheet, files);
     }
     const seal = node(doc, "section", "seal");
-    seal.append(node(doc, "div", "seal-divider"));
+    attach(seal, node(doc, "div", "seal-divider"));
     const sealContent = node(doc, "div", "seal-content");
     const qr = doc.createElement("img");
     qr.className = "qr";
     qr.alt = "QR code to verify this printed email";
     const text = node(doc, "div", "");
-    text.append(node(doc, "p", "seal-eyebrow", "Document verification"),
+    attach(text, node(doc, "p", "seal-eyebrow", "Document verification"),
       node(doc, "h2", "seal-title", "Scan to verify this email"),
       node(doc, "p", "seal-desc", "This secure QR checks the signed record against the message stored in Mail."),
       node(doc, "p", "seal-link", verifyUrl));
-    sealContent.append(qr, text);
-    seal.append(sealContent);
+    attach(sealContent, qr, text);
+    attach(seal, sealContent);
     const footer = node(doc, "footer", "footer");
-    footer.append(node(doc, "span", "", "Mail by Shah Dhairya · shahdhairyah.in"),
+    attach(footer, node(doc, "span", "", "Mail by Shah Dhairya · shahdhairyah.in"),
       node(doc, "span", "", "Issued " + (payload.issuedAt ? new Date(payload.issuedAt).toLocaleString() : "")));
-    seal.append(footer,
+    attach(seal, footer,
       node(doc, "p", "disclaimer", "Verification confirms an installation-issued record, not independent proof of sender identity, delivery or the authenticity of a physical copy."));
-    sheet.append(seal);
+    attach(sheet, seal);
     doc.body.replaceChildren(sheet);
     qr.src = qrUrl;
     await Promise.all([waitForImage(qr), waitForImage(logo).catch(() => { logo.remove(); })]);
