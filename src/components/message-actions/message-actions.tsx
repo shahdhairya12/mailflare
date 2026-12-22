@@ -3,8 +3,9 @@
 import { createElement, useCallback, useMemo, useState } from "react";
 import { confirmDestructive, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, Toolbar, ToolbarOverflow, type ToolbarAction } from "@/design-system";
 import { usePathname, useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Ban, BellOff, Clock, FileCode2, Forward, Inbox, Mail, MailOpen, Note, Reply, ReplyAll, ShieldAlert, ShieldCheck, Tag, Trash2 } from "@/components/icons";
+import { Archive, ArchiveRestore, Ban, BellOff, Clock, FileCode2, Forward, Inbox, Mail, MailOpen, Note, FileText, Reply, ReplyAll, ShieldAlert, ShieldCheck, Tag, Trash2 } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
+import { printEmail } from "@/lib/email/print-message";
 import { useSelectedMailbox } from "@/components/mailbox-provider";
 import { useMessageCounts } from "@/hooks/use-message-counts";
 import { moveMessagesToCategory } from "@/lib/promotions/move-client";
@@ -475,6 +476,20 @@ export function MessageActions({
 						<DropdownMenuSeparator />
 					</>
 				)}
+				<DropdownMenuItem icon={<FileText size={iconSize} />} onSelect={() => {
+					const opened = printEmail({
+						subject,
+						from: message?.fromAddr ?? senderAddress,
+						to: message?.toAddr,
+						cc: message?.ccAddr,
+						date: messageMeta?.createdAt,
+						text: bodyText,
+						html: bodyHtml,
+					});
+					if (!opened) setError("Allow pop-ups to print this email.");
+				}}>
+					Print email
+				</DropdownMenuItem>
 				<DropdownMenuItem icon={<FileCode2 size={iconSize} />} onSelect={() => setSourceOpen(true)}>
 					{t("message.showOriginal")}
 				</DropdownMenuItem>
