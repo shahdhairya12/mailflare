@@ -1,46 +1,32 @@
-
 <div align="center">
 
-<img src="public/mail-brand-artwork.webp" alt="Mail by Shah Dhairya" width="220"/>
+<img src="public/mail-brand-artwork.webp" alt="Mail by Shah Dhairya — official brand artwork" width="245" />
 
-# MAIL
+# Mail — By Shah Dhairya
 
-### A smarter way to communicate, organize and collaborate.
+**Your inbox. Your files. Your calendar. One connected workspace.**
 
-**Personal Email & Digital Productivity Workspace**
+A customizable email and productivity platform built on an open-source foundation,\
+personally extended, branded and maintained by **Shah Dhairya Hardikbhai**.
 
-Designed, customized and maintained by  
-**Shah Dhairya Hardikbhai**
+[![Launch Mail](https://img.shields.io/badge/Launch-Mail-2563EB?style=for-the-badge&logo=icloud&logoColor=white)](https://mail.shahdhairyah.in)
+[![View Portfolio](https://img.shields.io/badge/Developer-Portfolio-111827?style=for-the-badge&logo=googlechrome&logoColor=white)](https://shahdhairyah.in)
+[![Report an Issue](https://img.shields.io/badge/Report-an_Issue-334155?style=for-the-badge&logo=github&logoColor=white)](https://github.com/shahdhairya12/mailflare/issues)
 
-<br/>
+![Next.js](https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=nextdotjs)
+![React](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=flat-square&logo=cloudflare&logoColor=white)
+![License](https://img.shields.io/badge/License-AGPL--3.0-64748B?style=flat-square)
+![Project](https://img.shields.io/badge/Project-Active_Development-16A34A?style=flat-square)
 
-[![Open Mail](https://img.shields.io/badge/OPEN-MAIL-2563EB?style=for-the-badge&logo=maildotru&logoColor=white)](https://mail.shahdhairyah.in)
-[![Portfolio](https://img.shields.io/badge/DEVELOPER-PORTFOLIO-111827?style=for-the-badge&logo=googlechrome&logoColor=white)](https://shahdhairyah.in)
+**MAIL • DRIVE • CALENDAR • CONTACTS • BOOKING • AUTOMATION**
 
-<br/>
+[Overview](#overview) · [Features](#core-features) · [Latest Enhancements](#recent-platform-enhancements) · [Architecture](#system-architecture) · [Security](#security-and-privacy) · [Screenshots](#product-screenshots) · [Docs](#documentation) · [Developer](#developer)
 
-![Version](https://img.shields.io/badge/Version-0.5.7-2563EB?style=flat-square)
-![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=flat-square&logo=nextdotjs)
-![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
-![License](https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square)
-![Status](https://img.shields.io/badge/Status-Active_Development-success?style=flat-square)
+<img src="screenshots/1.png" alt="Mail workspace preview" width="900" />
 
-<br/>
-
-**MAIL · DRIVE · CALENDAR · CONTACTS · INTELLIGENCE**
-
-[Overview](#overview) •
-[Features](#core-features) •
-[Architecture](#system-architecture) •
-[Security](#security-and-privacy) •
-[Screenshots](#product-screenshots) •
-[Documentation](#documentation) •
-[Developer](#developer)
-
-<br/>
-
-<img src="screenshots/1.png" alt="Mail Workspace Interface" width="900"/>
+<sub>Screenshot may show an earlier revision of the interface.</sub>
 
 </div>
 
@@ -69,10 +55,51 @@ It builds upon an existing open-source foundation, with custom development, bran
 | Developer | Shah Dhairya Hardikbhai |
 | Portfolio | [shahdhairyah.in](https://shahdhairyah.in) |
 | Repository | [Source Code](https://github.com/shahdhairya12/mailflare) |
-| Base Version | 0.5.7 |
+| Open-source foundation | Mailflare (package version 0.5.7) |
 | Category | Communication & Productivity |
 | License | GNU AGPL v3.0 |
 | Project Status | Active Development |
+
+---
+
+## Recent Platform Enhancements
+
+The following enhancements are implemented in the repository. Availability on a particular installation depends on its deployed revision and configuration.
+
+| Enhancement | What it provides |
+| :--- | :--- |
+| **Direct internal mail delivery** | Routes messages between active mailboxes hosted by this installation without calling an external outbound email provider. |
+| **Email printing** | A cleaner, A4-oriented print layout with sender, recipients, subject, message content and attachment names. |
+| **Print-record QR verification** | Adds a signed QR verification link to the final print sheet, backed by a server-side snapshot comparison. |
+| **Bulk email campaigns** | Campaign, template and provider tooling for mailing workflows; provider quotas and eligibility still apply. |
+| **Provider flexibility** | Supports Cloudflare Email Sending, Resend, Amazon SES and Zoho integration paths for configured sender domains. |
+| **Administration and deliverability** | Domain setup, routing controls, mailbox administration, security features and delivery diagnostics. |
+
+### Print & verify
+
+1. Open a stored email and choose **More actions → Print email**.
+2. Use the browser dialog to print or **Save as PDF**.
+3. Scan the QR code on the last sheet or open its verification link.
+4. The verification page checks that the signed print record still corresponds to a stored message snapshot.
+
+**Verification address:** [verify.mail.shahdhairyah.in](https://verify.mail.shahdhairyah.in)
+
+> [!NOTE]
+> The QR confirms that this Mail installation issued a matching print snapshot. It does **not** independently prove the sender's identity, successful external delivery, legal validity or that a physical paper copy has not been altered. Verification depends on the server signing key and the stored record remaining available.
+
+### Internal versus external mail delivery
+
+```mermaid
+flowchart LR
+  A[Compose message] --> B[Validate sender and recipients]
+  B --> C{All recipients local?}
+  C -->|Yes| D[Deliver to hosted inboxes]
+  C -->|No| E[Configured outbound provider]
+  D --> F[Mailbox storage and notifications]
+  E --> G[External delivery attempt]
+```
+
+Messages sent entirely between hosted mailboxes can use local delivery. Mixed local/external sends use the configured outbound provider. Sending to Gmail, Outlook and other externally hosted mailboxes is subject to the chosen provider's account limits, domain verification and deliverability requirements.
 
 ---
 
@@ -130,6 +157,7 @@ A comprehensive email experience designed for personal and professional communic
 - Email drafts and templates.
 - Custom email signatures.
 - Email aliases.
+- Direct delivery between mailboxes hosted within the same installation.
 - Catch-all mailbox support.
 - Automatic replies.
 
@@ -140,6 +168,7 @@ A comprehensive email experience designed for personal and professional communic
 - Follow-up reminders.
 - Optional email read receipts.
 - Email snoozing.
+- Gmail-inspired printing and optional QR print-record verification.
 - Advanced email search.
 - Inbox categorization.
 - Promotions classification.
@@ -604,10 +633,12 @@ flowchart LR
 flowchart LR
 
     A["Email Composer"] --> B["Message Validation"]
-    B --> C["Outbound Queue"]
-    C --> D["Scheduled or Immediate Send"]
-    D --> E["Email Provider"]
-    E --> F["Recipient"]
+    B --> C["Outbound Processing"]
+    C --> D{"All recipients hosted locally?"}
+    D -->|Yes| E["Internal Mailbox Delivery"]
+    D -->|No| F["Configured Email Provider"]
+    E --> G["Hosted Inbox"]
+    F --> H["External Recipient"]
 ```
 
 The communication architecture is designed to support message processing, delivery workflows, retry handling and organized mailbox experiences.
@@ -728,7 +759,11 @@ The personalized edition includes development work focused on improving the over
 
 ### Recent Development Focus
 
-- Personal workspace identity and branding.
+- Personal workspace identity and branding, including repository logo assets.
+- Internal hosted-mailbox delivery without external sender charges for local-only messages.
+- Premium print layout with signed QR print-record verification.
+- Custom verification hostname routing on Cloudflare.
+- Configurable outbound provider integrations and bulk email tooling.
 - Professional homepage experience.
 - Calendar interface modernization.
 - Improved date navigation.
@@ -870,6 +905,7 @@ The following roadmap represents proposed future improvements, not a guarantee o
 | Resource | Description |
 | :--- | :--- |
 | [Email](docs/usage/email.md) | Email functionality |
+| [Deployment](docs/deployment.md) | Deployment and environment setup |
 | [Drive](docs/usage/drive.md) | File management |
 | [Calendar](docs/usage/calendar.md) | Scheduling |
 | [Contacts](docs/usage/contacts.md) | Contact management |
