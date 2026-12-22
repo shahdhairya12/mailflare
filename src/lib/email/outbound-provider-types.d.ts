@@ -1,11 +1,12 @@
 import type { AwsConfig } from "@/lib/aws/aws-types";
 
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
+export type SendingProvider = "none" | "cloudflare" | "resend" | "ses" | "zoho";
 
 export type OutboundProviderConfig =
 	| { provider: "cloudflare" }
 	| { provider: "resend"; apiKey: string }
-	| { provider: "ses"; config: AwsConfig };
+	| { provider: "ses"; config: AwsConfig }
+	| { provider: "zoho"; region: import("@/lib/campaigns/zoho").ZohoRegion; token: string };
 
 export type OutboundProviderAttachment = {
 	filename: string;

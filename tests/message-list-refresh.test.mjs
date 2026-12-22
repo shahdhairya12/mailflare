@@ -17,6 +17,8 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
 for (const key of ["window", "document", "HTMLElement", "Element", "Node", "Event", "MouseEvent", "HTMLInputElement", "CustomEvent"]) {
 	globalThis[key] = key === "window" ? dom.window : dom.window[key];
 }
+globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+dom.window.HTMLElement.prototype.scrollTo = function(options) { this.scrollTop = typeof options === "object" ? options.top ?? 0 : 0; };
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.requestAnimationFrame = dom.window.requestAnimationFrame.bind(dom.window);
 globalThis.cancelAnimationFrame = dom.window.cancelAnimationFrame.bind(dom.window);
@@ -272,7 +274,7 @@ test("refresh keeps the current filters and page, and preserves the selection", 
 		],
 		counts: [() => jsonResponse(countsBody())],
 	});
-	const { container, cleanup } = await renderPage(true);
+	const { container, cleanup } = await renderPage(false);
 	t.after(cleanup);
 
 	await act(async () => {

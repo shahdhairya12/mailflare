@@ -47,6 +47,7 @@ export function requestBodyLimit(maxMb: number): number {
 export function planAttachmentDelivery(provider: SendingProvider, sizes: number[], baseBytes: number): boolean[] {
 	let used = provider === "cloudflare" ? baseBytes : 0;
 	return sizes.map((size) => {
+		if(provider === "zoho") return true; // Zoho provider sends secure links instead of unsupported direct attachments.
 		if (provider === "cloudflare") {
 			const encoded = Math.ceil(size / 3) * 4 + 2048;
 			const direct = size <= CLOUD_ATTACHMENT_THRESHOLD_BYTES && used + encoded <= CLOUDFLARE_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES;

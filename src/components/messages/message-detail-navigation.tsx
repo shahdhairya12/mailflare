@@ -11,6 +11,7 @@ import { authFetch } from "@/lib/auth/client";
 import { fetchCachedMessageDetail, getCachedMessageDetail } from "@/lib/messages/detail-cache";
 import { fetchInviteCard, getCachedInviteCard } from "@/lib/calendar/invite-cache";
 import { findInviteAttachment } from "@/lib/calendar/invite-attachment";
+import { allowSpeculativeMailRequests } from "@/lib/pwa/app-preferences";
 import { FULL_ROUTE_PREFETCH } from "@/lib/navigation/prefetch";
 import type { CachedMessageDetail } from "@/lib/messages/detail-cache-types";
 import type { MessageNavigationResponse } from "@/app/api/messages/navigation/types";
@@ -23,6 +24,7 @@ const NavigationContext = createContext<MessageDetailNavigationContextValue | nu
 
 /** Seed the invite cache once the detail is known, or right away when the attachment state is still unknown. */
 function warmMessageInvite(messageId: string, detail?: CachedMessageDetail) {
+	if (!allowSpeculativeMailRequests()) return;
 	if (getCachedInviteCard(messageId) !== undefined) return;
 	if (detail?.attachments && !findInviteAttachment(detail.attachments)) return;
 	void fetchInviteCard(messageId).catch(() => {});
@@ -137,9 +139,9 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 	const totalUnread = navigation?.totalUnread ?? 0;
 
 	useEffect(() => {
-		if (!previousId && !nextId) return;
+		if ((!previousId && !nextId) || !allowSpeculativeMailRequests()) return;
 		const warm = (id: string | null) => {
-			if (!id) return;
+			if (!id || !allowSpeculativeMailRequests()) return;
 			const cached = getCachedMessageDetail(id);
 			if (cached?.body) {
 				warmMessageInvite(id, cached);
@@ -165,7 +167,7 @@ export function MessageDetailNavigation({ messageId, unread }: MessageDetailNavi
 	const hrefPrefix = context.hrefPrefix;
 
 	function prefetchMessage(id: string | null, immediateInvite = false) {
-		if (!id) return;
+		if (!id || !allowSpeculativeMailRequests()) return;
 		router.prefetch(`${hrefPrefix}/${id}`, FULL_ROUTE_PREFETCH);
 		const cached = getCachedMessageDetail(id);
 		if (immediateInvite) warmMessageInvite(id, cached);

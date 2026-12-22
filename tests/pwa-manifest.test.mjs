@@ -67,3 +67,14 @@ test("maskable icon artwork fits inside the safe-zone circle", async () => {
 	}
 	assert.ok(x1 - x0 > 250, "logo should still fill about 60% of the width");
 });
+
+
+test("installed Mail launches in standalone mode within the root scope", async () => {
+	const manifest = await loadManifest();
+	assert.equal(manifest.id, "/");
+	assert.equal(manifest.scope, "/");
+	assert.equal(manifest.start_url, "/");
+	assert.equal(manifest.display, "standalone");
+	assert.equal(manifest.prefer_related_applications, false);
+	assert.match(readFileSync(join(root, "src/app/layout.tsx"), "utf8"), /<link rel="manifest" href="\/manifest.webmanifest"/);
+});

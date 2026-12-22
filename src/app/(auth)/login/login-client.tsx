@@ -9,12 +9,10 @@ import {
 	startAuthentication,
 	WebAuthnAbortService,
 } from "@simplewebauthn/browser";
-import { KeyRound, Mail, ShieldCheck } from "@/components/icons";
+import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, Mail, ShieldCheck } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
-import { AuthShell } from "@/components/auth/auth-shell";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { SignInShell } from "@/components/auth/sign-in-shell";
+import { Button, Input, Label } from "@/design-system";
 import { TurnstileField } from "@/components/auth/turnstile";
 import { authErrorText } from "@/lib/auth/error-messages";
 import { isPasskeyCancellation } from "@/lib/auth/webauthn/browser-errors";
@@ -32,12 +30,15 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [turnstileReset, setTurnstileReset] = useState(0);
   // Set once the password is accepted for an account with a second factor.
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [methods, setMethods] = useState<string[]>([]);
   const [code, setCode] = useState("");
   const runningRef = useRef(false);
+  const passwordSubmitRef = useRef(false);
+  const mfaSubmitRef = useRef(false);
 
   const finish = useCallback((redirect?: string) => {
     router.replace(redirect ?? "/inbox");
@@ -121,6 +122,8 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if(passwordSubmitRef.current)return;
+    passwordSubmitRef.current=true;
     setLoading(true);
     setError(null);
 
@@ -145,13 +148,15 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
       );
       setTurnstileReset((value) => value + 1);
     } finally {
+      passwordSubmitRef.current=false;
       setLoading(false);
     }
   }
 
   async function onSubmitCode(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!challengeToken) return;
+    if (!challengeToken || mfaSubmitRef.current) return;
+    mfaSubmitRef.current=true;
     setLoading(true);
     setError(null);
     try {
@@ -169,6 +174,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
     } catch {
       setError(t("auth.loginUnreachable"));
     } finally {
+      mfaSubmitRef.current=false;
       setLoading(false);
     }
   }
@@ -187,7 +193,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
         : t("auth.mfaCodeDescription");
     const codeLabel = methods.includes("recovery") ? t("auth.codeOrRecovery") : t("auth.codeLabel");
     return (
-      <AuthShell
+      <SignInShell
         icon={ShieldCheck}
         title={t("auth.mfaTitle")}
         description={description}
@@ -197,7 +203,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
             <div className="space-y-4">
               <Button
                 type="button"
-                className="h-11 w-full rounded-full"
+                className="h-12 w-full rounded-xl"
                 disabled={loading}
                 onClick={() => void onPasskeyMfa()}
               >
@@ -205,7 +211,7 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
                 {t("passkey.usePasskey")}
               </Button>
               {hasCodeMethods && (
-                <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.orCode")}</p>
+                <p className="text-center text-xs uppercase tracking-wide text-fg-muted">{t("passkey.orCode")}</p>
               )}
             </div>
           )}
@@ -230,22 +236,23 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
                   required={hasCodeMethods}
                 />
               </div>
-              <Button type="submit" className="h-11 w-full rounded-full px-6 active:scale-[0.98]" disabled={loading}>
+              <Button type="submit" className="h-12 w-full rounded-xl px-6 active:scale-[0.98]" disabled={loading}>
                 {loading ? t("auth.verifying") : t("auth.verify")}
               </Button>
             </>
           )}
           {error && (
-            <p id="mfa-error" role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            <p id="mfa-error" role="alert" className="rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">
               {error}
             </p>
           )}
           {!hasCodeMethods && (
-            <p className="text-xs leading-5 text-neutral-500">{t("passkey.lostAllHint")}</p>
+            <p className="text-xs leading-5 text-fg-muted">{t("passkey.lostAllHint")}</p>
           )}
-          <button
+          <Button
             type="button"
-            className="w-full text-center text-sm text-neutral-500 hover:text-neutral-800"
+            variant="ghost"
+            className="w-full text-center text-sm text-fg-muted hover:text-fg"
             onClick={() => {
               setChallengeToken(null);
               setMethods([]);
@@ -254,85 +261,57 @@ export function LoginClient({ adding = false }: { adding?: boolean }) {
             }}
           >
             {t("auth.backToSignIn")}
-          </button>
+          </Button>
         </form>
-      </AuthShell>
+      </SignInShell>
     );
   }
 
   return (
-    <AuthShell
+    <SignInShell
       icon={Mail}
-      title={adding ? t("auth.addAnother") : t("auth.signIn")}
+      title={adding ? t("auth.addAnother") : "Welcome back"}
       description={
         adding
           ? t("auth.addDescription")
           : t("auth.signInDescription")
       }
     >
-      <form method="post" onSubmit={onSubmit} className="space-y-5">
+      <form method="post" onSubmit={onSubmit} className="space-y-5" aria-busy={loading}>
         <div className="space-y-2">
           <Label htmlFor="email">{t("auth.email")}</Label>
-          <Input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username webauthn"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "login-error" : undefined}
-            required
-          />
+          <div className="relative">
+            <Mail aria-hidden="true" className="pointer-events-none absolute start-3 top-4 h-4 w-4 text-fg-muted" />
+            <Input id="email" name="email" type="email" autoComplete="username webauthn" autoCapitalize="none" spellCheck={false} className="h-12 rounded-xl border-line-strong bg-surface-subtle ps-10" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
+          </div>
         </div>
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Label htmlFor="password">{t("auth.password")}</Label>
-            <Link href="/forgot-password" className="text-xs font-medium text-blue-600 hover:underline">
-              {t("auth.forgotPassword")}
-            </Link>
+            <Link href="/forgot-password" className="rounded text-xs font-medium text-accent-strong hover:underline focus-visible:outline-2 focus-visible:outline-focus">{t("auth.forgotPassword")}</Link>
           </div>
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "login-error" : undefined}
-            required
-          />
+          <div className="relative">
+            <KeyRound aria-hidden="true" className="pointer-events-none absolute start-3 top-4 h-4 w-4 text-fg-muted" />
+            <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" className="h-12 rounded-xl border-line-strong bg-surface-subtle ps-10 pe-12" aria-invalid={error ? true : undefined} aria-describedby={error ? "login-error" : undefined} required />
+            <Button type="button" variant="ghost" size="icon" className="absolute end-1 top-1 h-10 w-10 rounded-lg text-fg-muted" aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)}>
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          </div>
         </div>
-        {error && (
-          <p id="login-error" role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <p id="login-error" role="alert" className="rounded-xl border border-danger-line bg-danger-tint px-4 py-3 text-sm font-medium text-danger-strong">{error}</p>}
         <TurnstileField resetSignal={turnstileReset} />
-        <Button
-          type="submit"
-          className="h-11 w-full rounded-full px-6 active:scale-[0.98]"
-          disabled={loading}
-        >
+        <Button type="submit" className="h-12 w-full rounded-xl font-semibold shadow-md" disabled={loading}>
+          {loading ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : null}
           {loading ? t("auth.signingIn") : t("auth.signIn")}
+          {!loading && <ArrowRight className="h-4 w-4" />}
         </Button>
-        <p className="text-center text-xs uppercase tracking-wide text-neutral-400">{t("passkey.or")}</p>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 w-full rounded-full"
-          disabled={loading}
-          onClick={() => void onPasskey()}
-        >
-          <KeyRound className="h-4 w-4" />
-          {t("passkey.signIn")}
-        </Button>
-        <details className="text-center">
-          <summary className="cursor-pointer list-none text-xs font-medium text-neutral-500 underline decoration-neutral-300 underline-offset-2 hover:text-neutral-800 [&::-webkit-details-marker]:hidden">
-            {t("passkey.cantUse")}
-          </summary>
-          <p className="mt-2 rounded-2xl border border-neutral-100 bg-neutral-50/60 px-4 py-3 text-left text-xs leading-5 text-neutral-500">
-            {t("passkey.lostAllHint")}
-          </p>
+        <div className="flex items-center gap-3 text-xs text-fg-muted"><span className="h-px flex-1 bg-line" />{t("passkey.or")}<span className="h-px flex-1 bg-line" /></div>
+        <Button type="button" variant="outline" className="h-12 w-full rounded-xl border-line-strong bg-surface-subtle" disabled={loading} onClick={() => void onPasskey()}><KeyRound className="h-4 w-4" />{t("passkey.signIn")}</Button>
+        <details className="rounded-xl border border-line bg-surface-subtle p-3 text-center">
+          <summary className="cursor-pointer text-xs font-medium text-fg-muted underline underline-offset-2 hover:text-fg">{t("passkey.cantUse")}</summary>
+          <p className="mt-2 rounded-xl border border-line bg-surface-subtle px-4 py-3 text-start text-xs leading-5 text-fg-muted">{t("passkey.lostAllHint")}</p>
         </details>
       </form>
-    </AuthShell>
+    </SignInShell>
   );
 }

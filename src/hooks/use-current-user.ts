@@ -86,7 +86,7 @@ export function fetchSessionInfo({ fresh = false }: { fresh?: boolean } = {}): P
 }
 
 export function fetchCurrentUser(): Promise<CurrentUser | null> {
-	if (cachedUser) return Promise.resolve(cachedUser);
+	if (cachedUser && peekSessionInfo()) return Promise.resolve(cachedUser);
 	const session = fetchSessionInfo();
 	if (!userRequest || userRequest.session !== session) {
 		userRequest = { session, user: session.then((info) => info?.user ?? null) };
@@ -112,7 +112,7 @@ export function useCurrentUser(): CurrentUser | null {
 	// Login and logout swap the cached account without a reload, so refetch when the session changes.
 	useEffect(() => {
 		function onSessionChanged() {
-			clearCurrentUserCache();
+			// The module-level session listener invalidates once, before mounted consumers refetch.
 			setUser(null);
 			setReloadKey((key) => key + 1);
 		}

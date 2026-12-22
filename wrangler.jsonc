@@ -4,6 +4,7 @@
 	"main": "./worker.ts",
 	"compatibility_date": "2026-05-20",
 	"keep_vars": true,
+	"vars": { "PRINT_VERIFY_BASE_URL": "https://verify.mail.shahdhairyah.in" },
 	"compatibility_flags": [
 		"nodejs_compat",
 		"global_fetch_strictly_public"

@@ -92,6 +92,17 @@ const messageCountsCache = new Map<string, MessageCounts>();
 const messageCountsRequests = new Map<string, Promise<MessageCounts | undefined>>();
 const messageListCache = new Map<string, MessageListResponse>();
 const messageListRequests = new Map<string, Promise<MessageListResponse>>();
+const LIST_CACHE_LIMIT = 80;
+const COUNTS_CACHE_LIMIT = 32;
+function rememberBounded<K,V>(cache: Map<K,V>, key: K, value: V, limit: number) {
+	cache.delete(key);
+	cache.set(key, value);
+	while (cache.size > limit) {
+		const first = cache.keys().next();
+		if (first.done) break;
+		cache.delete(first.value);
+	}
+}
 let messageCacheGeneration = 0;
 let messageCountsGeneration = 0;
 
@@ -241,7 +252,7 @@ export function clearMessageClientState() {
 export async function fetchMessageCounts(mailboxId?: string | null, force = false): Promise<MessageCounts | undefined> {
 	const key = mailboxId ?? "all";
 	if (!force && messageCountsCache.has(key)) return messageCountsCache.get(key);
-	if (!force && messageCountsRequests.has(key)) return messageCountsRequests.get(key);
+	if (messageCountsRequests.has(key)) return messageCountsRequests.get(key);
 
 	const requestGeneration = messageCacheGeneration;
 	const countsGeneration = messageCountsGeneration;
@@ -258,7 +269,7 @@ export async function fetchMessageCounts(mailboxId?: string | null, force = fals
 			requestGeneration === messageCacheGeneration &&
 			countsGeneration === messageCountsGeneration
 		) {
-			messageCountsCache.set(key, counts);
+			rememberBounded(messageCountsCache, key, counts, COUNTS_CACHE_LIMIT);
 		}
 		return counts;
 	})().finally(() => {
@@ -283,7 +294,7 @@ export async function fetchMessageList(params: URLSearchParams, force = false): 
 	if (!force && messageListCache.has(key)) {
 		return applyMembershipToList(applyPendingToMessageList(messageListCache.get(key) ?? {}), key);
 	}
-	if (!force && messageListRequests.has(key)) return messageListRequests.get(key) ?? {};
+	if (messageListRequests.has(key)) return messageListRequests.get(key) ?? {};
 	const requestGeneration = messageCacheGeneration;
 	const request = authFetch(`/api/messages?${key}`)
 		.then(async (res) => {
@@ -301,14 +312,14 @@ export async function fetchMessageList(params: URLSearchParams, force = false): 
 			// and restored rows.
 			const response = applyPendingToMessageList(data as MessageListResponse);
 			if (requestGeneration === messageCacheGeneration) {
-				messageListCache.set(key, response);
+				rememberBounded(messageListCache, key, response, LIST_CACHE_LIMIT);
 				rememberMessageRows(response.messages ?? []);
 				rememberMembershipRows(response.messages ?? []);
 			}
 			return applyMembershipToList(response, key);
 		})
 		.finally(() => {
-			if (requestGeneration === messageCacheGeneration) {
+			if (messageListRequests.get(key) === request) {
 				messageListRequests.delete(key);
 			}
 		});

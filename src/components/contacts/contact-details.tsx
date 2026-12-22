@@ -99,7 +99,7 @@ export function ContactDetailsTrigger({
 				{shownName}
 			</button>
 			<Dialog open={open} onOpenChange={handleOpenChange}>
-				<DialogContent>
+				<DialogContent className="max-h-[calc(100dvh-2rem)] w-[min(560px,calc(100vw-24px))] max-w-none overflow-y-auto rounded-3xl border border-line bg-surface p-5 sm:p-6">
 					<DialogHeader>
 						<DialogTitle>{t("contact.title")}</DialogTitle>
 						<DialogDescription>{t("contact.description")}</DialogDescription>
@@ -131,23 +131,23 @@ export function ContactDetailsTrigger({
 								disabled
 							/>
 						</div>
-						<div className="grid gap-3 rounded-lg bg-neutral-50 p-3 text-sm sm:grid-cols-2">
+						<div className="grid gap-3 rounded-xl border border-line bg-surface-subtle p-4 text-sm sm:grid-cols-2">
 							<div>
-								<p className="text-xs font-medium uppercase text-neutral-500">{t("contact.source")}</p>
-								<p className="mt-1 capitalize text-neutral-700">{contact?.source === "import" ? t("contact.sourceImport") : contact?.source ?? t("contact.sourceEmail")}</p>
+								<p className="text-xs font-medium uppercase text-fg-muted">{t("contact.source")}</p>
+								<p className="mt-1 capitalize text-fg-body">{contact?.source === "import" ? t("contact.sourceImport") : contact?.source ?? t("contact.sourceEmail")}</p>
 							</div>
 							<div>
-								<p className="text-xs font-medium uppercase text-neutral-500">{t("contact.lastSeen")}</p>
-								<p className="mt-1 text-neutral-700">
+								<p className="text-xs font-medium uppercase text-fg-muted">{t("contact.lastSeen")}</p>
+								<p className="mt-1 text-fg-body">
 									{contact?.lastSeenAt ? formatUserDate(contact.lastSeenAt, { month: "short", day: "2-digit", year: "numeric" }) : t("contact.unknown")}
 								</p>
 							</div>
 							{contact?.blocked && (
-								<p className="text-sm font-medium text-red-600">{t("contact.blocked")}</p>
+								<p className="text-sm font-medium text-danger-strong">{t("contact.blocked")}</p>
 							)}
 						</div>
 						<ContactImportedDetails details={contact?.details} address={address} />
-						{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+						{error && <p role="alert" className="text-sm text-danger-strong">{error}</p>}
 						<Button
 							type="button"
 							onClick={saveContact}

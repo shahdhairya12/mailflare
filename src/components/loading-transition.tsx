@@ -6,6 +6,7 @@ import { useLanguage } from "@/components/language-provider";
 import { PageLoadingContext } from "@/components/page-loading";
 import { RouteLoadingBar } from "@/components/route-loading-bar";
 import { RouteSkeleton } from "@/components/route-skeleton";
+import { isInstalledApp } from "@/lib/pwa/app-preferences";
 import type { LoadingTransitionProps } from "./loading-transition-types";
 
 const MINIMUM_LOADING_TIME = 600;
@@ -45,6 +46,7 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 	const { t } = useLanguage();
 	// Always true on the server and first render so hydration matches; corrected before paint below.
 	const [showInitialLoader, setShowInitialLoader] = useState(true);
+	const [fastStartup, setFastStartup] = useState(false);
 	const [startedAt] = useState(() => Date.now());
 	const [progress, setProgress] = useState(8);
 	const [loaderVisible, setLoaderVisible] = useState(showInitialLoader);
@@ -68,6 +70,7 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 	}, []);
 	const loadingContext = useMemo(() => ({ reportLoading }), [reportLoading]);
 	useLayoutEffect(() => {
+		if (isInstalledApp()) setFastStartup(true);
 		if (!splashAlreadySeen()) return;
 		// eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is only readable on the client, and this must apply before first paint
 		setShowInitialLoader(false);
@@ -75,16 +78,17 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 		setContentVisible(true);
 		setInitialLoadComplete(true);
 	}, []);
-	const canComplete = ready && pageMounted && (dataWaitExpired || (pendingLoads === 0 && fetchingQueries === 0));
+	const canComplete = ready && pageMounted && (fastStartup || dataWaitExpired || (pendingLoads === 0 && fetchingQueries === 0));
 
 	useEffect(() => {
-		if (canComplete) return;
+		if (canComplete || !loaderVisible) return;
 		const timer = window.setInterval(() => {
 			// Quick to about 92%, then a slow creep toward 99%. Never moves backwards.
+			if (document.visibilityState !== "visible") return;
 			setProgress((current) => current >= 99 ? current : current + Math.max((92 - current) * 0.08, (99 - current) * 0.004));
 		}, 90);
 		return () => window.clearInterval(timer);
-	}, [canComplete]);
+	}, [canComplete, loaderVisible]);
 
 	useEffect(() => {
 		if (!ready) return;
@@ -93,15 +97,15 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 	}, [ready]);
 
 	useEffect(() => {
-		if (!ready) return;
+		if (!ready || fastStartup || initialLoadComplete) return;
 		const timer = window.setTimeout(() => setDataWaitExpired(true), MAXIMUM_DATA_WAIT);
 		return () => window.clearTimeout(timer);
-	}, [ready]);
+	}, [ready, fastStartup, initialLoadComplete]);
 
 	useEffect(() => {
 		if (!canComplete) return;
 		const remaining = showInitialLoader
-			? Math.max(SETTLE_TIME, MINIMUM_LOADING_TIME - (Date.now() - startedAt))
+			? (fastStartup ? 0 : Math.max(SETTLE_TIME, MINIMUM_LOADING_TIME - (Date.now() - startedAt)))
 			: 0;
 		const completeTimer = window.setTimeout(() => setProgress(100), remaining);
 		const revealTimer = window.setTimeout(() => {
@@ -111,24 +115,25 @@ export function LoadingTransition({ children, ready }: LoadingTransitionProps) {
 				setContentVisible(true);
 			}
 			setInitialLoadComplete(true);
-		}, remaining + COMPLETION_TIME);
+		}, remaining + (fastStartup ? 0 : COMPLETION_TIME));
 		return () => {
 			window.clearTimeout(completeTimer);
 			window.clearTimeout(revealTimer);
 		};
-	}, [canComplete, showInitialLoader, startedAt]);
+	}, [canComplete, showInitialLoader, startedAt, fastStartup]);
 
 	const showTopLoadingBar = initialLoadComplete && (!ready || visibleLoads > 0);
 
 	return (
 		<PageLoadingContext.Provider value={loadingContext}>
-			<div className="relative min-h-dvh bg-[#f6f8fc]">
+			<div data-mail-loading-shell className="relative min-h-dvh bg-[#f6f8fc]">
 				<style dangerouslySetInnerHTML={{ __html: SPLASH_GUARD_STYLE }} />
 				<script dangerouslySetInnerHTML={{ __html: SPLASH_GUARD_SCRIPT }} suppressHydrationWarning />
 				{showTopLoadingBar && <RouteLoadingBar />}
 				{!ready && !showInitialLoader && <div aria-hidden="true"><RouteSkeleton /></div>}
 				{ready && (
 					<div
+						data-mail-loading-content
 						className={`min-h-dvh transition-opacity duration-300 ${contentVisible ? "opacity-100" : "opacity-0"}`}
 					>
 						{children}

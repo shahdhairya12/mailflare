@@ -1,11 +1,12 @@
 "use client";
 
 import { createElement, useState } from "react";
-import { Ban, FileCode2, Forward, Mail, MailOpen, MoreVertical, Note, Reply, ReplyAll, Star } from "@/components/icons";
+import { Ban, FileCode2, Forward, Mail, MailOpen, MoreVertical, Note, FileText, Reply, ReplyAll, Star } from "@/components/icons";
 import { useCompose } from "@/components/compose/compose-context";
 import { MessageSourceDialog } from "@/components/messages/message-source-dialog";
 import { getOwnAddressForMessage } from "@/app/(dashboard)/inbox/[messageId]/utils";
 import { useLanguage } from "@/components/language-provider";
+import { printEmail } from "@/lib/email/print-message";
 import { confirmDestructive, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Toolbar, ToolbarButton } from "@/design-system";
 import {
 	blockMessageContact,
@@ -184,6 +185,22 @@ export function ThreadMessageActions({
 							)}
 							<DropdownMenuItem icon={<Forward className="h-4 w-4" />} onSelect={() => void onForward()}>
 								{t("message.forward")}
+							</DropdownMenuItem>
+							<DropdownMenuItem icon={<FileText className="h-4 w-4" />} onSelect={() => {
+								void printEmail({
+									messageId: message.id,
+									subject: message.subject,
+									from: message.fromAddr,
+									to: message.toAddr,
+									cc: message.ccAddr,
+									bcc: message.bccAddr,
+									date: message.createdAt,
+									text: message.textBody,
+									html: message.htmlBody,
+									attachments: message.attachments.map((item) => item.filename),
+								}).then((opened) => { if (!opened) setError("Unable to prepare verified print. Check pop-up settings."); }).catch(() => setError("Unable to print this email."));
+							}}>
+								Print email
 							</DropdownMenuItem>
 							<DropdownMenuItem icon={<FileCode2 className="h-4 w-4" />} onSelect={() => setSourceOpen(true)}>
 								{t("message.showOriginal")}

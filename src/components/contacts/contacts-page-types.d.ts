@@ -41,6 +41,7 @@ export type ContactDeleteDialogProps = {
 };
 
 export type ContactRowProps = {
+	displayMode?: "list" | "grid";
 	mailboxId: string;
 	contact: ContactListItem;
 	onEmail: (contact: ContactListItem) => void;

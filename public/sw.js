@@ -1,6 +1,6 @@
 // Bump OFFLINE_CACHE whenever public/offline.html changes: installed clients keep the cached copy until the cache name changes.
 const OFFLINE_CACHE_PREFIX = "mailflare-offline-";
-const OFFLINE_CACHE = `${OFFLINE_CACHE_PREFIX}v2`;
+const OFFLINE_CACHE = `${OFFLINE_CACHE_PREFIX}v3`;
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -79,9 +79,8 @@ async function syncAppBadge() {
 self.addEventListener("push", (event) => {
 	event.waitUntil(
 		(async () => {
-			const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-			if (windows.some((client) => client.visibilityState === "visible")) return;
-
+			// Push subscriptions use userVisibleOnly. Always display a system notification,
+			// including when a Mail tab is visible; the in-app popup is separate.
 			let payload = DEFAULT_NOTIFICATION;
 			try {
 				payload = { ...DEFAULT_NOTIFICATION, ...(event.data?.json() ?? {}) };
@@ -89,6 +88,8 @@ self.addEventListener("push", (event) => {
 				// Keep the generic notification if a provider delivers an empty or malformed payload.
 			}
 
+			const privateAlerts = await caches.open("mail-device-preferences-v1").then(cache => cache.match("/__mail_device_preferences__/private-notifications")).then(Boolean).catch(() => true);
+			if (privateAlerts) payload = { ...payload, title: "Mail", body: "You have a new notification", url: "/inbox" };
 			await Promise.all([
 				self.registration.showNotification(payload.title, {
 					body: payload.body,
@@ -105,12 +106,16 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
 	event.notification.close();
-	const target = new URL(event.notification.data?.url || "/inbox", self.location.origin).href;
+	let target = new URL("/inbox", self.location.origin).href;
+	try {
+		const candidate = new URL(event.notification.data?.url || "/inbox", self.location.origin);
+		if (candidate.origin === self.location.origin) target = candidate.href;
+	} catch { /* malformed notification: open Inbox */ }
 	event.waitUntil(
 		(async () => {
 			const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
 			for (const client of windows) {
-				if (client.url.startsWith(self.location.origin)) {
+				if (new URL(client.url).origin === self.location.origin) {
 					await client.focus();
 					await client.navigate(target);
 					return;

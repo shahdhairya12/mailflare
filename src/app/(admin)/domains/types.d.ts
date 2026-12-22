@@ -4,7 +4,7 @@ export type { DomainPlatform };
 
 export type ProviderCopy = { titleKey: import("@/lib/i18n/types").TranslationKey; descriptionKey: import("@/lib/i18n/types").TranslationKey };
 
-export type SendingProvider = "none" | "cloudflare" | "resend" | "ses";
+export type SendingProvider = "none" | "cloudflare" | "resend" | "ses" | "zoho";
 export type ReceivingProvider = "none" | "cloudflare" | "resend" | "ses";
 
 export type Domain = {
@@ -73,6 +73,7 @@ export type DomainDnsView = {
 	dkimSelector?: string;
 	sendingSubdomain?: { name: string; tag: string };
 	audit?: DomainDnsAudit;
+	managementRestricted?: boolean;
 	setup?: import("@/lib/domains/setup-snapshot-types").DomainSetupSnapshot;
 };
 
@@ -212,7 +213,7 @@ export type ReceivingStatusResponse = {
 	view?: { steps: import("@/lib/aws/ses-receiving-types").ReceivingStep[]; ready: boolean } | null;
 };
 
-export type SendingStatusResponse = { resendStatus?: string | null; sesVerified?: boolean | null };
+export type SendingStatusResponse = { resendStatus?: string | null; sesVerified?: boolean | null; zohoConfigured?: boolean | null };
 
 export type DnsTableRecord = {
 	type: string;
@@ -226,5 +227,5 @@ export type RemoveDomainDialogProps = {
 	domain: Domain;
 	busy: boolean;
 	onClose: () => void;
-	onConfirm: (mailboxes: Record<string, import("@/lib/domains/deletion-types").MailboxRemovalChoice>) => void;
+	onConfirm: (mailboxes: Record<string, import("@/lib/domains/deletion-types").MailboxRemovalChoice>, confirm: string) => void;
 };

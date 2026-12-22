@@ -1,3 +1,4 @@
+import { runCampaignTick } from "@/lib/campaigns/service";
 import { runAccountRetention } from "@/lib/accounts/deletion";
 import { runAgentMaintenance } from "@/lib/agent/maintenance";
 import { purgeExpiredAuthRows } from "@/lib/auth/purge";
@@ -29,6 +30,7 @@ import { refreshPlannerStatistics } from "./planner-statistics";
 export function frequentJobs(env: CloudflareEnv, now: Date): ScheduledJob[] {
 	return [
 		{ name: "Agent maintenance", run: () => runAgentMaintenance(env) },
+		{ name: "Bulk email campaigns", run: () => runCampaignTick(env) },
 		{ name: "Trash retention", run: () => runTrashRetention(env, now) },
 		{ name: "Scheduled domain removals", run: () => runDomainDeletions(env, now) },
 		{ name: "Follow-up reminders", run: () => runFollowUpReminders(env, now) },

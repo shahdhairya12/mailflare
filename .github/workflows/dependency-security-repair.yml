@@ -1,0 +1,111 @@
+name: Validated dependency security repair
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-security-repair.yml'
+      - 'scripts/prepare-security-dependency-repair.mjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mail-dependency-security-repair
+  cancel-in-progress: true
+
+jobs:
+  candidate:
+    if: github.repository == 'shahdhairya12/mailflare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Prepare targeted dependency security updates
+        run: node scripts/prepare-security-dependency-repair.mjs
+      - name: Resolve candidate lock without install scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Audit all dependencies without exceptions
+        run: |
+          npm audit --json > security-audit.json || true
+          npm audit --audit-level=low
+      - name: Install candidate
+        run: npm ci
+      - name: Generate database and documentation bundles
+        run: npm run db:bundle
+      - name: Lint
+        run: npm run lint
+      - name: TypeScript
+        run: npx tsc --noEmit
+      - name: Full regression tests
+        run: node --test tests/*.test.mjs
+      - name: Production build
+        run: npm run build
+      - name: Verify validated lock remains unchanged and audit again
+        run: |
+          npm audit --audit-level=low
+          test -z "$(git status --porcelain --untracked-files=no | grep -vE '^.. (package.json|package-lock.json|src/lib/migrations/bundle.json|src/lib/docs/bundle.json)$' || true)"
+      - name: Save validated candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: validated-security-dependencies
+          path: |
+            package.json
+            package-lock.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Save diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-repair-diagnostics
+          path: |
+            package.json
+            package-lock.json
+            security-audit.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  publish:
+    needs: candidate
+    if: github.repository == 'shahdhairya12/mailflare' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-security-dependencies
+          path: candidate
+      - name: Publish only validated dependency manifests
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [ "$(git rev-parse origin/main)" != "$SOURCE_SHA" ]; then
+            echo "Main changed during validation; refusing to publish a stale candidate."
+            exit 1
+          fi
+          cp candidate/package.json package.json
+          cp candidate/package-lock.json package-lock.json
+          git add -- package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "Dependency manifests are already current."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "fix(deps): publish fully audited and tested dependency lock"
+          git push origin HEAD:main

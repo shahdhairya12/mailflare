@@ -4,6 +4,12 @@ export interface UpdateConfigurationItem {
 }
 
 export interface UpdateStatusResponse {
+	managedDeployment?: boolean;
+	deploymentState?: "current" | "different" | "unknown";
+	deployedCommit?: string;
+	latestCommit?: string;
+	statusMessage?: string;
+	branch?: string;
 	autoUpdate?: boolean;
 	channel?: "release" | "commit";
 	commitsBehind?: number;

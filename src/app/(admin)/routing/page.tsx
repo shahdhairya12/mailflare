@@ -5,6 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { useLanguage } from "@/components/language-provider";
 import { DomainRouting } from "@/components/settings/domain-routing/domain-routing";
 import { RoutingRuleSelect } from "@/components/settings/domain-routing/routing-rule-select";
+import { AdminWorkspaceOverview } from "@/components/admin-workspace-overview";
+import { Button } from "@/components/ui/button";
+import { Mail, ShieldCheck, RefreshCw } from "@/components/icons";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchAdminRoutingDomains } from "./utils";
@@ -20,26 +23,27 @@ export default function RoutingPage() {
 	const selectedDomain = availableDomains.find((domain) => domain.id === domainId) ?? availableDomains[0];
 
 	return (
-		<div className="space-y-8">
-			<div>
-				<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("routingAdmin.title")}</h1>
-				<p className="mt-1 text-sm text-neutral-500">
+		<div data-admin-workspace="routing" className="min-w-0 space-y-6 pb-6">
+			<div className="rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8"><div className="flex flex-wrap items-center justify-between gap-3"><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Mail className="h-4 w-4" aria-hidden="true" />Inbound orchestration</p><Button type="button" variant="outline" size="sm" disabled={domains.isFetching} onClick={()=>void domains.refetch()}><RefreshCw className={`h-4 w-4 ${domains.isFetching?"animate-spin":""}`}/>Refresh domains</Button></div>
+				<h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("routingAdmin.title")}</h1>
+				<p className="mt-1 text-sm text-fg-muted">
 					{t("routingAdmin.description")}
 				</p>
 			</div>
 
-			<section className="space-y-4">
+			<AdminWorkspaceOverview loading={domains.isLoading} unavailable={domains.isError} metrics={[{label:"Managed domains",value:availableDomains.length,detail:"Available domain configurations",icon:Mail},{label:"Routing enabled",value:availableDomains.filter(d=>d.routingEnabled).length,detail:"Domains accepting routed mail",icon:ShieldCheck},{label:"Routing disabled",value:availableDomains.filter(d=>!d.routingEnabled).length,detail:"Domains without routing enabled",icon:Mail}]}/>
+			<section className="space-y-4 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-5">
 				<div>
-					<h2 className="text-xl font-semibold text-neutral-900">{t("routingAdmin.domain")}</h2>
-					<p className="mt-1 text-sm text-neutral-500">{t("routingAdmin.chooseDomain")}</p>
+					<h2 className="text-lg font-semibold tracking-tight text-fg">{t("routingAdmin.domain")}</h2>
+					<p className="mt-1 text-sm text-fg-muted">{t("routingAdmin.chooseDomain")}</p>
 				</div>
-				<div className="rounded-3xl bg-white p-6">
+				<div className="rounded-xl border border-line bg-surface-subtle p-4">
 					{domains.isLoading ? (
 						<Skeleton className="h-10 w-full" />
 					) : domains.isError ? (
-						<p role="alert" className="text-sm text-red-600">{domains.error.message}</p>
+						<p role="alert" className="text-sm text-danger-strong">{domains.error.message}</p>
 					) : availableDomains.length === 0 ? (
-						<p className="text-sm text-neutral-500">{t("routingAdmin.addDomainFirst")}</p>
+						<p className="text-sm text-fg-muted">{t("routingAdmin.addDomainFirst")}</p>
 					) : (
 						<div className="grid gap-2">
 							<Label htmlFor="routing-domain">{t("routingAdmin.managedDomain")}</Label>
@@ -59,7 +63,7 @@ export default function RoutingPage() {
 				</div>
 			</section>
 
-			{selectedDomain && <DomainRouting key={selectedDomain.id} domain={selectedDomain} />}
+			{!domains.isError && selectedDomain && <section className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6"><DomainRouting key={selectedDomain.id} domain={selectedDomain} /></section>}
 		</div>
 	);
 }

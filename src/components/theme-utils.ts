@@ -52,3 +52,11 @@ export function saveThemePreference(preference: ThemePreference): void {
 	applyTheme(preference);
 	if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(THEME_CHANGED_EVENT, { detail: preference }));
 }
+
+export const APPEARANCE_CHANGED_EVENT = "mailflare:appearance-changed";
+export type AccentPreference = "blue"|"violet"|"teal"|"rose";
+export type DensityPreference = "comfortable"|"compact";
+export function readAccent():AccentPreference {try{const v=localStorage.getItem("mailflare-accent");return v==="violet"||v==="teal"||v==="rose"?v:"blue";}catch{return "blue";}}
+export function readDensity():DensityPreference {try{return localStorage.getItem("mailflare-density")==="compact"?"compact":"comfortable";}catch{return "comfortable";}}
+export function applyAppearance(accent=readAccent(),density=readDensity()){if(typeof document==="undefined")return;document.documentElement.dataset.mailAccent=accent;document.documentElement.dataset.mailDensity=density;}
+export function saveAppearance(accent:AccentPreference,density:DensityPreference){try{localStorage.setItem("mailflare-accent",accent);localStorage.setItem("mailflare-density",density);}catch{}applyAppearance(accent,density);window.dispatchEvent(new Event(APPEARANCE_CHANGED_EVENT));}

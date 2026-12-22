@@ -555,6 +555,14 @@
         "CREATE TABLE `jmap_query_cache` (\n\t`cache_key` varchar(191) NOT NULL,\n\t`scope` varchar(191) NOT NULL,\n\t`seq` bigint NOT NULL,\n\t`value` longtext NOT NULL,\n\t`created_at` bigint NOT NULL,\n\tCONSTRAINT `jmap_query_cache_cache_key` PRIMARY KEY(`cache_key`)\n);",
         "CREATE INDEX `jmap_query_cache_scope_seq_idx` ON `jmap_query_cache` (`scope`,`seq`);"
       ]
+    },
+    {
+      "name": "0033_drive_guest_shares.sql",
+      "statements": [
+        "CREATE TABLE drive_guest_shares (id varchar(191) PRIMARY KEY NOT NULL, item_id varchar(191) NOT NULL, email varchar(320) NOT NULL, role varchar(64) NOT NULL, token_hash varchar(191) NOT NULL, expires_at bigint NOT NULL, created_at bigint NOT NULL, CONSTRAINT drive_guest_item_fk FOREIGN KEY (item_id) REFERENCES drive_items(id) ON DELETE CASCADE);",
+        "CREATE UNIQUE INDEX drive_guest_item_email_idx ON drive_guest_shares(item_id,email);",
+        "CREATE UNIQUE INDEX drive_guest_token_idx ON drive_guest_shares(token_hash);"
+      ]
     }
   ]
 }

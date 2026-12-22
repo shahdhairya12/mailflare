@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, ImagePlus, LockKeyhole, Palette } from "@/components/icons";
+import { ImagePlus, LockKeyhole, Palette } from "@/components/icons";
 import { useLanguage } from "@/components/language-provider";
 import { useBranding } from "@/components/branding-provider";
 import { Button } from "@/components/ui/button";
@@ -36,12 +36,11 @@ export default function BrandingPage() {
 
 	if (!branding.canCustomizeBranding) {
 		return (
-			<div className="space-y-6">
-				<div>
-					<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("branding.title")}</h1>
-					<p className="mt-2 text-sm text-neutral-500">{t("branding.proOnly")}</p>
-				</div>
-				<Card className="rounded-3xl border-0 bg-white p-6">
+			<div data-admin-workspace="branding" className="min-w-0 space-y-6 pb-6">
+				<div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8"><div className="min-w-0 flex-1"><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Palette className="h-4 w-4" aria-hidden="true" />Workspace identity</p><h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("branding.title")}</h1>
+					<p className="mt-2 text-sm text-fg-muted">{t("branding.proOnly")}</p>
+				</div></div>
+				<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
 					<CardHeader className="py-0">
 						<CardTitle className="flex items-center gap-2"><LockKeyhole className="h-5 w-5" />{t("branding.licenseRequired")}</CardTitle>
 						<CardDescription>{t("branding.originalNote")}</CardDescription>
@@ -87,12 +86,12 @@ export default function BrandingPage() {
 	}
 
 	return (
-		<div className="space-y-6">
-			<div>
-				<h1 className="text-2xl md:text-3xl font-medium text-neutral-900">{t("branding.title")}</h1>
-				<p className="mt-2 text-sm text-neutral-500">{t("branding.description")}</p>
-			</div>
-			<Card className="rounded-3xl border-0 bg-white p-6">
+		<div data-admin-workspace="branding" className="min-w-0 space-y-6 pb-6">
+			<div className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-line bg-linear-to-br from-accent-tint via-surface to-surface px-5 py-6 sm:px-8 sm:py-8"><div className="min-w-0 flex-1"><p className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-accent-strong"><Palette className="h-4 w-4" aria-hidden="true" />Workspace identity</p><h1 className="text-3xl font-semibold tracking-tight text-fg md:text-4xl">{t("branding.title")}</h1>
+				<p className="mt-2 text-sm text-fg-muted">{t("branding.description")}</p>
+			</div></div>
+			<div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,0.85fr)] xl:items-start">
+			<Card className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6">
 				<CardHeader className="py-0">
 					<CardTitle className="flex items-center gap-2"><Palette className="h-5 w-5" />{t("branding.identity")}</CardTitle>
 					<CardDescription>{t("branding.faviconNote")}</CardDescription>
@@ -106,16 +105,18 @@ export default function BrandingPage() {
 						<div className="space-y-2">
 							<Label>{t("branding.appIcon")}</Label>
 							<Input ref={inputRef} type="file" accept={BRANDING_ICON_ACCEPT} className="hidden" onChange={(event) => pickIcon(event.target.files?.[0] ?? null)} />
-							<button type="button" onClick={() => inputRef.current?.click()} className="flex items-center gap-4 rounded-2xl border border-dashed border-neutral-300 p-4 text-left hover:bg-neutral-50">
+							<button type="button" onClick={() => inputRef.current?.click()} className="flex w-full items-center gap-4 rounded-2xl border border-dashed border-line-strong bg-surface-subtle p-4 text-left hover:bg-surface-muted">
 								<img src={preview ?? branding.iconUrl} alt={t("branding.iconPreview")} className="h-16 w-16 rounded-2xl object-cover" />
-								<span className="text-sm text-neutral-600"><ImagePlus className="mb-1 h-5 w-5" />{t("branding.chooseImage")}<br /><span className="text-xs text-neutral-500">{t("branding.maxSize")}</span></span>
+								<span className="text-sm text-fg-muted"><ImagePlus className="mb-1 h-5 w-5" />{t("branding.chooseImage")}<br /><span className="text-xs text-fg-muted">{t("branding.maxSize")}</span></span>
 							</button>
 						</div>
-						{status && <p role="status" className="text-sm text-neutral-600">{status}</p>}
+						{status && <p role="status" className="text-sm text-fg-muted">{status}</p>}
 						<Button type="submit" disabled={saving || !appName.trim()}>{saving ? t("common.saving") : t("branding.save")}</Button>
 					</form>
 				</CardContent>
 			</Card>
+			<aside className="min-w-0 rounded-2xl border border-line bg-surface p-4 shadow-sm sm:p-6"><h2 className="text-lg font-semibold text-fg">Live identity preview</h2><p className="mt-1 text-sm text-fg-muted">Preview the unsaved name and icon before applying your changes.</p><div className="mt-5 overflow-hidden rounded-2xl border border-line bg-canvas"><div className="flex items-center gap-2 border-b border-line bg-surface-muted px-3 py-2"><img src={preview ?? branding.iconUrl} alt="" className="h-5 w-5 rounded object-contain"/><span className="truncate text-xs text-fg-muted">{appName.trim() || branding.appName}</span></div><div className="flex flex-col items-center gap-3 p-8 text-center"><img src={preview ?? branding.iconUrl} alt={t("branding.iconPreview")} className="h-20 w-20 rounded-2xl border border-line bg-surface object-contain p-2"/><p className="max-w-full break-words text-xl font-semibold text-fg">{appName.trim() || branding.appName}</p><p className="text-xs text-fg-muted">Workspace preview</p></div></div><p className="mt-4 text-xs text-fg-muted">{icon || appName !== branding.appName ? "Unsaved changes" : "Current saved identity"}</p></aside>
+			</div>
 		</div>
 	);
 }

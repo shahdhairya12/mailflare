@@ -6,9 +6,9 @@ import { loadFixture } from "./helpers/fixtures.mjs";
 
 const load = async (name, entryPoint, mocks = {}) => {
 	const fixture = await loadFixture({ name, entryPoint, mocks });
-	const module = await fixture.import();
+	const loadedModule = await fixture.import();
 	after(() => fixture.dispose());
-	return module;
+	return loadedModule;
 };
 
 const queue = await load("vercel-queue", "server/runtime/vercel-queue.ts");

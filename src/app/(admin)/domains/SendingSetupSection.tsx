@@ -9,6 +9,7 @@ import { requestJson } from "./api";
 import ProviderSection from "./ProviderSection";
 import ResendDomainSection from "./ResendDomainSection";
 import SesSendingConfig from "./SesSendingConfig";
+import ZohoSendingConfig from "./ZohoSendingConfig";
 import { canSendByDefault, defaultSendingCopy } from "./platform-utils";
 import type { Domain, DomainPlatform, SendingProvider } from "./types";
 
@@ -19,6 +20,7 @@ const OPTIONS: { id: Option; titleKey: TranslationKey; descriptionKey: Translati
 	{ id: "cloudflare", titleKey: "domains.opt.cfEmail", descriptionKey: "domains.opt.cfSendDesc" },
 	{ id: "resend", titleKey: "domains.providerResend", descriptionKey: "domains.opt.resendSendDesc" },
 	{ id: "ses", titleKey: "domains.providerSes", descriptionKey: "domains.opt.sesSendDesc" },
+	{ id: "zoho", titleKey: "domains.providerResend", descriptionKey: "domains.opt.resendSendDesc" },
 ];
 
 type Props = {
@@ -33,14 +35,15 @@ type Props = {
 	cloudflareOk: boolean;
 };
 
-type PresenceResponse = Partial<Present> & { resendStatus?: string | null; sesVerified?: boolean | null };
+type PresenceResponse = Partial<Present> & { resendStatus?: string | null; sesVerified?: boolean | null; zohoConfigured?: boolean | null };
 
 export default function SendingSetupSection({ domain, platform, onChange, busy, message, cloudflareConfig, cloudflareOk }: Props) {
 	const { t } = useLanguage();
 	const queryClient = useQueryClient();
-	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null });
+	const [present, setPresent] = useState<Present>({ cloudflare: null, resend: null, ses: null, zoho: null });
 	const [resendStatus, setResendStatus] = useState<string | null>(null);
 	const [sesStatus, setSesStatus] = useState<string | null>(null);
+	const [zohoStatus, setZohoStatus] = useState<boolean | null>(null);
 	const [reload, setReload] = useState(0);
 	const [removing, setRemoving] = useState<Option | null>(null);
 	const [error, setError] = useState("");
@@ -50,18 +53,19 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 		requestJson<PresenceResponse>(`/api/domains/${domain.id}/sending`, "GET")
 			.then((data) => {
 				if (!active) return;
-				setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null });
+				setPresent({ cloudflare: data.cloudflare ?? null, resend: data.resend ?? null, ses: data.ses ?? null, zoho:data.zohoConfigured??null });
+				setZohoStatus(data.zohoConfigured??null);
 				setResendStatus(data.resendStatus ?? null);
 				setSesStatus(data.sesVerified === null || data.sesVerified === undefined ? null : data.sesVerified ? "verified" : "pending");
 			})
-			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null }); });
+			.catch(() => { if (active) setPresent({ cloudflare: null, resend: null, ses: null, zoho:null }); });
 		return () => { active = false; };
 	}, [domain.id, domain.sendingProvider, reload]);
 
 	// A status that changed here changes the domain's row too.
 	useEffect(() => {
 		void queryClient.invalidateQueries({ queryKey: ["sending-status", domain.id] });
-	}, [queryClient, domain.id, resendStatus, sesStatus]);
+	}, [queryClient, domain.id, resendStatus, sesStatus,zohoStatus]);
 
 	async function cleanUp(option: Option, title: string) {
 		if (!await confirmDestructive(t("domains.removeSendingConfirm", { title, host: domain.hostname }))) return;
@@ -79,7 +83,7 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 	const okFor = (option: Option): boolean | null =>
 		option === "cloudflare" ? cloudflareOk
 		: option === "resend" ? (resendStatus === null ? null : resendStatus === "verified")
-		: (sesStatus === null ? null : sesStatus === "verified");
+		: option === "zoho" ? zohoStatus : (sesStatus === null ? null : sesStatus === "verified");
 
 	const selected = OPTIONS.find((option) => option.id === domain.sendingProvider)?.id;
 	// The default choice is named for this installation, and offered only where it works or is already chosen.
@@ -93,13 +97,13 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 			hint={selected ? t("domains.sendingChoose") : t("domains.sendingNoneSelected")}
 			ok={selected ? okFor(selected) : null}
 			value={domain.sendingProvider}
-			options={choices.map((option) => ({ id: option.id, title: t(option.titleKey), description: t(option.descriptionKey) }))}
+			options={choices.map((option) => ({ id: option.id, title: option.id==="zoho"?"Zoho CPaaS (ZeptoMail)":t(option.titleKey), description:option.id==="zoho"?"Send transactional emails using a verified Zoho Agent and Send Mail API token.":t(option.descriptionKey) }))}
 			disabled={busy}
 			onChange={(provider) => onChange?.(provider)}
 			error={message || error}
 			key={domain.id}
 			storageKey={`${domain.id}:sending`}
-			cleanups={OPTIONS.filter((option) => option.id !== selected && present[option.id]).map((option) => ({
+			cleanups={OPTIONS.filter((option) => option.id !== "zoho" && option.id !== selected && present[option.id]).map((option) => ({
 				title: t(option.titleKey),
 				busy: removing === option.id,
 				disabled: removing !== null,
@@ -109,6 +113,7 @@ export default function SendingSetupSection({ domain, platform, onChange, busy, 
 			{selected === "cloudflare" ? cloudflareConfig
 				: selected === "resend" ? <ResendDomainSection key={domain.id} domainId={domain.id} hostname={domain.hostname} onStatus={setResendStatus} />
 				: selected === "ses" ? <SesSendingConfig key={domain.id} domainId={domain.id} hostname={domain.hostname} onStatus={setSesStatus} />
+				: selected === "zoho" ? <ZohoSendingConfig key={domain.id} hostname={domain.hostname} onStatus={setZohoStatus} />
 				: null}
 		</ProviderSection>
 	);

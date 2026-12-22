@@ -1,3 +1,4 @@
+import { MANAGED_REPOSITORY } from "@/lib/update/managed-build";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { appSettings } from "@/db/schema";
@@ -51,6 +52,9 @@ export async function runAutoUpdate(env: CloudflareEnv) {
 			return;
 		}
 	}
+
+	// Keep existing migration maintenance, but never replace the custom Git-managed application.
+	if (MANAGED_REPOSITORY) return;
 
 	try {
 		const status = await getUpdateStatus(env, settings.channel);

@@ -32,7 +32,7 @@ export function EmptyMessagePane({ folder }: EmptyMessagePaneProps) {
 
 	return (
 		<>
-			<div className="flex h-12 shrink-0 items-center gap-3 border-b border-transparent px-2 py-2">
+			<div className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-surface px-2 py-2">
 				<div className="ml-4 flex min-w-0 flex-1 items-center gap-2 overflow-hidden text-neutral-600">
 					{actions.map(renderButton)}
 					<span className="mx-2 h-5 w-px shrink-0 bg-gray-200/60" aria-hidden="true" />
@@ -43,9 +43,7 @@ export function EmptyMessagePane({ folder }: EmptyMessagePaneProps) {
 					{renderButton({ label: t("message.nav.older"), Icon: ChevronRight })}
 				</div>
 			</div>
-			<div className="flex min-h-0 flex-1 items-center justify-center px-6">
-				<p className="text-sm text-neutral-500">{t("message.noneSelected")}</p>
-			</div>
+			<div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-surface-subtle px-6 text-center"><span className="grid h-24 w-24 place-items-center rounded-3xl border border-line bg-surface text-accent-strong shadow-sm"><Reply size={36}/></span><p className="text-lg font-semibold tracking-tight text-fg">{t("message.noneSelected")}</p><div className="flex gap-2 text-fg-muted" aria-hidden="true"><span className="h-1 w-8 rounded-full bg-surface-strong"/><span className="h-1 w-4 rounded-full bg-accent-selected"/><span className="h-1 w-8 rounded-full bg-surface-strong"/></div></div>
 		</>
 	);
 }

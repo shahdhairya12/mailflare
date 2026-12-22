@@ -34,7 +34,7 @@ export function ContactEditDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent>
+			<DialogContent className="max-h-[calc(100dvh-2rem)] w-[min(560px,calc(100vw-24px))] max-w-none overflow-y-auto rounded-3xl border border-line bg-surface p-5 sm:p-6">
 				<DialogHeader>
 					<DialogTitle>{editing ? t("contacts.edit") : t("contacts.new")}</DialogTitle>
 					<DialogDescription>{t("contacts.dialogDescription")}</DialogDescription>
@@ -105,7 +105,7 @@ function ContactEditForm({
 	}
 
 	return (
-		<form onSubmit={onSubmit} className="space-y-4">
+		<form onSubmit={onSubmit} className="space-y-5">
 			{editing && (
 				<ContactAvatarForm
 					mailboxId={mailboxId}
@@ -142,8 +142,8 @@ function ContactEditForm({
 				/>
 			</div>
 			{editing && <ContactImportedDetails details={details} address={contact.email} />}
-			{error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-			<div className="flex justify-end gap-2 border-t border-neutral-200 pt-4">
+			{error && <p role="alert" className="text-sm text-danger-strong">{error}</p>}
+			<div className="flex justify-end gap-2 border-t border-line pt-4">
 				<Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
 					{t("common.cancel")}
 				</Button>

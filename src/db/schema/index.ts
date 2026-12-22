@@ -91,7 +91,7 @@ export const domains = sqliteTable(
 			.default("pending"),
 		routingStatus: text("routing_status"),
 		sendingSubdomainTag: text("sending_subdomain_tag"),
-		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses"] }).notNull().default("none"),
+		sendingProvider: text("sending_provider", { enum: ["none", "cloudflare", "resend", "ses", "zoho"] }).notNull().default("none"),
 		receivingProvider: text("receiving_provider", { enum: ["none", "cloudflare", "resend", "ses"] }).notNull().default("cloudflare"),
 		sendingRequested: bool("sending_requested").notNull().default(false),
 		sendingEnabled: bool("sending_enabled").notNull().default(false),
@@ -1826,6 +1826,19 @@ export const driveShares = sqliteTable("drive_shares", {
 	index("drive_shares_user_idx").on(t.userId),
 ]);
 
+export const driveGuestShares = sqliteTable("drive_guest_shares", {
+	id: text("id").primaryKey(),
+	itemId: text("item_id").notNull().references(() => driveItems.id, { onDelete: "cascade" }),
+	email: text("email").notNull(),
+	role: text("role", { enum: ["view", "edit"] }).notNull(),
+	tokenHash: text("token_hash").notNull(),
+	expiresAt: timestamp("expires_at").notNull(),
+	createdAt: timestamp("created_at").notNull().$defaultFn(() => new Date()),
+}, (t) => [
+	uniqueIndex("drive_guest_item_email_idx").on(t.itemId, t.email),
+	uniqueIndex("drive_guest_token_idx").on(t.tokenHash),
+]);
+
 export const importJobs = sqliteTable("import_jobs", {
 	id: text("id").primaryKey(),
 	userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -1883,6 +1896,7 @@ export const schema = {
 	driveItems,
 	driveUploadParts,
 	driveShares,
+	driveGuestShares,
 	auditLogs,
 	backupSettings,
 	backups,

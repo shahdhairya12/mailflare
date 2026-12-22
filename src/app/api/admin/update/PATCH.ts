@@ -1,3 +1,4 @@
+import { MANAGED_REPOSITORY } from "@/lib/update/managed-build";
 import { NextResponse } from "next/server";
 import { saveAutoUpdateSettings } from "@/lib/update/auto-update";
 import { hasValidSessionMutationOrigin } from "@/lib/auth/origin";
@@ -16,6 +17,8 @@ export async function PATCH(request: Request) {
 	if ((autoUpdate !== undefined && typeof autoUpdate !== "boolean") || (channel !== undefined && channel !== "release" && channel !== "commit") || (autoUpdate === undefined && channel === undefined)) {
 		return NextResponse.json({ error: "autoUpdate must be a boolean and channel release or commit" }, { status: 400 });
 	}
+
+	if (MANAGED_REPOSITORY && (autoUpdate === true || channel !== undefined)) return NextResponse.json({ error: "Upstream auto-updates are disabled for this customized installation. Cloudflare deploys changes from main." }, { status: 409 });
 
 	try {
 		await saveAutoUpdateSettings(authorization.env, { enabled: autoUpdate, channel });

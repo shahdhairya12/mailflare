@@ -41,10 +41,10 @@ export type LicenseDeactivationInput = {
 };
 
 export type LicenseEntitlements = {
-	plan: LicensePlan;
+	plan: LicensePlan | "self-hosted";
 	canCustomizeBranding: boolean;
 	canManageAccounts: boolean;
-	/** Shared inboxes, mailbox sharing and booking hosts: Team only. */
+	/** Shared inboxes, mailbox sharing and booking hosts: enabled by the local edition policy. */
 	canShareMailboxes: boolean;
 	/** Maximum enabled accounts; null is unlimited. */
 	accountSeatLimit: number | null;

@@ -51,6 +51,7 @@ const flow = await bundle(
 		"@/lib/domains/provision": "export const isManualZone=(z)=>z==='manual';export const shouldBindEmailCatchAllToWorker=()=>false;",
 		"@/lib/domains/sending-subdomain": "export async function ensureSendingSubdomain(env,zoneId,hostname,options){const mx=globalThis.__mx.filter((r)=>!r.content.endsWith('.mx.cloudflare.net'));for(const r of mx){options.deletedMx?.push(r);globalThis.__mx=globalThis.__mx.filter((x)=>x.id!==r.id)}throw new Error('sending failed')}",
 		"@/lib/domains/cloudflare-cleanup": "export async function deleteEmailRoutingRulesForDomain(){}",
+		"@/lib/domains/provider-state": "export const readProviderState=async(env,domain,kind,load)=>load();export const saveProviderState=async()=>{};export const readSavedProviderStates=async()=>({});export const clearProviderStates=async()=>{}",
 		"@/lib/domains/adopt-zone": "export async function adoptCloudflareZone(env,d){return d;}",
 		"@/lib/domains/receiving-dns": "export async function listDomainMx(){return globalThis.__mx}export class MxConflictError extends Error{}",
 		"@/lib/domains/resend-receiving": "export async function setupResendReceiving(){}export async function removeResendReceiving(){}export async function hasResendReceivingConfig(){return false}",

@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 import { registerMailflareServiceWorker } from "@/lib/push/client";
+import { isInstalledApp, isLowDataMode } from "@/lib/pwa/app-preferences";
+import { checkAppRelease, markAppUpdateAvailable } from "@/lib/pwa/update-client";
 
 const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 
@@ -9,62 +11,65 @@ export function PwaServiceWorker() {
 	useEffect(() => {
 		if (!("serviceWorker" in navigator)) return;
 		let cancelled = false;
-		const cleanups: Array<() => void> = [];
-		let timer: ReturnType<typeof setInterval> | undefined;
-		const hadController = Boolean(navigator.serviceWorker.controller);
+		let registration: ServiceWorkerRegistration | undefined;
+		let previousController = navigator.serviceWorker.controller;
+		let lastUpdate = 0;
+		let pending = false;
+		let timer: number | undefined;
 
-		const checkForUpdate = (registration: ServiceWorkerRegistration) => {
-			registration.update().catch((error) => {
-				console.warn("[pwa] update check failed", error);
-			});
-		};
-
-		const watchInstalling = (registration: ServiceWorkerRegistration) => {
-			const worker = registration.installing;
-			if (!worker) return;
-			console.log("[pwa] new version available, downloading");
-			worker.addEventListener("statechange", () => {
-				if (worker.state === "installed") {
-					console.log("[pwa] new version ready");
-					// The worker normally skips waiting itself; this covers one that was already waiting.
-					registration.waiting?.postMessage({ type: "SKIP_WAITING" });
-				}
-			});
-		};
-
-		const onControllerChange = () => {
-			// The first claim of a fresh install is not an update.
-			if (!hadController) return;
-			console.log("[pwa] new version active; it applies fully on next reload");
-		};
+		async function checkForUpdate(force = false) {
+			if (cancelled || !registration || pending || navigator.onLine === false || document.visibilityState !== "visible") return;
+			const minimum = isLowDataMode() ? 15 * 60_000 : 60_000;
+			if (!force && Date.now() - lastUpdate < minimum) return;
+			pending = true;
+			lastUpdate = Date.now();
+			try {
+				// Check the UI release even if sw.js has not changed.
+				await Promise.allSettled([registration.update(), ...(isInstalledApp() ? [checkAppRelease()] : [])]);
+			} finally { pending = false; }
+		}
+		function onControllerChange() {
+			const next = navigator.serviceWorker.controller;
+			if (previousController && next && previousController !== next && isInstalledApp()) markAppUpdateAvailable();
+			previousController = next;
+		}
+		function stopTimer() { if (timer !== undefined) window.clearTimeout(timer); timer = undefined; }
+		function schedule() {
+			stopTimer();
+			if (cancelled || document.visibilityState !== "visible" || navigator.onLine === false) return;
+			const delay = isInstalledApp() && !isLowDataMode() ? 15 * 60_000 : UPDATE_CHECK_INTERVAL_MS;
+			timer = window.setTimeout(() => { void checkForUpdate(); schedule(); }, delay);
+		}
+		function onVisible() {
+			if (document.visibilityState === "visible" && navigator.onLine !== false) void checkForUpdate();
+			schedule();
+		}
+		function onUpdateFound() {
+			// Keep the current document running. A new worker activates normally;
+			// the installed UI offers a reload instead of losing an unsaved draft.
+			if (registration?.waiting) registration.waiting.postMessage({ type: "SKIP_WAITING" });
+		}
 		navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
-
-		void registerMailflareServiceWorker()
-			.then((registration) => {
-				if (cancelled) return;
-				console.log("[pwa] service worker registered");
-				registration.addEventListener("updatefound", () => watchInstalling(registration));
-				if (registration.waiting && navigator.serviceWorker.controller) {
-					registration.waiting.postMessage({ type: "SKIP_WAITING" });
-				}
-				timer = setInterval(() => checkForUpdate(registration), UPDATE_CHECK_INTERVAL_MS);
-				const onVisible = () => {
-					if (document.visibilityState === "visible") checkForUpdate(registration);
-				};
-				document.addEventListener("visibilitychange", onVisible);
-				cleanups.push(() => document.removeEventListener("visibilitychange", onVisible));
-			})
-			.catch((error) => {
-				console.warn("Mailflare service worker registration failed", error);
-			});
-
+		document.addEventListener("visibilitychange", onVisible);
+		window.addEventListener("online", onVisible);
+		window.addEventListener("offline", stopTimer);
+		void registerMailflareServiceWorker().then(next => {
+			if (cancelled) return;
+			registration = next;
+			registration.addEventListener("updatefound", onUpdateFound);
+			if (registration.waiting && navigator.serviceWorker.controller) registration.waiting.postMessage({ type: "SKIP_WAITING" });
+			void checkForUpdate(true);
+			schedule();
+		}).catch(error => console.warn("Mail service worker registration failed", error));
 		return () => {
 			cancelled = true;
-			if (timer) clearInterval(timer);
+			stopTimer();
+			registration?.removeEventListener("updatefound", onUpdateFound);
 			navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
-			cleanups.forEach((fn) => fn());
+			document.removeEventListener("visibilitychange", onVisible);
+			window.removeEventListener("online", onVisible);
+			window.removeEventListener("offline", stopTimer);
 		};
 	}, []);
-
 	return null;
 }

@@ -167,3 +167,26 @@ test("refresh reports a failure after all mounted tasks settle", async (t) => {
 	await assert.rejects(refreshMessageViews(), /refresh exploded/);
 	assert.equal(completed, true, "one failure does not skip the other mounted views");
 });
+
+
+test("simultaneous forced list and counts requests share the current generation", async () => {
+	const pending = queueDeferredResponses();
+	const params = new URLSearchParams("status=received&offset=12345");
+	const a = fetchMessageList(params, true);
+	const b = fetchMessageList(params, true);
+	const c = fetchMessageCounts("performance-test", true);
+	const d = fetchMessageCounts("performance-test", true);
+	assert.equal(pending.length, 2);
+	pending[0].resolve(jsonResponse({ messages: [], total: 0 }));
+	pending[1].resolve(jsonResponse({ counts: { folders: {}, customFolders: {}, mailboxes: [] } }));
+	await Promise.all([a,b,c,d]);
+});
+
+test("old list pages are evicted when the bounded cache fills", async () => {
+	globalThis.__testAuthFetch = async () => jsonResponse({ messages: [], total: 0 });
+	const first = new URLSearchParams("status=received&offset=20000");
+	await fetchMessageList(first, true);
+	for(let i=1;i<=80;i++) await fetchMessageList(new URLSearchParams("status=received&offset="+(20000+i)),true);
+	assert.equal(peekMessageList(first),undefined);
+	assert.ok(peekMessageList(new URLSearchParams("status=received&offset=20080")));
+});

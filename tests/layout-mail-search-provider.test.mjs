@@ -34,12 +34,12 @@ test("NavItem-based sidebars are found", () => {
 });
 
 test("every route group layout that renders a NavItem sidebar mounts MailSearchProvider around it", () => {
-	let checked = 0;
+	const checked = new Set();
 	for (const { path, source } of layouts) {
 		for (const nav of navComponents) {
 			const navAt = source.indexOf(`<${nav}`);
 			if (navAt === -1) continue;
-			checked++;
+			checked.add(path.slice(root.length));
 			const name = path.slice(root.length);
 			const openAt = source.indexOf("<MailSearchProvider>");
 			const closeAt = source.indexOf("</MailSearchProvider>");
@@ -47,7 +47,11 @@ test("every route group layout that renders a NavItem sidebar mounts MailSearchP
 			assert.ok(openAt < navAt && navAt < closeAt, `${name} renders <${nav}> outside MailSearchProvider`);
 		}
 	}
-	assert.ok(checked >= 3, `expected the admin, dashboard and settings layouts, checked ${checked}`);
+	assert.ok([...checked].some(path => path.includes("/(admin)/layout.tsx")), "admin sidebar checked");
+	assert.ok([...checked].some(path => path.includes("/(dashboard)/layout.tsx")), "dashboard sidebar checked");
+	const settings = layouts.find(({path}) => path.includes("/(settings)/layout.tsx"));
+	assert.match(settings.source, /router\.replace\(getLegacySettingsHref/);
+	assert.doesNotMatch(settings.source, /<AdminNav|<DashboardNav/);
 });
 
 const tempDirectory = mkdtempSync(join(root, "node_modules", "mailflare-mail-search-test-"));

@@ -12,7 +12,7 @@ export async function preflightDomain(
 	const zone = await findZoneByHostname(env, normalized);
 	if (!zone) {
 		throw new Error(
-			`Zone not found for "${normalized}". The domain must use Cloudflare DNS on this account.`,
+			`Zone not found for "${normalized}". Check that the domain is active in this Cloudflare account and CF_TOKEN has Zone Read access to it.`,
 		);
 	}
 
