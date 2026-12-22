@@ -33,5 +33,21 @@ export async function POST(request: Request, { params }: Params) {
       }
     } catch { /* default to current origin */ }
   }
-  return NextResponse.json({ url: `${verifyBase}/verify/${encodeURIComponent(token)}`, issuedAt: new Date().toISOString() }, { headers });
+  return NextResponse.json({
+    url: `${verifyBase}/verify/${encodeURIComponent(token)}`,
+    issuedAt: new Date().toISOString(),
+    // Render exactly the server-owned snapshot covered by this signed verification token.
+    // A stale or tampered client-side message must never be labelled as verified.
+    print: {
+      subject: snapshot.subject,
+      from: snapshot.from,
+      to: snapshot.to,
+      cc: snapshot.cc,
+      bcc: snapshot.bcc,
+      date: snapshot.createdAt,
+      text: snapshot.text,
+      html: snapshot.html,
+      attachments: snapshot.files.map(file => file.filename),
+    },
+  }, { headers });
 }
